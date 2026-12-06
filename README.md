@@ -47,3 +47,12 @@ VRAM and the complete final save state matched byte for byte. The corresponding
 fast-forward/Turbo run did not match and remains an open issue. Do not use Turbo
 for network play; full rollback gameplay validation is still pending. The
 startup network stress tests are separate from this offline gameplay replay.
+
+## Preparing subsequent updates
+
+On the maintainer PC, source/prepare_update.ps1 -Version 0.1.0-preview.2 builds
+the local online checkout with a distinct network version and creates a runtime
+archive plus manifest.json. It does not publish automatically. After qualifying
+that build, upload both files to a matching GitHub release. Friends only need
+the client's Update button. The client bootstrap itself is a separate release
+asset. Never reuse a version tag or publish a ROM/saves in an update archive.
