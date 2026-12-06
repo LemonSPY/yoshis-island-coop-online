@@ -9,7 +9,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import urllib.request
-from update_core import Installer, EXE, download
+from update_core import Installer, EXE, download, read_json, atomic_json
 
 REPOSITORY = 'LemonSPY/yoshis-island-coop-online'
 ROM_HASH = '9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b'
@@ -42,7 +42,23 @@ class Client:
         ttk.Label(panel, textvariable=self.status, wraplength=480).pack(anchor='w')
 
     def busy(self):
-        return self.process is not None and self.process.poll() is None
+        if self.process is not None and self.process.poll() is None: return True
+        state = read_json(ROOT / 'running.json')
+        if not state or os.name != 'nt': return False
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel.OpenProcess(0x1000, False, int(state['pid']))
+        if not handle: return False
+        try:
+            path = ctypes.create_unicode_buffer(32768); size = wintypes.DWORD(len(path))
+            if not kernel.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size)): return True
+            return Path(path.value).resolve() == Path(state['exe']).resolve()
+        finally: kernel.CloseHandle(handle)
 
     def rom(self):
         path = filedialog.askopenfilename(title='Your Yoshi’s Island USA ROM', filetypes=[('SNES ROM', '*.sfc *.smc')])
@@ -94,7 +110,7 @@ class Client:
         if not rom.exists(): return
         (current / 'rom.cfg').write_text(str(rom.resolve()), encoding='utf-8')
         keyboard = self.device.get() == 'Keyboard'
-        (current / 'config.ini').write_text('[General]\nAutosave=0\n[Graphics]\nWindowSize=1280x720\nNewRenderer=1\n[Sound]\nEnableAudio=1\nAudioSamples=1024\n[Controller]\nSourceP1=' + ('1' if keyboard else '2') + '\nSourceP2=0\n', encoding='utf-8')
+        (current / 'config.ini').write_text('[General]\nAutosave=0\n[Graphics]\nWindowSize=1280x720\nNewRenderer=1\n[Sound]\nEnableAudio=1\nAudioSamples=1024\n[Controller]\nSourceP1=' + ('1' if keyboard else '2') + '\nSourceP2=0\n[KeyMap]\nTurbo=Ctrl+Tab\nToggleRenderer=Ctrl+t\nPauseDimmed=Ctrl+p\n', encoding='utf-8')
         (current / 'keybinds.ini').write_text('[player1]\nup=W\ndown=S\nleft=A\nright=D\nb=Space\ny=Left Shift\na=E\nx=Left Ctrl\nl=Q\nr=R\nstart=Return\nselect=Tab\n', encoding='utf-8')
         (current / 'update.ini').write_text('[Update]\nCheckOnStart=0\n', encoding='utf-8')
         env = os.environ.copy()
@@ -102,6 +118,7 @@ class Client:
         env['SNES_NET_MODE'] = 'rollback' if self.network.get().startswith('Rollback') else 'delay'
         env['SNES_NET_DELAY'] = '4' if env['SNES_NET_MODE'] == 'rollback' else '8'
         self.process = subprocess.Popen([str(current / EXE), '--launcher'], cwd=current, env=env)
+        atomic_json(ROOT / 'running.json', {'pid': self.process.pid, 'exe': str(current / EXE)})
         self.status.set('Game opened. Use its Online / Netplay lobby to host or join.')
 
 if __name__ == '__main__':
