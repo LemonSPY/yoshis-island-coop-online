@@ -40,6 +40,13 @@ If your client does not show Keyboard controls, close the client and download
 the updated YoshiCoopClient.exe from the preview release into the same folder,
 replacing the older executable. Keep userdata/ and installed/ beside it.
 
+**Update now updates the client executable too.** It checks GitHub's SHA-256
+digest, stages the new executable, updates the game, then closes and reopens the
+client automatically. The previous client is retained as a .previous.exe backup.
+ROMs, keyboard preferences and game saves stay in place. Close the game first.
+Clients downloaded before this feature require one final manual replacement;
+their old Update code cannot replace the client. Future updates use the button.
+
 ## Build and test the client
 
 Python 3.12+: `python -m unittest discover -s source -p "test_*.py" -v`
@@ -66,5 +73,6 @@ On the maintainer PC, source/prepare_update.ps1 -Version 0.1.0-preview.2 builds
 the local online checkout with a distinct network version and creates a runtime
 archive plus manifest.json. It does not publish automatically. After qualifying
 that build, upload both files to a matching GitHub release. Friends only need
-the client's Update button. The client bootstrap itself is a separate release
-asset. Never reuse a version tag or publish a ROM/saves in an update archive.
+the client's Update button. Upload the current YoshiCoopClient.exe as well when
+the client changes; its GitHub asset digest is used to verify client updates.
+Never reuse a game version tag or publish a ROM/saves in an update archive.

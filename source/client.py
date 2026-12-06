@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 import urllib.request
 from update_core import Installer, EXE, download, read_json, atomic_json
 from controls import ACTIONS, DEFAULTS, key_name, validate, ini_text
+from client_update import prepare_client_update, launch_client_update, apply_client_update
 
 REPOSITORY = 'LemonSPY/yoshis-island-coop-online'
 ROM_HASH = '9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b'
@@ -143,30 +144,44 @@ class Client:
         self.status.set('ROM verified and stored locally. It is never uploaded.')
 
     def update(self):
+        if self.updating: return
         if self.busy():
             messagebox.showinfo('Close the game first', 'Quit the game normally so its latest saves can be preserved.'); return
         self.updating = True
         preview = self.preview.get()
         self.update_button.state(['disabled']); self.status.set('Checking GitHub releases…')
         def work():
+            client_update = None
             try:
                 request = urllib.request.Request('https://api.github.com/repos/' + REPOSITORY + '/releases', headers={'User-Agent': 'YoshiCoopClient/0.1'})
                 with urllib.request.urlopen(request, timeout=20) as response: releases = json.load(response)
                 release = next(r for r in releases if not r['draft'] and (preview or not r['prerelease']))
                 assets = {a['name']: a['browser_download_url'] for a in release['assets']}
+                client_asset = next(a for a in release['assets'] if a['name'] == 'YoshiCoopClient.exe')
+                client_update = prepare_client_update(ROOT, client_asset)
                 with tempfile.TemporaryDirectory(dir=ROOT) as temp:
                     temp = Path(temp)
                     download(assets['manifest.json'], temp / 'manifest.json', 65536)
-                    manifest = json.loads((temp / 'manifest.json').read_text('utf-8'))
+                    manifest = json.loads((temp / 'manifest.json').read_text('utf-8-sig'))
                     download(assets[manifest['asset']], temp / 'game.zip')
                     installed = self.installer.install(manifest, temp / 'game.zip')
                 text = 'Ready: ' + installed.name
             except Exception as error:
                 text = 'Update unavailable or rejected. Current installation kept. ' + str(error)
-            self.window.after(0, lambda: self.finish_update(text))
+                client_update = None
+            self.window.after(0, lambda: self.finish_update(text, client_update))
         threading.Thread(target=work, daemon=True).start()
 
-    def finish_update(self, text):
+    def finish_update(self, text, client_update=None):
+        if client_update:
+            try:
+                self.save_preferences()
+                launch_client_update(client_update)
+            except Exception as error:
+                text = 'Game updated; client restart failed: ' + str(error)
+            else:
+                self.window.destroy()
+                return
         self.updating = False
         self.status.set(text); self.update_button.state(['!disabled'])
 
@@ -194,4 +209,7 @@ class Client:
         self.status.set('Game opened. Use its Online / Netplay lobby to host or join.')
 
 if __name__ == '__main__':
-    Client().window.mainloop()
+    if len(sys.argv) == 3 and sys.argv[1] == '--apply-client-update':
+        apply_client_update(sys.argv[2])
+    else:
+        Client().window.mainloop()
