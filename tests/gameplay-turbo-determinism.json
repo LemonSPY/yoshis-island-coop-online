@@ -1,0 +1,34 @@
+{
+  "final.wram.bin": {
+    "equal": false,
+    "hashes": [
+      "ed96fc611d07b142972ac51dcf05e1240416f73e93a304d18cc0f3f356767084",
+      "348a2b174734e7c902f5ca44da93302e32b5d7e501de6b9aff41b22b66eb544c"
+    ]
+  },
+  "final.sram.bin": {
+    "equal": false,
+    "hashes": [
+      "580efe8568ecbeca61f50c02967f22d8614d578a2709ac5ef5b761aad39133e3",
+      "f4b769f9e9dfe433a6ce8f66042e909df41d12a557282c0d0628993c86c86358"
+    ]
+  },
+  "final.vram.bin": {
+    "equal": false,
+    "hashes": [
+      "a5640ab6bbe79cf0d334c25a95d8b67867eca1c03e9f46ad3ee85871d9c0ba8a",
+      "3fb0d7bd9726401b338d160b518a615321a3dc446dbd9a917730153ab42b3f2d"
+    ]
+  },
+  "saves/save8.sav": {
+    "equal": false,
+    "hashes": [
+      "2cccefcf8007e669fffa4801af4e83c12f4adefcbfab7f18c0576e309c186a0e",
+      "9229488315b4f92e793f333327c5db043de1191576503c7364a74d0350fbd92c"
+    ]
+  },
+  "exit_codes": [
+    0,
+    0
+  ]
+}

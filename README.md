@@ -38,3 +38,12 @@ native/ contains the title-specific co-op adapter and state rules. It must be
 integrated with the pinned upstream port/framework; it is not a standalone game
 source tree. No ROM or generated game code is committed. Release runtime uses
 build identity yi-coop-online-dev1; the client installs version 0.1.0-preview.1.
+
+## Gameplay determinism findings
+
+Two independent processes replayed identical co-op movement, jump, recovery,
+tongue and egg inputs from the same checkpoint. At normal pacing, WRAM, SRAM,
+VRAM and the complete final save state matched byte for byte. The corresponding
+fast-forward/Turbo run did not match and remains an open issue. Do not use Turbo
+for network play; full rollback gameplay validation is still pending. The
+startup network stress tests are separate from this offline gameplay replay.
