@@ -211,7 +211,15 @@ class Client:
 
     def play(self):
         if self.updating: self.status.set('Wait for the update to finish before launching.'); return
-        if self.busy(): self.status.set('The game is already running.'); return
+        if self.busy():
+            from game_window import show_game_window
+            state = read_json(ROOT / 'running.json') or {}
+            pid = self.process.pid if self.process is not None and self.process.poll() is None else state.get('pid')
+            if pid and show_game_window(int(pid)):
+                self.status.set('Returned to the open game / lobby window.')
+            else:
+                self.status.set('The game is running but has not opened its window yet. Wait a moment, then press Play again.')
+            return
         current = self.installer.current()
         if not current:
             self.status.set('Install a published build using Update first.'); return
