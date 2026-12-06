@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import traceback
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import urllib.request
@@ -27,6 +28,7 @@ class Client:
         try: self.bindings = validate(preferences.get('bindings', DEFAULTS))
         except ValueError: self.bindings = dict(DEFAULTS)
         self.window = tk.Tk()
+        self.window.report_callback_exception = self.callback_error
         self.window.title('Yoshi Co-op Online — Development Client')
         self.window.geometry('560x420')
         self.window.resizable(False, False)
@@ -48,6 +50,28 @@ class Client:
         ttk.Button(buttons, text='Play / Online rooms', command=self.play).pack(side='left')
         self.status = tk.StringVar(value='Development build. No online release has been certified yet.')
         ttk.Label(panel, textvariable=self.status, wraplength=480).pack(anchor='w')
+
+    def callback_error(self, kind, error, tb):
+        logs = ROOT / 'logs'; logs.mkdir(parents=True, exist_ok=True)
+        with (logs / 'client-errors.log').open('a', encoding='utf-8') as out:
+            traceback.print_exception(kind, error, tb, file=out)
+        detail = str(error)
+        if isinstance(error, FileNotFoundError):
+            detail += '\n\nThe game file may be missing or quarantined. Check Windows Security → Protection history for the exact detection.'
+        elif isinstance(error, OSError) and getattr(error, 'winerror', None) in (5, 225, 226, 577, 1260):
+            detail += '\n\nWindows denied the launch. Check Windows Security → Protection history. Keep protection enabled and report the exact blocked item.'
+        self.status.set('Action failed. Details saved in logs/client-errors.log.')
+        messagebox.showerror('Could not complete action', detail)
+
+    def watch_launch(self, process, started):
+        code = process.poll()
+        if code is None:
+            if started < 10: self.window.after(500, lambda: self.watch_launch(process, started + 1))
+            return
+        if code != 0:
+            self.status.set('Game closed during startup. See logs/game-launch.log.')
+            messagebox.showerror('Game could not start',
+                f'The game exited with code {code} (0x{code & 0xffffffff:08X}).\n\nDetails: {ROOT / "logs" / "game-launch.log"}\n\nIf Windows reported a block, check Windows Security → Protection history and report the exact detection. Keep protection enabled.')
 
     def save_preferences(self):
         self.preferences_path.parent.mkdir(parents=True, exist_ok=True)
@@ -191,6 +215,8 @@ class Client:
         current = self.installer.current()
         if not current:
             self.status.set('Install a published build using Update first.'); return
+        if not (current / EXE).is_file():
+            raise FileNotFoundError('The installed game executable is missing: ' + str(current / EXE))
         rom = ROOT / 'userdata' / 'game.sfc'
         if not rom.exists(): self.rom()
         if not rom.exists(): return
@@ -204,7 +230,11 @@ class Client:
         # Rollback remains opt-in until the title-specific network soak passes.
         env['SNES_NET_MODE'] = 'rollback' if self.network.get().startswith('Rollback') else 'delay'
         env['SNES_NET_DELAY'] = '4' if env['SNES_NET_MODE'] == 'rollback' else '8'
-        self.process = subprocess.Popen([str(current / EXE), '--launcher'], cwd=current, env=env)
+        logs = ROOT / 'logs'; logs.mkdir(parents=True, exist_ok=True)
+        with (logs / 'game-launch.log').open('w', encoding='utf-8') as log:
+            self.process = subprocess.Popen([str(current / EXE), '--launcher'], cwd=current, env=env,
+                                            stdout=log, stderr=log)
+        self.window.after(500, lambda process=self.process: self.watch_launch(process, 0))
         atomic_json(ROOT / 'running.json', {'pid': self.process.pid, 'exe': str(current / EXE)})
         self.status.set('Game opened. Use its Online / Netplay lobby to host or join.')
 
