@@ -1,0 +1,19 @@
+--- a/snesrecomp/runner/src/netplay/snes_host_app.c
++++ b/snesrecomp/runner/src/netplay/snes_host_app.c
+@@ -412,6 +412,16 @@
+     return admitted;
+   }
+ 
++  /* Delay sync already refuses a tick until all real inputs arrive. Adding
++   * a second "refill D frames" latch here turns brief network gaps into
++   * periodic freezes: while latched this host does not call try_admit, so
++   * it stops publishing its next local sample and drains the peer's runway.
++   * Keep the old policy available for diagnosis, disabled by default. */
++  if (!starv_env_int("SNES_NET_STARVATION_HYSTERESIS", 0)) {
++    starv_reset();
++    return snes_netplay_poll_admit();
++  }
++
+   {
+     uint32_t sim = snes_netplay_sim_tick();
+     int enter_need = starv_env_int("SNES_NET_STARVATION_ENTER_FRAMES",

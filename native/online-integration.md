@@ -9,6 +9,10 @@ Online preview 2 integration with the upstream scaffold:
    recomp_net and defining SNES_GAME_VERSION to the same release build pin.
 5. Package YiOnlineDiagnostics.exe alongside the game executable. No ROM or
    netplay_secret belongs in a release archive.
+6. Apply delay-pacing.patch to the framework's snes_host_app.c for preview 3.
+   The session owns real-input admission; the extra refill latch is opt-in.
+7. Skip Smw2UpdateCheckOnStart and the upstream update toggle in main.c when
+   SNESRECOMP_LOBBY_GAME_NAME is defined. Only the co-op client updates this fork.
 
 The short lobby identity avoids the server's shortening of the full game title
 in list metadata, which failed the client's exact game-name filter. Gameplay

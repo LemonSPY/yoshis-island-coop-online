@@ -1,0 +1,60 @@
+[
+  {
+    "legacy_refill_latch": true,
+    "latency_one_way_ms": 60,
+    "jitter_ms": 15,
+    "loss_pct": 2,
+    "input_delay_frames": 8,
+    "target_frames": 600,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "elapsed_seconds": 17.58,
+    "fps": [
+      [
+        "36.776"
+      ],
+      [
+        "37.185"
+      ]
+    ],
+    "refill_freezes": [
+      15,
+      15
+    ],
+    "frames_finished": [
+      596,
+      600
+    ]
+  },
+  {
+    "legacy_refill_latch": false,
+    "latency_one_way_ms": 60,
+    "jitter_ms": 15,
+    "loss_pct": 2,
+    "input_delay_frames": 8,
+    "target_frames": 600,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "elapsed_seconds": 14.19,
+    "fps": [
+      [
+        "45.160"
+      ],
+      [
+        "45.218"
+      ]
+    ],
+    "refill_freezes": [
+      0,
+      0
+    ],
+    "frames_finished": [
+      600,
+      600
+    ]
+  }
+]

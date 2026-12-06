@@ -56,7 +56,13 @@ Python 3.12+: `python -m unittest discover -s source -p "test_*.py" -v`
 native/ contains the title-specific co-op adapter and state rules. It must be
 integrated with the pinned upstream port/framework; it is not a standalone game
 source tree. No ROM or generated game code is committed. Release runtime uses
-build identity 0.1.0-preview.2, matching the installed game version.
+build identity 0.1.0-preview.3, matching the installed game version.
+
+Preview 3 removes an extra delay-sync refill wait that caused periodic freezes.
+Native admission still requires real inputs from every player. The impaired
+two-process startup comparison improved from about 37 FPS to 45 FPS; it remains
+below 60 FPS in that stress case. See tests/delay-pacing-results.json. This
+does not establish full online gameplay determinism or real-session performance.
 
 ## Background connection diagnostics
 
