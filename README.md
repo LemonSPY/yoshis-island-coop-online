@@ -56,7 +56,27 @@ Python 3.12+: `python -m unittest discover -s source -p "test_*.py" -v`
 native/ contains the title-specific co-op adapter and state rules. It must be
 integrated with the pinned upstream port/framework; it is not a standalone game
 source tree. No ROM or generated game code is committed. Release runtime uses
-build identity yi-coop-online-dev1; the client installs version 0.1.0-preview.1.
+build identity 0.1.0-preview.2, matching the installed game version.
+
+## Background connection diagnostics
+
+Preview 2 fixes lobby discovery by using the short lobby ID `Yoshi Island Co-op`.
+The server shortened the old display title in room metadata, and the local
+comparison discarded those rooms. Both PCs must update and recreate their room.
+
+The client has **Check online connection**. It runs the separate native checker
+without SDL, a game window, ROM access or save-state access. It checks the saved
+device sign-in, WebSocket welcome, and this title's room list across versions.
+Reports include room build compatibility and the local game SHA-256; they do not
+include account secrets or session tokens and are not uploaded automatically.
+
+For background troubleshooting run `YoshiCoopClient.exe --diagnose`. The report
+is `logs/online-diagnostics.json` beside the client. The native checker also runs
+directly: `YiOnlineDiagnostics.exe --install-dir <game-directory> --output <report.json>`.
+It uses an existing saved sign-in and never opens a login browser. If none is
+available, sign in through the game first. It never creates/joins a room or
+starts gameplay; this check cannot certify NAT traversal, latency or desync.
+Updates preserve the local device sign-in as well as saves and controls.
 
 ## Gameplay determinism findings
 

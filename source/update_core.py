@@ -13,7 +13,7 @@ import zipfile
 EXE = 'SuperMarioWorld2YoshisIslandSNESRecomp.exe'
 MAX_DOWNLOAD = 250 * 1024 * 1024
 MAX_EXPANDED = 750 * 1024 * 1024
-PROTECTED = {'saves', 'rom.cfg', 'config.ini', 'keybinds.ini', 'update.ini'}
+PROTECTED = {'saves', 'rom.cfg', 'config.ini', 'keybinds.ini', 'update.ini', 'netplay_secret'}
 
 def read_json(path, default=None):
     return json.loads(path.read_text('utf-8')) if path.exists() else default
@@ -67,6 +67,14 @@ class Installer:
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        # Older clients did not carry the device login into a game update.
+        # Recover it locally after upgrading that client; never package/upload it.
+        current = self.current()
+        if current and current.is_dir() and not (current / 'netplay_secret').exists():
+            sources = list((self.root / 'versions').glob('*/netplay_secret'))
+            if sources:
+                source = max(sources, key=lambda p: p.stat().st_mtime)
+                shutil.copy2(source, current / 'netplay_secret')
 
     def current(self):
         value = read_json(self.root / 'installed.json')

@@ -13,6 +13,7 @@ import urllib.request
 from update_core import Installer, EXE, download, read_json, atomic_json
 from controls import ACTIONS, DEFAULTS, key_name, validate, ini_text
 from client_update import prepare_client_update, launch_client_update, apply_client_update
+from diagnostics import run_diagnostics
 
 REPOSITORY = 'LemonSPY/yoshis-island-coop-online'
 ROM_HASH = '9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b'
@@ -48,8 +49,30 @@ class Client:
         self.update_button.pack(side='left')
         ttk.Button(buttons, text='Choose my ROM', command=self.rom).pack(side='left', padx=10)
         ttk.Button(buttons, text='Play / Online rooms', command=self.play).pack(side='left')
+        self.check_button = ttk.Button(panel, text='Check online connection', command=self.diagnose)
+        self.check_button.pack(anchor='w', pady=(0, 12))
         self.status = tk.StringVar(value='Development build. No online release has been certified yet.')
         ttk.Label(panel, textvariable=self.status, wraplength=480).pack(anchor='w')
+
+    def diagnose(self):
+        if self.updating: self.status.set('Wait for Update to finish first.'); return
+        self.check_button.state(['disabled'])
+        self.status.set('Checking sign-in and the lobby server in the background…')
+        def work():
+            try:
+                data, report = run_diagnostics(ROOT)
+                text = (f'Signed in: {data["signed_in"]}\nServer connected: {data["connected"]}'
+                        f'\nHandshake complete: {data["welcomed"]}\nBuild: {data["build"]}'
+                        f'\nServer rooms: {len(data["rooms"])}'
+                        f'\nCompatible co-op rooms: {sum(bool(row.get("compatible")) for row in data["rooms"])}'
+                        f'\n{data.get("error", "")}\n\nReport: {report}')
+            except Exception as error: text = str(error)
+            self.window.after(0, lambda: finish(text))
+        def finish(text):
+            self.check_button.state(['!disabled'])
+            self.status.set('Connection check finished. Report stays on this PC.')
+            messagebox.showinfo('Online connection check', text)
+        threading.Thread(target=work, daemon=True).start()
 
     def callback_error(self, kind, error, tb):
         logs = ROOT / 'logs'; logs.mkdir(parents=True, exist_ok=True)
@@ -249,5 +272,10 @@ class Client:
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--apply-client-update':
         apply_client_update(sys.argv[2])
+    elif sys.argv[1:] == ['--diagnose']:
+        try: run_diagnostics(ROOT)
+        except Exception as error:
+            atomic_json(ROOT / 'logs' / 'online-diagnostics.json', {'error': str(error)})
+            sys.exit(1)
     else:
         Client().window.mainloop()
