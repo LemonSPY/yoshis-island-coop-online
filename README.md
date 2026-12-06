@@ -28,9 +28,21 @@ client, not the upstream single-player updater. Keep the client folder together.
 Keyboard: WASD, Space jump/flutter, Shift tongue/spit, Down swallow, E aim/throw,
 Ctrl aim lock, Q recovery, Tab items, Enter pause/confirm.
 
+Click **Keyboard controls…** in the client to change any action. Click its key,
+press the replacement, and choose **Save controls**. Duplicate bindings are
+rejected; **Reset defaults** restores the layout above. Select **Keyboard** as
+your device before playing. Each PC configures its own local Yoshi, including
+the guest. Controls are stored in userdata/controls.json outside game versions,
+so they survive game updates and client restarts. Apply changes before launching
+the game; an active session is not restarted.
+
+If your client does not show Keyboard controls, close the client and download
+the updated YoshiCoopClient.exe from the preview release into the same folder,
+replacing the older executable. Keep userdata/ and installed/ beside it.
+
 ## Build and test the client
 
-Python 3.12+: `python -m unittest discover -s source -p test_update_core.py -v`
+Python 3.12+: `python -m unittest discover -s source -p "test_*.py" -v`
 
 `pyinstaller --onefile --windowed --name YoshiCoopClient source/client.py`
 

@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import urllib.request
 from update_core import Installer, EXE, download, read_json, atomic_json
+from controls import ACTIONS, DEFAULTS, key_name, validate, ini_text
 
 REPOSITORY = 'LemonSPY/yoshis-island-coop-online'
 ROM_HASH = '9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b'
@@ -20,15 +21,21 @@ class Client:
         self.installer = Installer(ROOT / 'installed')
         self.process = None
         self.updating = False
+        self.preferences_path = ROOT / 'userdata' / 'controls.json'
+        preferences = read_json(self.preferences_path) or {}
+        try: self.bindings = validate(preferences.get('bindings', DEFAULTS))
+        except ValueError: self.bindings = dict(DEFAULTS)
         self.window = tk.Tk()
         self.window.title('Yoshi Co-op Online — Development Client')
-        self.window.geometry('540x390')
+        self.window.geometry('560x420')
         self.window.resizable(False, False)
         panel = ttk.Frame(self.window, padding=24); panel.pack(fill='both', expand=True)
         ttk.Label(panel, text='Yoshi Co-op Online', font=('Segoe UI', 20)).pack(anchor='w')
         ttk.Label(panel, text='Host or join from the game’s Online / Netplay lobby.').pack(anchor='w', pady=12)
         self.device = ttk.Combobox(panel, state='readonly', values=['Xbox controller', 'Keyboard'])
-        self.device.current(0); self.device.pack(fill='x')
+        self.device.current(1 if preferences.get('device') == 'Keyboard' else 0); self.device.pack(fill='x')
+        self.device.bind('<<ComboboxSelected>>', lambda event: self.save_preferences())
+        ttk.Button(panel, text='Keyboard controls…', command=self.controls).pack(anchor='w', pady=7)
         self.preview = tk.BooleanVar(value=True)
         ttk.Checkbutton(panel, text='Preview channel (testing builds)', variable=self.preview).pack(anchor='w', pady=5)
         self.network = ttk.Combobox(panel, state='readonly', values=['Delay sync (conservative)', 'Rollback (experimental)'])
@@ -40,6 +47,70 @@ class Client:
         ttk.Button(buttons, text='Play / Online rooms', command=self.play).pack(side='left')
         self.status = tk.StringVar(value='Development build. No online release has been certified yet.')
         ttk.Label(panel, textvariable=self.status, wraplength=480).pack(anchor='w')
+
+    def save_preferences(self):
+        self.preferences_path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_json(self.preferences_path, {'device': self.device.get(), 'bindings': self.bindings})
+
+    def controls(self):
+        dialog = tk.Toplevel(self.window)
+        dialog.title('Keyboard controls — this PC')
+        dialog.transient(self.window); dialog.resizable(False, False)
+        panel = ttk.Frame(dialog, padding=20); panel.pack(fill='both', expand=True)
+        ttk.Label(panel, text='Keyboard controls', font=('Segoe UI', 16)).grid(row=0, column=0, columnspan=2, sticky='w')
+        ttk.Label(panel, text='Click a key, then press its replacement. Esc cancels capture.\nEach PC controls its own Yoshi. Changes apply on the next launch.').grid(row=1, column=0, columnspan=2, sticky='w', pady=(8, 14))
+        draft = dict(self.bindings)
+        labels = {action: tk.StringVar(value=draft[action]) for action, _ in ACTIONS}
+        pending = [None]
+        hint = tk.StringVar(value='Single keys only. Left and right Ctrl / Shift are separate.')
+
+        def stop_capture():
+            if pending[0]: labels[pending[0]].set(draft[pending[0]])
+            pending[0] = None
+
+        def capture(action):
+            stop_capture(); pending[0] = action
+            labels[action].set('Press a key…'); dialog.focus_set()
+
+        def pressed(event):
+            action = pending[0]
+            if action is None: return
+            if event.keysym == 'Escape': stop_capture(); return 'break'
+            key = key_name(event.keysym)
+            if key is None:
+                hint.set('Unsupported key. Try a letter, arrow, number, Ctrl or Shift.'); return 'break'
+            draft[action] = key; stop_capture()
+            hint.set('Key selected. Press Save controls when finished.')
+            return 'break'
+
+        for row, (action, title) in enumerate(ACTIONS, 2):
+            ttk.Label(panel, text=title).grid(row=row, column=0, sticky='w', padx=(0, 40), pady=3)
+            ttk.Button(panel, textvariable=labels[action], width=21, command=lambda a=action: capture(a)).grid(row=row, column=1, pady=3)
+
+        def defaults():
+            stop_capture(); draft.update(DEFAULTS)
+            for action in labels: labels[action].set(draft[action])
+            hint.set('Defaults selected. Save controls to keep them.')
+
+        def save():
+            stop_capture()
+            try: bindings = validate(draft)
+            except ValueError as error: hint.set(str(error)); return
+            previous = self.bindings
+            self.bindings = bindings
+            try: self.save_preferences()
+            except OSError as error:
+                self.bindings = previous; hint.set('Could not save controls: ' + str(error)); return
+            self.status.set('Keyboard controls saved. They apply the next time you launch the game.')
+            dialog.destroy()
+
+        ttk.Label(panel, textvariable=hint, wraplength=420).grid(row=14, column=0, columnspan=2, sticky='w', pady=12)
+        buttons = ttk.Frame(panel); buttons.grid(row=15, column=0, columnspan=2, sticky='ew')
+        ttk.Button(buttons, text='Reset defaults', command=defaults).pack(side='left')
+        ttk.Button(buttons, text='Cancel', command=dialog.destroy).pack(side='right')
+        ttk.Button(buttons, text='Save controls', command=save).pack(side='right', padx=8)
+        dialog.bind('<KeyPress>', pressed)
+        dialog.grab_set(); dialog.focus_set()
 
     def busy(self):
         if self.process is not None and self.process.poll() is None: return True
@@ -111,7 +182,8 @@ class Client:
         (current / 'rom.cfg').write_text(str(rom.resolve()), encoding='utf-8')
         keyboard = self.device.get() == 'Keyboard'
         (current / 'config.ini').write_text('[General]\nAutosave=0\n[Graphics]\nWindowSize=1280x720\nNewRenderer=1\n[Sound]\nEnableAudio=1\nAudioSamples=1024\n[Controller]\nSourceP1=' + ('1' if keyboard else '2') + '\nSourceP2=0\n[KeyMap]\nTurbo=Ctrl+Tab\nToggleRenderer=Ctrl+t\nPauseDimmed=Ctrl+p\n', encoding='utf-8')
-        (current / 'keybinds.ini').write_text('[player1]\nup=W\ndown=S\nleft=A\nright=D\nb=Space\ny=Left Shift\na=E\nx=Left Ctrl\nl=Q\nr=R\nstart=Return\nselect=Tab\n', encoding='utf-8')
+        self.save_preferences()
+        (current / 'keybinds.ini').write_text(ini_text(self.bindings), encoding='utf-8')
         (current / 'update.ini').write_text('[Update]\nCheckOnStart=0\n', encoding='utf-8')
         env = os.environ.copy()
         # Rollback remains opt-in until the title-specific network soak passes.
