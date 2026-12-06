@@ -1,0 +1,62 @@
+[
+  {
+    "case": "delay-tuned-25-2",
+    "exit_codes": [
+      0,
+      0
+    ],
+    "timeout": false,
+    "last_lines": [
+      [
+        "rnet_state: xfer_id=1 op=2 4480/32768 acked (37 KiB/s) cwnd=262144 chunks=128 to=40ms",
+        "rnet_state: xfer_id=1 op=2 13440/32768 acked (87 KiB/s) cwnd=262144 chunks=128 to=40ms",
+        "[yi-coop] native two-actor hooks installed",
+        "rnet: *** LINK SIMULATOR ENGAGED *** +25ms recv delay, +/-10ms jitter, 2% loss (this side only; peer adds its own). held=16494 dropped=355 overflow=0 queue=89/256",
+        "[host +10.863s] exit: RUN_FRAMES reached after 600 frames",
+        "[host +10.863s] video totals: simulations=600 presentations=614 seconds=10.220",
+        "[host +10.863s] frame service: implementation=HLE seconds=10.219922900 fps=58.709 cpu_seconds=1.921875000",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=16868 dropped=360 overflow=0 peak queue=89"
+      ],
+      [
+        "[yi-coop] native two-actor hooks installed",
+        "rnet: *** LINK SIMULATOR ENGAGED *** +25ms recv delay, +/-10ms jitter, 2% loss (this side only; peer adds its own). held=13862 dropped=281 overflow=0 queue=73/256",
+        "snes_netplay: peer_disconnect_detail reason=received_bye timeout_ms=1500 effective_budget_ms=0 monotonic_ms=198019362 session=2486287 slot=1 transport=lan sim=599 frames_finished=599 peer_rx_age_ms=0 peer_gone=1 peer_gone_mask=00000001 remote_wire=606 remote_lead=7 packets_rx=14174 input_bundle_attempts=931 stall=ok session_age_ms=10694 pump_gap_ms=8 pump_gap_max_ms=17 last_slow_pump_gap_ms=0 pump_duration_ms=0 pump_duration_max_ms=2 slow_operation=none slow_operation_ms=0 slow_operation_max_ms=0 slow_operation_max_name=none",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=14177 dropped=288 overflow=0 peak queue=73",
+        "snes_netplay: guest restored personal save root -> saves",
+        "[host +10.892s] exit: netplay barrier requested exit after 599 frames",
+        "[host +10.892s] video totals: simulations=599 presentations=615 seconds=10.247",
+        "[host +10.892s] frame service: implementation=HLE seconds=10.246729100 fps=58.458 cpu_seconds=2.015625000"
+      ]
+    ]
+  },
+  {
+    "case": "rollback-tuned-25-2",
+    "exit_codes": [
+      0,
+      0
+    ],
+    "timeout": false,
+    "last_lines": [
+      [
+        "rbe: phase ctrl slot=0 sim=483 lead=2 lead_avg=2 lead_min=1 lead_max=3 debt_ms=0 debt_added=0 mispredict=0 mispredict_age_avg=0 mispredict_age_max=0 note_late=0 suppressed_rb=0 suppressed_off=0 D=4",
+        "rbe: runway sim=544 wire=544 remote_tip=547 D=4 P=8 pred_depth=0 remote_lead=3 runway_rem=3 cushion=0 rtt=17 rtt_raw=0",
+        "rbe: phase ctrl slot=0 sim=544 lead=3 lead_avg=2 lead_min=1 lead_max=3 debt_ms=0 debt_added=0 mispredict=0 mispredict_age_avg=0 mispredict_age_max=0 note_late=0 suppressed_rb=0 suppressed_off=0 D=4",
+        "rnet: *** LINK SIMULATOR ENGAGED *** +25ms recv delay, +/-10ms jitter, 2% loss (this side only; peer adds its own). held=1752 dropped=36 overflow=0 queue=20/256",
+        "[host +11.086s] exit: RUN_FRAMES reached after 600 frames",
+        "[host +11.086s] video totals: simulations=600 presentations=628 seconds=10.458",
+        "[host +11.086s] frame service: implementation=HLE seconds=10.457749400 fps=57.374 cpu_seconds=2.203125000",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=1824 dropped=36 overflow=0 peak queue=20"
+      ],
+      [
+        "rbe: runway sim=541 wire=541 remote_tip=542 D=4 P=8 pred_depth=0 remote_lead=1 runway_rem=1 cushion=0 rtt=17 rtt_raw=0",
+        "rbe: phase ctrl slot=1 sim=541 lead=1 lead_avg=0 lead_min=0 lead_max=2 debt_ms=0 debt_added=0 mispredict=0 mispredict_age_avg=0 mispredict_age_max=0 note_late=0 suppressed_rb=0 suppressed_off=0 D=4",
+        "rnet: *** LINK SIMULATOR ENGAGED *** +25ms recv delay, +/-10ms jitter, 2% loss (this side only; peer adds its own). held=2107 dropped=32 overflow=0 queue=33/256",
+        "[host +11.075s] exit: RUN_FRAMES reached after 600 frames",
+        "[host +11.075s] video totals: simulations=600 presentations=624 seconds=10.386",
+        "[host +11.075s] frame service: implementation=HLE seconds=10.386092000 fps=57.770 cpu_seconds=2.187500000",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=2188 dropped=36 overflow=0 peak queue=33",
+        "snes_netplay: guest restored personal save root -> saves"
+      ]
+    ]
+  }
+]

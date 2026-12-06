@@ -1,0 +1,92 @@
+[
+  {
+    "case": "delay-0-0",
+    "exit_codes": [
+      0,
+      0
+    ],
+    "timeout": false,
+    "last_lines": [
+      [
+        "snes_netplay: diag writing saves/netplay/net_diag.jsonl (SNES_NET_DIAG_HZ interval 500ms)",
+        "snes_netplay: waiting for peer transport=lan timeout=30000ms",
+        "rnet_state: xfer_id=1 op=2 0/32768 acked (0 KiB/s) cwnd=262144 chunks=128 to=40ms",
+        "snes_netplay: syncing host SRAM (32768 bytes)",
+        "[yi-coop] native two-actor hooks installed",
+        "[host +10.843s] exit: RUN_FRAMES reached after 600 frames",
+        "[host +10.843s] video totals: simulations=600 presentations=604 seconds=10.052",
+        "[host +10.843s] frame service: implementation=HLE seconds=10.052228400 fps=59.688 cpu_seconds=1.781250000"
+      ],
+      [
+        "snes_netplay: waiting for peer transport=lan timeout=30000ms",
+        "snes_netplay: applied synced SRAM (32768 bytes)",
+        "[yi-coop] native two-actor hooks installed",
+        "snes_netplay: peer_disconnect_detail reason=received_bye timeout_ms=1500 effective_budget_ms=0 monotonic_ms=197819625 session=2486287 slot=1 transport=lan sim=599 frames_finished=599 peer_rx_age_ms=0 peer_gone=1 peer_gone_mask=00000001 remote_wire=602 remote_lead=3 packets_rx=12414 input_bundle_attempts=959 stall=ok session_age_ms=10569 pump_gap_ms=9 pump_gap_max_ms=17 last_slow_pump_gap_ms=0 pump_duration_ms=0 pump_duration_max_ms=3 slow_operation=none slow_operation_ms=0 slow_operation_max_ms=0 slow_operation_max_name=none",
+        "snes_netplay: guest restored personal save root -> saves",
+        "[host +10.842s] exit: netplay barrier requested exit after 599 frames",
+        "[host +10.842s] video totals: simulations=599 presentations=602 seconds=10.031",
+        "[host +10.842s] frame service: implementation=HLE seconds=10.030952200 fps=59.715 cpu_seconds=2.125000000"
+      ]
+    ]
+  },
+  {
+    "case": "delay-25-2",
+    "exit_codes": [
+      0,
+      0
+    ],
+    "timeout": false,
+    "last_lines": [
+      [
+        "snes_netplay: delay_sync_starvation latched sim=441 lead=-1 D=4 (enter=4)",
+        "snes_netplay: delay_sync_starvation cleared sim=441 lead=4 D=4 \u00e2\u20ac\u201d resume 1:1 (rebuild input buffer)",
+        "snes_netplay: delay_sync_starvation latched sim=563 lead=-1 D=4 (enter=4)",
+        "snes_netplay: delay_sync_starvation cleared sim=563 lead=4 D=4 \u00e2\u20ac\u201d resume 1:1 (rebuild input buffer)",
+        "[host +16.367s] exit: RUN_FRAMES reached after 600 frames",
+        "[host +16.367s] video totals: simulations=600 presentations=942 seconds=15.686",
+        "[host +16.367s] frame service: implementation=HLE seconds=15.686040000 fps=38.251 cpu_seconds=2.218750000",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=19010 dropped=408 overflow=0 peak queue=70"
+      ],
+      [
+        "snes_netplay: delay_sync_starvation latched sim=558 lead=4 D=4 (enter=4)",
+        "snes_netplay: delay_sync_starvation cleared sim=558 lead=6 D=4 \u00e2\u20ac\u201d resume 1:1 (rebuild input buffer)",
+        "snes_netplay: delay_sync_starvation latched sim=563 lead=4 D=4 (enter=4)",
+        "[host +16.378s] exit: RUN_FRAMES reached after 600 frames",
+        "[host +16.378s] video totals: simulations=600 presentations=943 seconds=15.703",
+        "[host +16.378s] frame service: implementation=HLE seconds=15.702734400 fps=38.210 cpu_seconds=2.500000000",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=15845 dropped=324 overflow=0 peak queue=76",
+        "snes_netplay: guest restored personal save root -> saves"
+      ]
+    ]
+  },
+  {
+    "case": "rollback-25-2",
+    "exit_codes": [
+      0,
+      0
+    ],
+    "timeout": false,
+    "last_lines": [
+      [
+        "rbe: timesync pacing (debt=2 ms tick=30 ms \u00e2\u20ac\u201d shaving <=6 ms/tick)",
+        "rbe: runway sim=544 wire=544 remote_tip=549 D=4 P=8 pred_depth=0 remote_lead=5 runway_rem=5 cushion=0 rtt=85 rtt_raw=85",
+        "rbe: phase ctrl slot=0 sim=544 lead=5 lead_avg=2 lead_min=1 lead_max=7 debt_ms=0 debt_added=241 mispredict=12 mispredict_age_avg=1 mispredict_age_max=1 note_late=12 suppressed_rb=0 suppressed_off=0 D=4",
+        "snes_netplay: peer_disconnect_detail reason=received_bye timeout_ms=1500 effective_budget_ms=0 monotonic_ms=197849068 session=2486287 slot=0 transport=lan sim=560 frames_finished=560 peer_rx_age_ms=4 peer_gone=1 peer_gone_mask=00000002 remote_wire=560 remote_lead=0 packets_rx=1806 input_bundle_attempts=715 stall=unknown session_age_ms=12248 pump_gap_ms=0 pump_gap_max_ms=17 last_slow_pump_gap_ms=0 pump_duration_ms=0 pump_duration_max_ms=1 slow_operation=none slow_operation_ms=0 slow_operation_max_ms=0 slow_operation_max_name=none",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=1806 dropped=36 overflow=0 peak queue=16",
+        "[host +12.450s] exit: netplay barrier requested exit after 560 frames",
+        "[host +12.450s] video totals: simulations=560 presentations=707 seconds=11.776",
+        "[host +12.450s] frame service: implementation=HLE seconds=11.776009200 fps=47.554 cpu_seconds=2.031250000"
+      ],
+      [
+        "rbe: RESIM episode #12 follower slot=1 mismatch=540 load=540 target=540 (rewind 5 frames, replay 1) epoch=96",
+        "snes_netplay: RB committed epoch=96 span=540..540 \u00e2\u20ac\u201d tip-hold for 12 ticks",
+        "snes_netplay: RB tip-hold ended epoch=96 held=4 ticks (runway 12) \u00e2\u20ac\u201d every peer committed",
+        "[host +12.403s] exit: RUN_FRAMES reached after 600 frames",
+        "[host +12.403s] video totals: simulations=600 presentations=705 seconds=11.736",
+        "[host +12.403s] frame service: implementation=HLE seconds=11.735845200 fps=51.125 cpu_seconds=2.156250000",
+        "rnet: link simulator released \u00e2\u20ac\u201d held=1808 dropped=30 overflow=0 peak queue=36",
+        "snes_netplay: guest restored personal save root -> saves"
+      ]
+    ]
+  }
+]

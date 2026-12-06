@@ -1,0 +1,40 @@
+# Yoshi Co-op Online — experimental preview
+
+Windows client with an Update button, plus a development build of native
+simultaneous two-Yoshi co-op based on mpolizel/SMW2Recomp v0.2.4.
+
+**This is not a certified stable online release.** Short two-process startup
+runs passed on loopback with simulated latency/jitter/loss. Full co-op gameplay,
+all bosses/forms/doors, rollback state coverage, reconnects and a real two-PC
+internet session still need validation. See tests/ for measured startup results.
+The local co-op build has targeted movement, egg, recovery and save tests.
+
+## Try the preview
+
+Download YoshiCoopClient.exe from Releases on both PCs. No Python installation
+is needed. Leave Preview channel checked and press Update. Choose your own USA
+1.0 ROM, select Xbox or Keyboard, and click Play / Online rooms. Use the game's
+Online / Netplay lobby to host or join the same room. Both players must use the
+same build and network mode. Start with Delay sync; Rollback is experimental.
+The framework supplies its default external lobby service and ICE transport;
+this project does not operate or guarantee that service.
+
+Each PC runs the game locally. The client imports and verifies the ROM locally;
+ROMs are never included in releases or uploaded. Updates are SHA-256 checked,
+staged to a separate version directory, and retain previous versions plus local
+saves/configuration. Quit the game before updating. Update the game through this
+client, not the upstream single-player updater. Keep the client folder together.
+
+Keyboard: WASD, Space jump/flutter, Shift tongue/spit, Down swallow, E aim/throw,
+Ctrl aim lock, Q recovery, Tab items, Enter pause/confirm.
+
+## Build and test the client
+
+Python 3.12+: `python -m unittest discover -s source -p test_update_core.py -v`
+
+`pyinstaller --onefile --windowed --name YoshiCoopClient source/client.py`
+
+native/ contains the title-specific co-op adapter and state rules. It must be
+integrated with the pinned upstream port/framework; it is not a standalone game
+source tree. No ROM or generated game code is committed. Release runtime uses
+build identity yi-coop-online-dev1; the client installs version 0.1.0-preview.1.
