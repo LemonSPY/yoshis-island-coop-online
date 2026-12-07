@@ -1,0 +1,36 @@
+{
+  "offered": true,
+  "resumed": true,
+  "verified_restore": true,
+  "spawns": [
+    2,
+    2
+  ],
+  "versions": [
+    "0.1.0-preview.4",
+    "0.1.0-preview.4"
+  ],
+  "saved_wram": [
+    [
+      "46083a14",
+      "eade67a0"
+    ],
+    [
+      "46083a14",
+      "eade67a0"
+    ]
+  ],
+  "restored_wram": [
+    [
+      "46083a14"
+    ],
+    [
+      "46083a14"
+    ]
+  ],
+  "backup_counts": [
+    1,
+    1
+  ],
+  "seconds": 20.58
+}

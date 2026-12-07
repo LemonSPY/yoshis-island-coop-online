@@ -1,0 +1,29 @@
+{
+  "exit_codes": [
+    0,
+    0
+  ],
+  "seconds": 8.7,
+  "reconnect": [
+    [
+      "connected",
+      "ready_sent",
+      "start_sent",
+      "launch"
+    ],
+    [
+      "connected",
+      "join_sent",
+      "launch"
+    ]
+  ],
+  "restored_wram": [
+    [
+      "3490270c"
+    ],
+    [
+      "3490270c"
+    ]
+  ],
+  "used_same_account": true
+}

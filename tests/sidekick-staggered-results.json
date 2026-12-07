@@ -1,0 +1,93 @@
+{
+  "first": {
+    "phase": "checkpoint",
+    "exit_codes": [
+      0,
+      0
+    ],
+    "offered": true,
+    "stagger_seconds": 12,
+    "advanced_while_waiting": 674,
+    "seconds": 19.48,
+    "states": [
+      {
+        "protocol": 1,
+        "phase": "restart-approved",
+        "active": true,
+        "slot": 0,
+        "session": 498726,
+        "sim": 977,
+        "target": "test-next",
+        "abi": "yi-native-v2-exec1",
+        "checkpoint_sha256": "545f3db444cd0a5ecfbc2476bb44e289b0f27503db5bd4f701be84ea8a02815f",
+        "saved_wram": [
+          "61700e72"
+        ],
+        "restored_wram": []
+      },
+      {
+        "protocol": 1,
+        "phase": "restart-approved",
+        "active": true,
+        "slot": 1,
+        "session": 498726,
+        "sim": 977,
+        "target": "test-next",
+        "abi": "yi-native-v2-exec1",
+        "checkpoint_sha256": "545f3db444cd0a5ecfbc2476bb44e289b0f27503db5bd4f701be84ea8a02815f",
+        "saved_wram": [
+          "61700e72"
+        ],
+        "restored_wram": []
+      }
+    ]
+  },
+  "second": {
+    "phase": "resume",
+    "exit_codes": [
+      0,
+      0
+    ],
+    "offered": true,
+    "stagger_seconds": 12,
+    "advanced_while_waiting": 704,
+    "seconds": 20.06,
+    "states": [
+      {
+        "protocol": 1,
+        "phase": "restart-approved",
+        "active": true,
+        "slot": 0,
+        "session": 498726,
+        "sim": 985,
+        "target": "test-next",
+        "abi": "yi-native-v2-exec1",
+        "checkpoint_sha256": "bf2e84ca83f18d23b1d7be157994f09ec5053c7f23f85fa428aa6f9b7559022c",
+        "saved_wram": [
+          "21d39351"
+        ],
+        "restored_wram": [
+          "61700e72"
+        ]
+      },
+      {
+        "protocol": 1,
+        "phase": "restart-approved",
+        "active": true,
+        "slot": 1,
+        "session": 498726,
+        "sim": 985,
+        "target": "test-next",
+        "abi": "yi-native-v2-exec1",
+        "checkpoint_sha256": "bf2e84ca83f18d23b1d7be157994f09ec5053c7f23f85fa428aa6f9b7559022c",
+        "saved_wram": [
+          "21d39351"
+        ],
+        "restored_wram": [
+          "61700e72"
+        ]
+      }
+    ]
+  },
+  "verified_restore": true
+}

@@ -1,0 +1,8 @@
+{
+  "lobby_embedded": true,
+  "lobby_children": 1,
+  "game_embedded": true,
+  "same_process_adopted": true,
+  "game_reembedded_after_launcher_restart": true,
+  "native_window_parent_matches": true
+}
