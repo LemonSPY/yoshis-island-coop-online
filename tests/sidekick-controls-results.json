@@ -1,0 +1,21 @@
+{
+  "mute": {
+    "volume": 0,
+    "mixer": 0
+  },
+  "offline_menu": "states-open",
+  "volume_in_save_menu": {
+    "volume": 37,
+    "mixer": 47
+  },
+  "exit_from_save_menu": "saved-exit",
+  "offline_exit_code": 0,
+  "exit_checkpoint_bytes": 358294,
+  "restored_exit": "saved-exit",
+  "local_restore_confirmed": true,
+  "guest_save_permission": "host-only",
+  "host_save_menu": "states-open",
+  "host_exit": "saved-exit",
+  "host_exit_code": 0,
+  "host_checkpoint_exists": true
+}

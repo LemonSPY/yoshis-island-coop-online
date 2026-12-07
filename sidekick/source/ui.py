@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt,QThread,Signal,QTimer,QRectF,QSize
 from PySide6.QtGui import QPainter,QColor,QLinearGradient,QPen,QFont,QIcon,QKeySequence
 from PySide6.QtWidgets import (QMainWindow,QWidget,QFrame,QHBoxLayout,QVBoxLayout,QLabel,QPushButton,
     QStackedWidget,QFileDialog,QMessageBox,QComboBox,QCheckBox,QProgressBar,QTextEdit,QDialog,
-    QGridLayout,QDialogButtonBox,QSystemTrayIcon,QMenu,QScrollArea)
+    QGridLayout,QDialogButtonBox,QSystemTrayIcon,QMenu,QScrollArea,QSlider)
 from controls import ACTIONS,DEFAULTS,validate
 from library import GAMES,APP_VERSION,STATE_ABI
 from session import Session
@@ -114,10 +114,26 @@ class Launcher(QMainWindow):
         page=QWidget();layout=QVBoxLayout(page);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
         bar=QHBoxLayout();bar.setContentsMargins(18,12,18,12)
         back=QPushButton('‹  Library');back.clicked.connect(lambda:self.page(0));bar.addWidget(back)
-        self.play_title=label('Play together');bar.addWidget(self.play_title);bar.addStretch()
-        self.play_state=label('Opening…','muted');bar.addWidget(self.play_state)
+        self.play_state=label('Opening…','muted');self.play_state.setMaximumWidth(150);bar.addWidget(self.play_state);bar.addStretch()
+        self.play_title=label('Play together');self.play_title.hide()
+        states=QPushButton('Save / Load');states.clicked.connect(lambda:self.game_command('states'));bar.addWidget(states)
+        online=QPushButton('Online');online.clicked.connect(self.online_panel);bar.addWidget(online)
+        leave=QPushButton('Exit game');leave.clicked.connect(self.exit_game);bar.addWidget(leave)
         self.expand=QPushButton('Fullscreen');self.expand.clicked.connect(self.toggle_fullscreen);bar.addWidget(self.expand)
         layout.addLayout(bar);self.surface=GameSurface();layout.addWidget(self.surface,1);self.stack.addWidget(page)
+        audio=QHBoxLayout();audio.setContentsMargins(18,6,18,8);audio.addStretch()
+        self.mute=QCheckBox('Mute');self.mute.setChecked(self.library.settings.get('game_muted',False));audio.addWidget(self.mute)
+        self.volume_slider=QSlider(Qt.Horizontal);self.volume_slider.setRange(0,100);self.volume_slider.setFixedWidth(160);self.volume_slider.setToolTip('Game volume')
+        self.volume_slider.setValue(max(0,min(100,int(self.library.settings.get('game_volume',100)))));audio.addWidget(self.volume_slider)
+        self.volume_label=label(str(self.volume_slider.value())+'%','muted');self.volume_label.setFixedWidth(42);audio.addWidget(self.volume_label);layout.addLayout(audio)
+        self.volume_timer=QTimer(self);self.volume_timer.setSingleShot(True);self.volume_timer.timeout.connect(self.apply_volume)
+        self.volume_slider.valueChanged.connect(lambda value:(self.volume_label.setText(str(value)+'%'),self.volume_timer.start(120)))
+        self.mute.toggled.connect(lambda muted:self.apply_volume())
+
+    def apply_volume(self):
+        value=self.volume_slider.value();muted=self.mute.isChecked()
+        self.library.settings.update(game_volume=value,game_muted=muted);self.library.save_settings()
+        if self.session:self.session.set_volume(0 if muted else value)
 
     def toggle_fullscreen(self):
         if self.isFullScreen():self.showNormal();self.expand.setText('Fullscreen')
@@ -126,6 +142,50 @@ class Launcher(QMainWindow):
     def open_session(self):
         self.play_title.setText(GAMES[self.session.game]['title']);self.page(3)
         self.surface.bind(self.session.process.pid,self.session.game=='yoshi');self.surface.setFocus()
+
+    def game_command(self,action):
+        if not self.session:return
+        try:self.session.command(action);self.log('Asking the game to '+{'states':'open save slots','exit':'save and exit','lobby':'save and return to online rooms'}[action]+'…')
+        except Exception as error:self.error(str(error))
+
+    def exit_game(self):
+        if not self.session:return
+        text='Close the game lobby?' if self.surface.in_launcher() else 'Save a resume checkpoint and exit the game? If you are online, this leaves the current match.'
+        answer=QMessageBox.question(self,'Save and exit',text)
+        if answer==QMessageBox.Yes:self.game_command('exit')
+
+    def resume_saved(self):
+        try:
+            if self.session and self.session.process.poll() is None:self.open_session();return
+            path=Path(self.library.settings.get('last_exit_checkpoint',''))
+            if not path.is_file() or not path.resolve().is_relative_to((self.library.game_root('yoshi')/'checkpoints').resolve()):raise ValueError('No saved exit checkpoint is available.')
+            self.session=Session(self.library,'yoshi');self.session.launch(local_resume=path);self.open_session();self.refresh()
+        except Exception as error:self.error(str(error))
+
+    def online_panel(self):
+        self.online_dialog=QDialog(self);dialog=self.online_dialog;dialog.setWindowTitle('Sidekick · Online');dialog.resize(640,480)
+        layout=QVBoxLayout(dialog);layout.addWidget(label('Online','title'))
+        layout.addWidget(label('Browse rooms while your game keeps running.','muted'))
+        self.room_report=QTextEdit();self.room_report.setReadOnly(True);self.room_report.setPlainText('Press Refresh rooms to check the online service.');layout.addWidget(self.room_report)
+        row=QHBoxLayout();refresh=QPushButton('Refresh rooms');row.addWidget(refresh)
+        lobby=QPushButton('Open online lobby');row.addWidget(lobby);close=QPushButton('Back to game');close.clicked.connect(dialog.accept);row.addWidget(close);layout.addLayout(row)
+        def show_rooms(result):
+            data=result[0];connection='Connected' if data.get('welcomed') else data.get('error') or 'Not connected'
+            lines=['Connection: '+connection,'']
+            rooms=[room for room in data.get('rooms',[]) if room.get('game_id')=='Yoshi Island Co-op']
+            for room in rooms:lines.append(f"{room.get('name','Room')}  ·  {room.get('players',0)}/{room.get('capacity',2)}  ·  {room.get('build','?')}"+('  ✓' if room.get('compatible') else ''))
+            if not rooms:lines.append('No rooms are listed. Your friend must leave their hosted waiting room open.')
+            self.room_report.setPlainText('\n'.join(lines))
+        def refresh_rooms():
+            if self.busy():self.room_report.setPlainText('Finishing the current update or connection check…');return
+            from diagnostics import run_diagnostics
+            self.room_report.setPlainText('Checking rooms…');self.worker=Worker(lambda progress:run_diagnostics(self.library.game_root('yoshi')))
+            self.worker.done.connect(show_rooms);self.worker.failed.connect(lambda error:self.room_report.setPlainText(error));self.worker.start()
+        def open_lobby():
+            if self.surface.in_launcher() or QMessageBox.question(dialog,'Open online lobby','Save a checkpoint and leave this game to host or join an online room? The host can carry this checkpoint into the new match.')==QMessageBox.Yes:
+                self.game_command('lobby');dialog.accept()
+        refresh.clicked.connect(refresh_rooms);lobby.clicked.connect(open_lobby);refresh_rooms();dialog.exec()
+        if self.session:self.surface.setFocus()
 
     def page(self,index):
         self.stack.setCurrentIndex(index)
@@ -137,6 +197,7 @@ class Launcher(QMainWindow):
         actions=QHBoxLayout();self.play_button=QPushButton('▶  Play together');self.play_button.setObjectName('primary');self.play_button.clicked.connect(self.play);actions.addWidget(self.play_button)
         self.rom_button=QPushButton('Add ROM');self.rom_button.clicked.connect(self.add_rom);actions.addWidget(self.rom_button)
         controls=QPushButton('Controls');controls.clicked.connect(lambda:ControlsDialog(self.library,self).exec());actions.addWidget(controls);actions.addStretch();layout.addLayout(actions)
+        self.resume_button=QPushButton('Resume saved state');self.resume_button.clicked.connect(self.resume_saved);actions.insertWidget(2,self.resume_button)
         info=QHBoxLayout();self.version_label=self.info_card(info,'INSTALLED VERSION','—');self.session_label=self.info_card(info,'SESSION','Ready when you are');self.updates_label=self.info_card(info,'UPDATES','Automatic');layout.addLayout(info)
         activity=QFrame();activity.setObjectName('card');al=QVBoxLayout(activity);al.setContentsMargins(20,18,20,18);al.addWidget(label('Up next','caption'))
         self.status=label('Sidekick keeps your library and your team on the same version.');self.status.setWordWrap(True);al.addWidget(self.status);self.progress=QProgressBar();self.progress.setRange(0,1);self.progress.setValue(0);self.progress.setTextVisible(False);al.addWidget(self.progress)
@@ -159,6 +220,7 @@ class Launcher(QMainWindow):
     def setting(self,key,value):self.library.settings[key]=value;self.library.save_settings()
     def log(self,text):self.activity.append(time.strftime('%H:%M')+'  '+text);self.status.setText(text)
     def refresh(self):
+        self.resume_button.setVisible(self.selected=='yoshi' and bool(self.library.settings.get('last_exit_checkpoint')))
         current=self.library.current(self.selected);self.version_label.setText(current.name if current and self.selected=='yoshi' else ('Connected local build' if current else 'Not installed'))
         self.rom_button.setVisible(self.selected=='yoshi' and not self.library.rom('yoshi').exists())
         self.play_button.setText('Return to game' if self.session and self.session.process and self.session.process.poll() is None else ('▶  Play together' if self.selected=='yoshi' else '▶  Play local co-op'))
@@ -223,7 +285,7 @@ class Launcher(QMainWindow):
     def update_error(self,text):self.progress.setRange(0,1);self.play_button.setEnabled(True);self.log('Update could not finish. Your installed game is unchanged. '+text)
     def maybe_restart_client(self):
         if self.app_update:
-            if self.busy():QTimer.singleShot(300,self.maybe_restart_client);return
+            if self.busy() or (self.session and self.session.control_pending):QTimer.singleShot(300,self.maybe_restart_client);return
             if self.session:self.session.persist()
             self.surface.detach()
             launch_client_update(self.app_update);self.app_update=None;self.quitting=True;self.close()
@@ -235,6 +297,13 @@ class Launcher(QMainWindow):
             except Exception as error:self.log('Import waiting: '+str(error))
         if not self.session:return
         try:
+            try:result=self.session.command_result()
+            except Exception as error:self.log(str(error));result=None
+            if result:
+                messages={'states-open':'Choose a slot, then Save or Load in the game. Online saves are managed by the host.','host-only':'Only the host can manage shared online save states.','close-menu-first':'Close the current game menu before opening save slots.','update-busy':'The game is securing an update checkpoint. Try again when it finishes.','save-failed':'The resume checkpoint could not be saved. Your previous checkpoint is retained.','saved-exit':'Resume checkpoint saved. Closing the game…','saved-lobby':'Resume checkpoint saved. Opening online rooms…','online-open':'Online rooms opened.'}
+                self.log(messages.get(result,result))
+                if result=='states-open':self.surface.setFocus()
+                elif result in ('host-only','close-menu-first','save-failed','update-busy'):QMessageBox.information(self,'Sidekick',messages[result])
             status=self.session.poll();phase=status.get('phase','playing')
             if self.session.process.poll() is None:self.surface.bind(self.session.process.pid,self.session.game=='yoshi')
             self.play_state.setText(self.session_label.text())
@@ -242,9 +311,14 @@ class Launcher(QMainWindow):
                 self.staged=None;self.log('Update prepared. Waiting for both players before saving the team checkpoint…')
             self.session_label.setText({'playing':'Playing together','waiting-team':'Waiting for teammate','checkpoint':'Saving checkpoint','restart-approved':'Installing update','reconnecting':'Reconnecting team','resuming':'Restoring checkpoint','stopped':'Ready when you are'}.get(phase,phase.replace('-',' ').capitalize()))
             if phase=='stopped':
+                action=read_json(self.session.folder/'control-result.json',{}).get('result')
+                if read_json(self.session.folder/'lobby-return.json',{}).get('saved'):action='saved-lobby'
+                checkpoint=self.session.exit_checkpoint() if action in ('saved-exit','saved-lobby') else None
                 self.surface.detach();self.page(0)
                 self.session=None
                 if self.staged:self.library.activate(*self.staged);self.staged=None;self.log('Update installed. Ready for next time.')
+                if action=='saved-lobby' and checkpoint:
+                    self.session=Session(self.library,'yoshi');self.session.launch(online_checkpoint=checkpoint);self.open_session()
                 self.maybe_restart_client();self.refresh()
             elif phase=='reconnecting':self.log(status['message'])
         except Exception as error:self.error(str(error));self.session=None

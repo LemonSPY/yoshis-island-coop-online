@@ -12,7 +12,7 @@ import time
 from update_core import Installer, EXE, atomic_json, download, read_json, safe_extract
 
 REPO = 'LemonSPY/yoshis-island-coop-online'
-APP_VERSION = '0.2.0-preview.1'
+APP_VERSION = '0.2.0-preview.2'
 STATE_ABI = 'yi-native-v2-exec1'
 def newer(candidate, installed):
     """Compare our numeric release tags, including numbered preview builds."""

@@ -129,6 +129,7 @@ static bool LoadResumeState(const char *path) {
 #if defined(RECOMP_LAUNCHER)
 #include "recomp_launcher.h"   /* recomp_launcher_run_window() */
 #include "common/sidekick_embed.h"
+#include "common/sidekick_control.h"
 #include "hd_host_mod.h"
 #include "launcher_video.h"
 #include "launcher_profile.h"  /* launcher_profile_apply("snes", &gi) */
@@ -208,6 +209,7 @@ static void OpenOneJoystick(int i);
 static uint32 GetActiveControllers(void);
 static void HandleVolumeAdjustment(int volume_adjustment);
 static void ApplyVolume(void);
+static void SidekickVolumeTick(void);
 /* Set when a config parameter has been changed live this session: the volume
  * or fullscreen hotkeys, any snesrecomp_set_* helper, or dependent code that
  * writes a g_config field directly (a native menu). The shutdown path
@@ -2216,6 +2218,8 @@ static void RunSavestateMenuLoop(bool *running) {
   g_overlay_modal = true;
   SetAudioPaused(true);
   while (snes_savestate_menu_is_open() && *running) {
+    SidekickVolumeTick();
+    sidekick_control_menu_tick(0);
     /* Key presses go straight to the overlay, NOT through HandleInput: the
      * game's own hotkeys must not fire while a panel owns the screen (F1
      * would load a state behind the browser that is asking which state to
@@ -3436,6 +3440,33 @@ static void RunInGameLauncher(bool *running, const char **exit_reason) {
 #endif
 }
 
+static int g_sidekick_user_exit;
+static int SaveSidekickExit(void) {
+  char path[2048],temp[2048];
+  if(!snesrecomp_abspath("saves/sidekick-exit.sav",path,sizeof(path)))return 0;
+  snprintf(temp,sizeof(temp),"%s.pending",path);
+  if(!RtlSaveSnapshotRingBlanked(temp))return 0;
+#ifdef _WIN32
+  return MoveFileExA(temp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+#else
+  return rename(temp,path)==0;
+#endif
+}
+static void SidekickControlTick(bool *running,const char **exit_reason) {
+  SidekickVolumeTick();
+  char id[33],action[16];if(!sidekick_control_take(id,action))return;
+  if(snes_netplay_sidekick_busy()){sidekick_control_reply(id,"update-busy");return;}
+  if(!strcmp(action,"states")) {
+    if(snes_netplay_active() && !snes_netplay_is_host()){sidekick_control_reply(id,"host-only");return;}
+    g_savestate_menu_hotkey=1;sidekick_control_reply(id,"states-open");return;
+  }
+  if(!SaveSidekickExit()) {
+    sidekick_control_reply(id,"save-failed");return;
+  }
+  g_sidekick_user_exit=1;g_relaunch.pending=false;*running=false;*exit_reason="Sidekick saved checkpoint and closed game";
+  sidekick_control_reply(id,!strcmp(action,"lobby") ? "saved-lobby" : "saved-exit");
+}
+
 int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **argv) {
   if (!game || !game->game_info || !game->display_name) {
     fprintf(stderr, "snesrecomp_desktop_main: descriptor needs display_name and game_info\n");
@@ -4277,6 +4308,14 @@ error_reading:;
   /* --resume-state: the in-game launcher restarted this game to apply a
    * setting a live session cannot take, and saved the moment it left. The
    * file is one-shot -- a later plain launch must not resume it again. */
+  const char *sidekick_local_resume=getenv("SIDEKICK_LOCAL_RESUME_FILE");
+  if(sidekick_local_resume && !g_netplay_session) {
+    size_t size=0;uint8 *snapshot=ReadWholeFile(sidekick_local_resume,&size);
+    int restored=snapshot && RtlLoadSnapshotFromMemory(snapshot,size);free(snapshot);
+    host_report_breadcrumb("Sidekick local checkpoint restored: %s",restored ? "yes" : "FAILED");
+    if(!restored)Die("Sidekick could not restore the checkpoint; the original file was kept");
+    GameReset();
+  }
   if (args.resume_state) {
     bool resumed = LoadResumeState(args.resume_state);
     if (resumed) GameReset();
@@ -4429,6 +4468,8 @@ error_reading:;
       SetAudioPaused(audiopaused);
     }
 
+    SidekickControlTick(&running,&exit_reason);
+    if(!running)break;
     if (g_paused && !g_savestate_menu_hotkey && !g_rewind_hotkey &&
         !g_open_launcher_hotkey) {
       snes_host_clock_reset(&video_clock, MonotonicSeconds(), g_simulation_hz, presentation_hz);
@@ -4905,14 +4946,32 @@ error_reading:;
   if (g_config_dirty)
     WriteConfigFile(g_active_config_file);
 
+  {
+    const char *dir=getenv("SIDEKICK_SESSION_DIR");char path[2048],id[33],action[16];
+    if(dir){snprintf(path,sizeof(path),"%s/exit-request.txt",dir);FILE *f=fopen(path,"rb");
+      if(f){int ok=fscanf(f,"%32s %15s",id,action)==2;fclose(f);remove(path);
+        if(ok){g_sidekick_user_exit=1;g_relaunch.pending=false;
+          int saved=SaveSidekickExit();
+          sidekick_control_reply(id,saved ? (!strcmp(action,"lobby") ? "saved-lobby" : "saved-exit") : "save-failed");
+        }
+      }
+    }
+  }
   if (!g_netplay_session) RtlWriteSram();
 #if defined(SNES_HAS_LOBBY_CLIENT)
   /* Reopen the launcher from a clean process. No match state is resumed and
    * offline mod selections are already the durable on-disk plan. */
-  if (g_netplay_from_lobby && snes_netplay_return_to_lobby_requested() && !snes_netplay_sidekick_restarting()) {
-    g_relaunch.pending = g_relaunch.launcher = true;
-    g_relaunch.with_state = false;
-    snprintf(g_relaunch.rom, sizeof(g_relaunch.rom), "%s", g_rom_path);
+  if (!g_sidekick_user_exit && g_netplay_from_lobby && snes_netplay_return_to_lobby_requested() && !snes_netplay_sidekick_restarting()) {
+    const char *dir=getenv("SIDEKICK_SESSION_DIR");
+    if(dir) {
+      int saved=SaveSidekickExit();char path[2048];snprintf(path,sizeof(path),"%s/lobby-return.json",dir);
+      FILE *f=fopen(path,"wb");if(f){fprintf(f,"{\"saved\":%s}",saved ? "true" : "false");fclose(f);}
+      g_relaunch.pending=false; /* Sidekick owns the replacement process/window. */
+    } else {
+      g_relaunch.pending = g_relaunch.launcher = true;
+      g_relaunch.with_state = false;
+      snprintf(g_relaunch.rom, sizeof(g_relaunch.rom), "%s", g_rom_path);
+    }
   }
   snes_netplay_shutdown();
   snes_host_lobby_shutdown();
@@ -5352,6 +5411,14 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
   g_config_dirty = true;
   /* The bar at the right edge of the frame, for a moment. */
   snes_osd_note_volume(g_config.volume);
+}
+
+static void SidekickVolumeTick(void) {
+  static Uint32 checked;Uint32 now=SDL_GetTicks();if(checked && now-checked<100)return;checked=now;
+  int value=sidekick_control_volume();if(value<0 || value==g_config.volume)return;
+  g_config.volume=value;ApplyVolume();g_config_dirty=true;
+  const char *dir=getenv("SIDEKICK_SESSION_DIR");char path[2048];snprintf(path,sizeof(path),"%s/volume-state.json",dir);
+  FILE *f=fopen(path,"wb");if(f){fprintf(f,"{\"volume\":%d,\"mixer\":%d}",g_config.volume,g_sdl_audio_mixer_volume);fclose(f);}
 }
 
 // Approximates atan2(y, x) normalized to the [0,4) range

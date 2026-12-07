@@ -9,9 +9,9 @@ all bosses/forms/doors, rollback state coverage, reconnects and a real two-PC
 internet session still need validation. See tests/ for measured startup results.
 The local co-op build has targeted movement, egg, recovery and save tests.
 
-## Sidekick launcher — preview 4
+## Sidekick launcher — preview 5
 
-Download [SidekickSetup.exe](https://github.com/LemonSPY/yoshis-island-coop-online/releases/download/v0.1.0-preview.4/SidekickSetup.exe)
+Download [SidekickSetup.exe](https://github.com/LemonSPY/yoshis-island-coop-online/releases/download/v0.1.0-preview.5/SidekickSetup.exe)
 on both PCs. The existing client's **Update** button can also deliver the
 one-time installer; close the old game first. Setup copies your existing local
 game, saves, controls and saved sign-in without deleting the original folder.
@@ -21,6 +21,10 @@ Sidekick provides a dark game library, keyboard bindings and automatic updates.
 updates coordinate both players, back up a shared checkpoint, restart into a
 private room and restore the team. Both players must launch through Sidekick
 with automatic/live updates enabled. Incompatible updates wait until quit.
+The play toolbar now includes Save / Load, Online and Exit game, plus persistent
+volume and mute controls. Exit game keeps a checkpoint; Resume saved state
+restores it. Online can browse rooms while playing and saves before switching
+to another lobby. Online save slots are managed by the host.
 Super Mario World can be added as a local game; its online update adapter is
 still future work. See [Sidekick setup, update behavior and validation](sidekick/README.md).
 

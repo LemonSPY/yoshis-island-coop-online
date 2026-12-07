@@ -23,6 +23,7 @@ class GameSurface(QFrame):
         u.SetFocus.argtypes=[wintypes.HWND];u.IsWindowVisible.argtypes=[wintypes.HWND]
         u.GetClassNameW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
         u.GetPropW.argtypes=[wintypes.HWND,wintypes.LPCWSTR];u.GetPropW.restype=wintypes.HANDLE
+        u.GetWindowTextW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
         self.callback_type=ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
         u.EnumWindows.argtypes=[self.callback_type,wintypes.LPARAM]
         u.EnumChildWindows.argtypes=[wintypes.HWND,self.callback_type,wintypes.LPARAM]
@@ -71,6 +72,13 @@ class GameSurface(QFrame):
             if self.sizes.get(hwnd)!=size:
                 self.user.SetWindowPos(hwnd,None,0,0,rect.right,rect.bottom,0x0034)
                 self.sizes[hwnd]=size
+
+    def in_launcher(self):
+        for hwnd in reversed(self.handles):
+            if self.user.IsWindowVisible(hwnd):
+                title=ctypes.create_unicode_buffer(512);self.user.GetWindowTextW(hwnd,title,len(title))
+                return 'Launcher' in title.value
+        return False
 
     def resizeEvent(self,event):
         super().resizeEvent(event)

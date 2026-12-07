@@ -1,20 +1,20 @@
 {
   "schema": 1,
   "launcher": {
-    "version": "0.2.0-preview.1",
-    "browser_download_url": "https://github.com/LemonSPY/yoshis-island-coop-online/releases/download/v0.1.0-preview.4/Sidekick.exe",
-    "digest": "sha256:2affb5509df800b06176573af0f413b3a176889d62715623015c4475e300eda5"
+    "version": "0.2.0-preview.2",
+    "browser_download_url": "https://github.com/LemonSPY/yoshis-island-coop-online/releases/download/v0.1.0-preview.5/Sidekick.exe",
+    "digest": "sha256:a3d3fca082a5e33e77a9e5a181e3f513c4c1e5411c30bdf6778165634f28139d"
   },
   "games": {
     "yoshi": {
-      "version": "0.1.0-preview.4",
-      "asset": "yoshi-online-0.1.0-preview.4-windows.zip",
-      "sha256": "844a3ec713d7b2b1543ee66ea7dc92467ce4391fa8e24644ceeec008e5df3e37",
-      "exe_sha256": "871907f2bfacf9707fa9286b5a7d02de7dc99a1ab23e0570ab841a98c9dc0036",
+      "version": "0.1.0-preview.5",
+      "asset": "yoshi-online-0.1.0-preview.5-windows.zip",
+      "sha256": "02d60e33b27031819f33c4b353d6241929b28a7964c967c5b7183e5f9682b53d",
+      "exe_sha256": "30fa31ccc591902edbeddfe79f5a63a980a54e4fc6a910def08effae5c9cf4c7",
       "status": "experimental; online gameplay not certified",
       "state_abi": "yi-native-v2-exec1",
       "live_update_protocol": 1,
-      "url": "https://github.com/LemonSPY/yoshis-island-coop-online/releases/download/v0.1.0-preview.4/yoshi-online-0.1.0-preview.4-windows.zip"
+      "url": "https://github.com/LemonSPY/yoshis-island-coop-online/releases/download/v0.1.0-preview.5/yoshi-online-0.1.0-preview.5-windows.zip"
     }
   }
 }

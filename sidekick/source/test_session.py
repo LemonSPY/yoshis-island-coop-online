@@ -68,4 +68,24 @@ class SessionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaises(ValueError):Library(temp).stage({'version':'../../outside'})
 
+    def test_controls_are_correlated_and_blocked_during_update(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=pathlib.Path(temp);library=Library(root/'data');manifest,archive=self.release(root,'0.1.0-preview.5');library.activate(manifest,archive)
+            session=Session(library,'yoshi');session.pending=(manifest,archive)
+            with self.assertRaises(ValueError):session.command('states')
+            self.assertFalse((session.folder/'control.txt').exists())
+            session.pending=None;session.command('states');token=session.control_pending[0]
+            atomic_json(session.folder/'control-result.json',{'id':'old-request','result':'saved-exit'})
+            self.assertIsNone(session.command_result())
+            atomic_json(session.folder/'control-result.json',{'id':token,'result':'host-only'})
+            self.assertEqual(session.command_result(),'host-only')
+
+    def test_exit_checkpoint_is_retained_outside_game_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=pathlib.Path(temp);library=Library(root/'data');manifest,archive=self.release(root,'0.1.0-preview.5');current=library.activate(manifest,archive)
+            (current/'saves').mkdir();source=current/'saves/sidekick-exit.sav';source.write_bytes(b'saved progress')
+            session=Session(library,'yoshi');backup=session.exit_checkpoint();source.write_bytes(b'next session')
+            self.assertEqual(backup.read_bytes(),b'saved progress')
+            self.assertEqual(library.settings['last_exit_checkpoint'],str(backup))
+
 if __name__=='__main__':unittest.main()

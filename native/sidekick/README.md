@@ -30,3 +30,13 @@ creates/joins the same private online room; both peers ready automatically.
 Existing snapshot transfer loads the host's backed-up state and resets the
 input epoch before gameplay resumes. Never distribute netplay_secret or logs
 containing account or TURN credentials. Saved authentication is local only.
+
+Preview 5 adds a bounded local control inbox (`control.txt`) for states, exit
+and lobby, with correlated `control-result.json` acknowledgments. Commands run
+on the main loop; nested save/lobby menus also service exit/lobby requests.
+Exit checkpoints use the normal snapshot format and atomic replacement, outside
+the user's numbered slots. Sidekick copies them into durable checkpoint storage.
+The online host restores its lobby checkpoint through the existing synchronized
+snapshot transfer. A volume-only inbox accepts integers 0..100 and updates the
+local output mixer independently of simulation state. No arbitrary paths, key
+injection or memory writes are accepted through these controls.

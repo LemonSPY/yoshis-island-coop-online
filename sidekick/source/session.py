@@ -17,6 +17,7 @@ class Session:
         self.folder.mkdir(parents=True)
         self.started=time.monotonic(); self.last_status={}; self.resume_attempts=0
         self.awaiting_resume=False
+        self.control_pending=None
 
     def persist(self):
         current=self.library.current(self.game)
@@ -36,6 +37,7 @@ class Session:
         session=cls.__new__(cls);session.library=library;session.game=state['game'];session.folder=folder
         session.started=time.monotonic();session.last_status={};session.resume_attempts=state.get('resume_attempts',0);session.pending=None
         session.awaiting_resume=state.get('awaiting_resume',False)
+        session.control_pending=None
         class ExistingProcess:
             pid=state['pid'];returncode=None
             def poll(self):
@@ -49,7 +51,7 @@ class Session:
             session.pending=pending['manifest'],archive
         return session
 
-    def launch(self, resume=None):
+    def launch(self, resume=None, online_checkpoint=None, local_resume=None):
         self.awaiting_resume=resume is not None
         atomic_json(self.folder/'status.json',{'phase':'starting','protocol':0})
         current=self.library.current(self.game)
@@ -62,12 +64,18 @@ class Session:
             (current/'rom.cfg').write_text(str(rom),encoding='utf-8')
             preferences=read_json(self.library.game_root('yoshi')/'userdata'/'controls.json',{})
             device=self.library.settings.get('device', preferences.get('device','Xbox controller'))
-            (current/'config.ini').write_text('[General]\nAutosave=0\nBackgroundInput=1\n[Graphics]\nWindowSize=1280x720\nNewRenderer=1\n[Sound]\nEnableAudio=1\nAudioSamples=1024\n[Controller]\nSourceP1='+('1' if device=='Keyboard' else '2')+'\nSourceP2=0\n[KeyMap]\nTurbo=Ctrl+Tab\nToggleRenderer=Ctrl+t\nPauseDimmed=Ctrl+p\n',encoding='utf-8')
+            volume=0 if self.library.settings.get('game_muted',False) else max(0,min(100,int(self.library.settings.get('game_volume',100))))
+            self.set_volume(volume)
+            (current/'config.ini').write_text('[General]\nAutosave=0\nBackgroundInput=1\n[Graphics]\nWindowSize=1280x720\nNewRenderer=1\n[Sound]\nEnableAudio=1\nAudioSamples=1024\nVolume='+str(volume)+'\n[Controller]\nSourceP1='+('1' if device=='Keyboard' else '2')+'\nSourceP2=0\n[KeyMap]\nTurbo=Ctrl+Tab\nToggleRenderer=Ctrl+t\nPauseDimmed=Ctrl+p\n',encoding='utf-8')
             (current/'keybinds.ini').write_text(ini_text(preferences.get('bindings',DEFAULTS)),encoding='utf-8')
             (current/'update.ini').write_text('[Update]\nCheckOnStart=0\n')
             env.update(SIDEKICK_SESSION_DIR=str(self.folder),SIDEKICK_STATE_ABI=STATE_ABI,
                        SNES_NET_MODE='delay',SNES_NET_DELAY='8',SIDEKICK_EMBED='1')
             args=[str(exe),'--launcher']
+            if online_checkpoint:env.update(SIDEKICK_OPEN_ONLINE='1',SIDEKICK_RESUME_FILE=str(online_checkpoint))
+            if local_resume:
+                env['SIDEKICK_LOCAL_RESUME_FILE']=str(local_resume)
+                args=[str(exe),'--no-launcher','--rom',str(rom)]
             if resume:
                 env.update(SIDEKICK_AUTO_ROLE=resume['role'],SIDEKICK_AUTO_ROOM=resume['room'],
                            SIDEKICK_AUTO_PASSWORD=resume['password'],SIDEKICK_RESUME_FILE=resume['checkpoint'])
@@ -79,7 +87,44 @@ class Session:
         atomic_json(self.folder/'launcher.json',{'pid':self.process.pid,'game':self.game,'install':str(current)})
         self.persist()
 
+    def command(self,action):
+        if action not in ('states','exit','lobby'):raise ValueError('Unknown game command.')
+        if self.pending:raise ValueError('Finish the coordinated update before using game controls.')
+        if self.game!='yoshi':raise ValueError('These controls need the Yoshi adapter.')
+        from library import newer
+        if newer('0.1.0-preview.5',self.library.current('yoshi').name):raise ValueError('Update the game to preview 5 to use these controls.')
+        if self.control_pending:raise ValueError('Waiting for the game to finish the previous action.')
+        token=uuid.uuid4().hex;temp=self.folder/'control.pending'
+        temp.write_text(token+' '+action+'\n',encoding='ascii');os.replace(temp,self.folder/'control.txt')
+        self.control_pending=(token,action,time.monotonic())
+
+    def set_volume(self,value):
+        value=max(0,min(100,int(value)));temp=self.folder/'volume.pending'
+        temp.write_text(str(value),encoding='ascii');os.replace(temp,self.folder/'volume.txt')
+
+    def command_result(self):
+        if not self.control_pending:return None
+        token,action,started=self.control_pending
+        result=read_json(self.folder/'control-result.json',{})
+        if result.get('id')==token and result.get('result')!='closing':
+            self.control_pending=None;return result['result']
+        if time.monotonic()-started>20:
+            self.control_pending=None;raise ValueError('The game has not finished this action. Close any game menu and try again.')
+        return None
+
+    def exit_checkpoint(self):
+        source=self.library.current('yoshi')/'saves'/'sidekick-exit.sav'
+        if not source.is_file():return None
+        data=source.read_bytes();digest=hashlib.sha256(data).hexdigest()
+        backup=self.library.game_root('yoshi')/'checkpoints'/('manual-'+digest[:16]+'.sav')
+        backup.parent.mkdir(parents=True,exist_ok=True);temp=backup.with_suffix('.pending')
+        with temp.open('wb') as out:out.write(data);out.flush();os.fsync(out.fileno())
+        os.replace(temp,backup)
+        self.library.settings['last_exit_checkpoint']=str(backup);self.library.save_settings()
+        return backup
+
     def offer(self, manifest, archive):
+        if self.control_pending:return False
         if self.pending:return self.pending[0]['version']==manifest.get('version')
         if self.game!='yoshi' or manifest.get('state_abi')!=STATE_ABI or self.last_status.get('protocol')!=1:
             return False

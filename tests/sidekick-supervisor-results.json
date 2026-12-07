@@ -7,30 +7,30 @@
     2
   ],
   "versions": [
-    "0.1.0-preview.4",
-    "0.1.0-preview.4"
+    "0.1.0-preview.5",
+    "0.1.0-preview.5"
   ],
   "saved_wram": [
     [
-      "46083a14",
-      "eade67a0"
+      "aeec6a1c",
+      "4b5e819b"
     ],
     [
-      "46083a14",
-      "eade67a0"
+      "aeec6a1c",
+      "4b5e819b"
     ]
   ],
   "restored_wram": [
     [
-      "46083a14"
+      "aeec6a1c"
     ],
     [
-      "46083a14"
+      "aeec6a1c"
     ]
   ],
   "backup_counts": [
     1,
     1
   ],
-  "seconds": 20.58
+  "seconds": 15.53
 }
