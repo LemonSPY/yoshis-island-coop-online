@@ -1,368 +1,2056 @@
-"""Sidekick's graphical library, sharing the terminal's command controller."""
+"""Sidekick's graphical launcher, sharing the terminal's command controller.
+
+Layout: a frameless glass shell with an icon rail on the left, a status bar on
+top, a full-bleed hero for the selected game, and a bottom bar holding the game
+switcher. Lobby, settings, setup and activity open as a slide-in drawer on the
+right so the game stays visible behind them.
+"""
 import argparse
 from datetime import datetime
+import getpass
+import math
 from pathlib import Path
 import subprocess
 import sys
+import webbrowser
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPixmap
+from PySide6.QtCore import (
+    QEasingCurve, QEvent, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
+)
+from PySide6.QtGui import (
+    QColor, QFont, QFontMetricsF, QImage, QKeySequence, QLinearGradient,
+    QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QShortcut,
+)
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
-    QFormLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QMessageBox,
-    QPlainTextEdit, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QAbstractButton, QApplication, QFileDialog, QGraphicsOpacityEffect,
+    QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QScrollArea,
+    QSlider, QStackedLayout, QVBoxLayout, QWidget,
 )
 
-from library import GAMES, Library
+from library import GAMES, REPO, Library
 from main import Terminal, library_lock
 from paths import DATA_DIR
 
 ART = Path(__file__).resolve().parents[1]/'art'
+PROJECT_URL = f'https://github.com/{REPO}'
+
 DESCRIPTIONS = {
-    'yoshi': 'Explore the island together. Two Yoshis share one adventure.',
-    'mario': 'Take Mario and Luigi through the Mushroom Kingdom together using your existing native co-op build.',
+    'yoshi': 'Explore the island together. Two Yoshis share one adventure, '
+             'side by side on one screen or across the internet.',
+    'mario': 'Take Mario and Luigi through the Mushroom Kingdom together '
+             'using your existing native co-op build.',
 }
 PLAYTEST = {
     'yoshi': 'Online lobby and save/restore tested on one PC. Latency proxy tested.',
     'mario': 'Two native instances connected through a local latency proxy.',
 }
-STYLE = """
-QWidget {color:#eaf5f1;font-family:'Segoe UI',sans-serif;font-size:14px;}
-QDialog {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #263b3c,stop:1 #121b27);}
-QFrame#header,QFrame#rail,QFrame#footer {
-    background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 rgba(125,164,169,102),stop:0.36 rgba(57,87,99,155),stop:1 rgba(15,25,39,214));
-    border:1px solid rgba(206,243,250,104);border-top-color:rgba(236,255,255,160);border-radius:18px;
+THEMES = {
+    'yoshi': dict(accent='#7be0a0', deep='#2f9d63', ink='#08170f', hue=None, focus=.62),
+    'mario': dict(accent='#ff8a7a', deep='#d9443f', ink='#1d0806', hue='#c4502c', focus=.28),
 }
-QFrame#rail {border-radius:22px;}
-QFrame#footer {border-radius:14px;}
-QLabel#brand {font-size:21px;font-weight:750;}
-QLabel#section {color:#f0f8f4;font-size:18px;font-weight:700;}
-QLabel#eyebrow {color:#a9f0cb;font-size:12px;font-weight:700;}
-QLabel#heroTitle {font-size:50px;font-weight:750;color:#fffaf1;}
-QLabel#description {font-size:16px;color:#d4e1dc;}
-QLabel#muted {color:#a3b9b2;}
-QPushButton {
-    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(231,252,255,42),stop:1 rgba(88,122,136,39));
-    border:1px solid rgba(208,241,249,77);border-top-color:rgba(234,252,255,111);border-radius:12px;padding:9px 14px;font-weight:600;
-}
-QPushButton:hover {background:rgba(142,210,210,83);border-color:#9fd5cf;}
-QPushButton:focus {border:2px solid #b7f6d7;}
-QPushButton:disabled {color:#82928b;background:#202a28;border-color:#34443e;}
-QPushButton#primary {color:#12251d;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #e3fff6,stop:1 #94ddc1);border-color:#c9f6e7;font-weight:750;padding:12px 23px;}
-QPushButton#primary:hover {background:#cbffe2;}
-QPushButton#game {text-align:left;padding:15px 14px;font-size:16px;background:rgba(14,27,40,102);}
-QPushButton#game:checked {background:rgba(126,202,190,84);border:1px solid #a9e3d4;color:#effff8;}
-QComboBox,QListWidget,QPlainTextEdit {background:rgba(12,24,36,142);border:1px solid rgba(202,238,241,75);border-radius:8px;padding:8px;}
-QSlider::groove:horizontal {background:#34433d;height:7px;border-radius:3px;}
-QSlider::sub-page:horizontal {background:#79c69c;border-radius:3px;}
-QSlider::handle:horizontal {background:#c0f3d5;width:16px;margin:-5px 0;border-radius:8px;}
-QToolTip {background:#22312d;color:#effcf3;border:1px solid #6b8d7b;}
-"""
+ACTIVE = ['yoshi']  # game whose theme is on screen; new widgets pick it up
 
 
-class Hero(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.art = QPixmap(str(ART/'island-gateway.png'))
-        self.game = 'yoshi'
-        self.setMinimumHeight(485)
+def theme():
+    return THEMES[ACTIVE[0]]
 
-    def paintEvent(self,event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        from PySide6.QtGui import QPainterPath
-        from PySide6.QtCore import QRectF
-        clip = QPainterPath()
-        clip.addRoundedRect(QRectF(self.rect()),22,22)
-        painter.setClipPath(clip)
-        painter.fillRect(self.rect(),QColor('#23433c' if self.game=='yoshi' else '#474034'))
-        if not self.art.isNull():
-            pixmap = self.art.scaled(self.size(),Qt.KeepAspectRatioByExpanding,Qt.SmoothTransformation)
-            painter.drawPixmap((self.width()-pixmap.width())//2,(self.height()-pixmap.height())//2,pixmap)
-        if self.game=='mario':
-            painter.fillRect(self.rect(),QColor(128,69,31,55))
-        grad = QLinearGradient(0,0,0,self.height())
-        grad.setColorAt(0,QColor(9,20,19,120))
-        grad.setColorAt(.37,QColor(5,17,16,18))
-        grad.setColorAt(.67,QColor(9,19,18,150))
-        grad.setColorAt(1,QColor(11,22,21,255))
-        painter.fillRect(self.rect(),grad)
+
+SHORT = {'yoshi': "YOSHI'S ISLAND", 'mario': 'SUPER MARIO WORLD'}
+
+UI_FONTS = ['Segoe UI Variable Text', 'Segoe UI', 'Inter', 'Cantarell', 'DejaVu Sans']
+DISPLAY_FONTS = ['Segoe UI Black', 'Arial Black', 'Inter Black', 'DejaVu Sans']
+
+
+# ── small helpers ────────────────────────────────────────────────────────────
+
+def font(size, weight=QFont.DemiBold, display=False, spacing=0.0):
+    value = QFont()
+    value.setFamilies(DISPLAY_FONTS if display else UI_FONTS)
+    value.setPixelSize(int(size))
+    value.setWeight(QFont.Black if display else weight)
+    if spacing:
+        value.setLetterSpacing(QFont.AbsoluteSpacing, spacing)
+    return value
+
+
+def mix(a, b, t):
+    a, b = QColor(a), QColor(b)
+    return QColor(int(a.red()+(b.red()-a.red())*t), int(a.green()+(b.green()-a.green())*t),
+                  int(a.blue()+(b.blue()-a.blue())*t), int(a.alpha()+(b.alpha()-a.alpha())*t))
+
+
+def alpha(color, value):
+    color = QColor(color)
+    color.setAlpha(max(0, min(255, int(value))))
+    return color
+
+
+def tween(owner, start, end, ms, setter, curve=QEasingCurve.OutCubic, done=None):
+    animation = QVariantAnimation(owner)
+    animation.setStartValue(float(start))
+    animation.setEndValue(float(end))
+    animation.setDuration(ms)
+    animation.setEasingCurve(curve)
+    animation.valueChanged.connect(setter)
+    if done:
+        animation.finished.connect(done)
+    animation.start(QVariantAnimation.DeleteWhenStopped)
+    return animation
+
+
+def halt(animation):
+    """Stop an animation that Qt may already have deleted after finishing."""
+    try:
+        if animation:
+            animation.stop()
+    except RuntimeError:
+        pass
+
+
+def fx(effect):
+    """Opacity setter that switches the effect off at full opacity (cheaper repaints)."""
+    def set_value(value):
+        effect.setOpacity(value)
+        effect.setEnabled(value < .999)
+    return set_value
+
+
+def key_value(key):
+    return key.value if hasattr(key, 'value') else int(key)
+
+
+def draw_icon(p, name, rect, color, width=1.8):
+    """Line icons drawn on a 24-unit grid so they stay crisp at any size."""
+    p.save()
+    p.translate(rect.x(), rect.y())
+    p.scale(rect.width()/24, rect.height()/24)
+    pen = QPen(QColor(color), width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    path = QPainterPath()
+    if name == 'home':
+        path.moveTo(4, 11); path.lineTo(12, 4.5); path.lineTo(20, 11)
+        path.moveTo(6.5, 9.5); path.lineTo(6.5, 19.5); path.lineTo(17.5, 19.5); path.lineTo(17.5, 9.5)
+        path.moveTo(10.5, 19.5); path.lineTo(10.5, 15); path.lineTo(13.5, 15); path.lineTo(13.5, 19.5)
+    elif name == 'grid':
+        for x in (4.5, 13.5):
+            for y in (4.5, 13.5):
+                path.addRoundedRect(QRectF(x, y, 6, 6), 1.8, 1.8)
+    elif name == 'user':
+        path.addEllipse(QPointF(12, 8.5), 3.6, 3.6)
+        path.moveTo(5, 19.5); path.cubicTo(5.5, 14.5, 18.5, 14.5, 19, 19.5)
+    elif name == 'users':
+        path.addEllipse(QPointF(9, 9), 3.2, 3.2)
+        path.moveTo(3, 19); path.cubicTo(3.5, 14.5, 14.5, 14.5, 15, 19)
+        path.moveTo(15, 5.8); path.cubicTo(18.5, 6, 18.5, 12, 15, 12.2)
+        path.moveTo(17.5, 14.6); path.cubicTo(19.6, 15.2, 21, 16.8, 21, 19)
+    elif name == 'gear':
+        path.addEllipse(QPointF(12, 12), 3, 3)
+        path.addEllipse(QPointF(12, 12), 6.6, 6.6)
+        for i in range(8):
+            angle = i*math.pi/4
+            path.moveTo(12+math.cos(angle)*6.6, 12+math.sin(angle)*6.6)
+            path.lineTo(12+math.cos(angle)*9, 12+math.sin(angle)*9)
+    elif name == 'list':
+        for y in (7, 12, 17):
+            path.moveTo(9, y); path.lineTo(19.5, y)
+            path.addEllipse(QPointF(5, y), .6, .6)
+    elif name == 'play':
+        tri = QPainterPath()
+        tri.moveTo(8, 5.5); tri.lineTo(18.5, 12); tri.lineTo(8, 18.5); tri.closeSubpath()
+        p.setBrush(QColor(color)); p.drawPath(tri)
+    elif name == 'sliders':
+        for y, x in ((7, 15), (12, 8.5), (17, 13)):
+            path.moveTo(4, y); path.lineTo(x-2.2, y)
+            path.moveTo(x+2.2, y); path.lineTo(20, y)
+            path.addEllipse(QPointF(x, y), 2.2, 2.2)
+    elif name == 'back':
+        path.moveTo(14.5, 6); path.lineTo(8.5, 12); path.lineTo(14.5, 18)
+    elif name == 'next':
+        path.moveTo(9.5, 6); path.lineTo(15.5, 12); path.lineTo(9.5, 18)
+    elif name == 'close':
+        path.moveTo(7, 7); path.lineTo(17, 17); path.moveTo(17, 7); path.lineTo(7, 17)
+    elif name == 'min':
+        path.moveTo(7, 12.5); path.lineTo(17, 12.5)
+    elif name == 'max':
+        path.addRoundedRect(QRectF(7, 7, 10, 10), 1.5, 1.5)
+    elif name == 'cloud':
+        path.moveTo(7.5, 18); path.cubicTo(3, 18, 3, 11.5, 7.5, 11.5)
+        path.cubicTo(8, 6.5, 15.5, 6, 16.5, 10.5); path.cubicTo(21.5, 10.5, 21.5, 18, 17, 18)
+        path.closeSubpath()
+        path.moveTo(12, 16); path.lineTo(12, 12); path.moveTo(10.2, 13.8); path.lineTo(12, 12); path.lineTo(13.8, 13.8)
+    elif name == 'globe':
+        path.addEllipse(QPointF(12, 12), 8, 8)
+        path.addEllipse(QPointF(12, 12), 3.6, 8)
+        path.moveTo(4, 12); path.lineTo(20, 12)
+    elif name == 'refresh':
+        path.arcMoveTo(QRectF(5, 5, 14, 14), 60)
+        path.arcTo(QRectF(5, 5, 14, 14), 60, 300)
+        path.moveTo(15.6, 3.6); path.lineTo(15.7, 6.9); path.lineTo(12.4, 7.2)
+    elif name in ('star', 'star-fill'):
+        star = QPainterPath()
+        for i in range(10):
+            radius = 8.5 if i % 2 == 0 else 3.8
+            angle = -math.pi/2 + i*math.pi/5
+            point = QPointF(12+math.cos(angle)*radius, 12.6+math.sin(angle)*radius)
+            star.moveTo(point) if i == 0 else star.lineTo(point)
+        star.closeSubpath()
+        if name == 'star-fill':
+            p.setBrush(QColor(color))
+        p.drawPath(star)
+    elif name == 'exit':
+        path.moveTo(13, 5); path.lineTo(6, 5); path.lineTo(6, 19); path.lineTo(13, 19)
+        path.moveTo(10, 12); path.lineTo(19.5, 12); path.moveTo(16.5, 9); path.lineTo(19.5, 12); path.lineTo(16.5, 15)
+    elif name == 'save':
+        path.addRoundedRect(QRectF(5, 5, 14, 14), 2, 2)
+        path.moveTo(8.5, 5); path.lineTo(8.5, 9.5); path.lineTo(15, 9.5); path.lineTo(15, 5)
+        path.addRoundedRect(QRectF(8.5, 13, 7, 6), 1, 1)
+    elif name == 'resume':
+        path.arcMoveTo(QRectF(4.5, 4.5, 15, 15), 140)
+        path.arcTo(QRectF(4.5, 4.5, 15, 15), 140, -320)
+        path.moveTo(4.2, 6.2); path.lineTo(5.4, 9.6); path.lineTo(8.8, 8.6)
+        tri = QPainterPath()
+        tri.moveTo(10.5, 9.3); tri.lineTo(15, 12); tri.lineTo(10.5, 14.7); tri.closeSubpath()
+        p.setBrush(QColor(color)); p.drawPath(tri); p.setBrush(Qt.NoBrush)
+    elif name == 'plus':
+        path.moveTo(12, 6); path.lineTo(12, 18); path.moveTo(6, 12); path.lineTo(18, 12)
+    elif name == 'pad':
+        path.addRoundedRect(QRectF(3, 7, 18, 11), 5.5, 5.5)
+        path.moveTo(8, 10.5); path.lineTo(8, 14.5); path.moveTo(6, 12.5); path.lineTo(10, 12.5)
+        path.addEllipse(QPointF(15.5, 11.2), .7, .7); path.addEllipse(QPointF(17.5, 13.6), .7, .7)
+    elif name == 'folder':
+        path.moveTo(4, 7); path.lineTo(10, 7); path.lineTo(12, 9); path.lineTo(20, 9)
+        path.lineTo(20, 18.5); path.lineTo(4, 18.5); path.closeSubpath()
+    elif name == 'disc':
+        path.addRoundedRect(QRectF(5, 4, 14, 16), 2, 2)
+        path.moveTo(9, 8); path.lineTo(15, 8); path.moveTo(9, 11); path.lineTo(15, 11)
+    elif name == 'key':
+        path.addEllipse(QPointF(8.5, 12), 3.5, 3.5)
+        path.moveTo(12, 12); path.lineTo(20, 12); path.lineTo(20, 15); path.moveTo(17, 12); path.lineTo(17, 14.5)
+    elif name == 'bolt':
+        bolt = QPainterPath()
+        bolt.moveTo(13, 3.5); bolt.lineTo(6, 13.5); bolt.lineTo(11.5, 13.5)
+        bolt.lineTo(10.5, 20.5); bolt.lineTo(18, 10.5); bolt.lineTo(12.5, 10.5); bolt.closeSubpath()
+        p.drawPath(bolt)
+    elif name == 'dot':
+        p.setBrush(QColor(color)); p.setPen(Qt.NoPen); p.drawEllipse(QPointF(12, 12), 4, 4)
+    p.drawPath(path)
+    p.restore()
+
+
+def blurred(image, size, tint=None, radius=14):
+    """Gaussian blur at quarter resolution, then a smooth upscale to the target."""
+    from PySide6.QtWidgets import QGraphicsBlurEffect, QGraphicsPixmapItem, QGraphicsScene
+    target = QSize(max(1, size.width()), max(1, size.height()))
+    small = QSize(max(16, target.width()//4), max(16, target.height()//4))
+    pad = radius*2
+    source = image.scaled(small + QSize(pad*2, pad*2), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    scene = QGraphicsScene()
+    item = QGraphicsPixmapItem(QPixmap.fromImage(source))
+    effect = QGraphicsBlurEffect()
+    effect.setBlurRadius(radius)
+    effect.setBlurHints(QGraphicsBlurEffect.QualityHint)
+    item.setGraphicsEffect(effect)
+    scene.addItem(item)
+    soft = QImage(source.size(), QImage.Format_ARGB32_Premultiplied)
+    soft.fill(Qt.transparent)
+    painter = QPainter(soft)
+    scene.render(painter, QRectF(soft.rect()), QRectF(0, 0, source.width(), source.height()))
+    painter.end()
+    x, y = (soft.width()-small.width())//2, (soft.height()-small.height())//2
+    soft = soft.copy(x, y, small.width(), small.height())
+    return tinted(soft.scaled(target, Qt.IgnoreAspectRatio, Qt.SmoothTransformation), tint)
+
+
+def tinted(image, tint):
+    image = image.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    if tint:
+        painter = QPainter(image)
+        painter.setCompositionMode(QPainter.CompositionMode_SoftLight)
+        painter.fillRect(image.rect(), alpha(tint, 255))
+        painter.setCompositionMode(QPainter.CompositionMode_Multiply)
+        painter.fillRect(image.rect(), mix(tint, '#ffffff', .55))
         painter.end()
+    return image
 
+
+# ── animated controls ────────────────────────────────────────────────────────
+
+class Hover:
+    """Mixin giving a widget an eased 0→1 hover value."""
+    def init_hover(self):
+        self.hover = 0.0
+        self._hover_anim = None
+        self.setAttribute(Qt.WA_Hover)
+
+    def hover_to(self, value, ms=180):
+        halt(self._hover_anim)
+        self._hover_anim = tween(self, self.hover, value, ms, self._set_hover)
+
+    def _set_hover(self, value):
+        self.hover = value
+        self.update()
+
+    def enterEvent(self, event):
+        self.hover_to(1.0)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.hover_to(0.0, 260)
+        super().leaveEvent(event)
+
+
+class Button(Hover, QAbstractButton):
+    """Pill button. kind: accent | glass | ghost | chip | danger."""
+    def __init__(self, text='', icon=None, kind='glass', height=40, action=None, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.setText(text)
+        self.icon_name = icon
+        self.kind = kind
+        self.accent = QColor(theme()['accent'])
+        self.ink = QColor(theme()['ink'])
+        self.setFixedHeight(height)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.font_ = font(11 if height < 36 else 12, QFont.Bold, spacing=1.1)
+        if action:
+            self.clicked.connect(lambda checked=False: action())
+        self.updateGeometry()
+
+    def set_theme(self, accent, ink):
+        self.accent, self.ink = QColor(accent), QColor(ink)
+        self.update()
+
+    def setText(self, text):
+        super().setText(text)
+        self.updateGeometry()
+        self.update()
+
+    def sizeHint(self):
+        metrics = QFontMetricsF(font(11 if self.height() < 36 else 12, QFont.Bold, spacing=1.1))
+        text = metrics.horizontalAdvance(self.text().upper()) if self.text() else 0
+        pad = self.height()*.55
+        icon = self.height()*.42 + (8 if self.text() else 0) if self.icon_name else 0
+        width = text + icon + pad*2 if self.text() else self.height()
+        return QSize(int(width), self.height())
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        if not self.isEnabled():
+            p.setOpacity(.42)
+        rect = QRectF(self.rect()).adjusted(.5, .5, -.5, -.5)
+        radius = rect.height()/2
+        h = self.hover
+        down = self.isDown()
+        text_color = QColor('#f3f1ff')
+        if self.kind == 'accent':
+            top = mix(self.accent, '#ffffff', .18 + .12*h)
+            bottom = mix(self.accent, '#000000', .08 if not down else .2)
+            grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+            grad.setColorAt(0, top); grad.setColorAt(1, bottom)
+            if h > 0:  # soft halo
+                p.setPen(Qt.NoPen)
+                p.setBrush(alpha(self.accent, 40*h))
+                p.drawRoundedRect(rect, radius, radius)
+            p.setPen(QPen(alpha('#ffffff', 60 + 40*h), 1))
+            p.setBrush(grad)
+            text_color = self.ink
+        elif self.kind == 'danger':
+            p.setPen(QPen(alpha('#ff8f8f', 60 + 60*h), 1))
+            p.setBrush(alpha('#ff5d5d', 26 + 40*h))
+            text_color = QColor('#ffd9d9')
+        elif self.kind == 'ghost':
+            p.setPen(Qt.NoPen)
+            p.setBrush(alpha('#ffffff', (28 if self.isChecked() else 0) + 22*h + (12 if down else 0)))
+            text_color = mix('#b9b6cf', '#ffffff', h)
+        elif self.kind == 'chip':
+            p.setPen(Qt.NoPen)
+            p.setBrush(alpha('#ffffff', 14 + 20*h))
+            text_color = mix('#c9c6dc', '#ffffff', h)
+        else:
+            p.setPen(QPen(alpha('#ffffff', 22 + 34*h), 1))
+            p.setBrush(alpha('#ffffff', 16 + 22*h + (14 if down else 0)))
+        p.drawRoundedRect(rect, radius, radius)
+        if self.hasFocus() and self.focusPolicy() != Qt.NoFocus:
+            p.setPen(QPen(alpha(self.accent, 200), 1.6))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(rect.adjusted(1.5, 1.5, -1.5, -1.5), radius-1.5, radius-1.5)
+        size = rect.height()*.42
+        p.setFont(font(11 if self.height() < 36 else 12, QFont.Bold, spacing=1.1))
+        text = self.text().upper()
+        text_w = QFontMetricsF(p.font()).horizontalAdvance(text) if text else 0
+        gap = 8 if text else 0
+        total = (size + gap if self.icon_name else 0) + text_w
+        x = rect.center().x() - total/2
+        if self.icon_name:
+            icon_color = text_color if self.kind != 'chip' else self.accent
+            draw_icon(p, self.icon_name, QRectF(x, rect.center().y()-size/2, size, size), icon_color,
+                      2.0 if self.kind == 'accent' else 1.8)
+            x += size + gap
+        if text:
+            p.setPen(text_color)
+            p.drawText(QRectF(x, rect.top(), text_w+2, rect.height()), Qt.AlignVCenter | Qt.AlignLeft, text)
+
+
+class RailButton(Hover, QAbstractButton):
+    def __init__(self, icon, tip, action, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.icon_name = icon
+        self.active = 0.0
+        self.accent = QColor(theme()['accent'])
+        self.setToolTip(tip)
+        self.setFixedSize(42, 42)
+        self.setCursor(Qt.PointingHandCursor)
+        self.clicked.connect(lambda checked=False: action())
+        self._anim = None
+
+    def set_active(self, on):
+        target = 1.0 if on else 0.0
+        if abs(target - self.active) < .01:
+            return
+        halt(self._anim)
+        self._anim = tween(self, self.active, target, 260, self._set_active)
+
+    def _set_active(self, value):
+        self.active = value
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(3, 3, -3, -3)
+        p.setPen(Qt.NoPen)
+        p.setBrush(mix(alpha('#ffffff', 16*self.hover), alpha(self.accent, 46), self.active))
+        p.drawEllipse(rect)
+        color = mix(mix('#8d8aa6', '#ffffff', self.hover), self.accent, self.active)
+        draw_icon(p, self.icon_name, rect.adjusted(9, 9, -9, -9), color)
+
+
+class Toggle(QAbstractButton):
+    def __init__(self, checked, action, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setChecked(checked)
+        self.knob = 1.0 if checked else 0.0
+        self.accent = QColor(theme()['accent'])
+        self.setFixedSize(42, 24)
+        self.setCursor(Qt.PointingHandCursor)
+        self.toggled.connect(lambda on: (tween(self, self.knob, 1.0 if on else 0.0, 220, self._set,
+                                               QEasingCurve.OutBack), action(on)))
+
+    def _set(self, value):
+        self.knob = value
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        t = max(0.0, min(1.0, self.knob))
+        p.setPen(Qt.NoPen)
+        p.setBrush(mix(alpha('#ffffff', 34), alpha(self.accent, 230), t))
+        p.drawRoundedRect(rect, rect.height()/2, rect.height()/2)
+        x = rect.left() + 3 + (rect.width()-rect.height())*self.knob
+        p.setBrush(QColor('#ffffff'))
+        p.drawEllipse(QRectF(x, rect.top()+3, rect.height()-6, rect.height()-6))
+
+
+class Segmented(QWidget):
+    """Pill of options with a highlight that glides to the chosen one."""
+    changed = Signal(str)
+
+    def __init__(self, options, current, height=34, parent=None):
+        super().__init__(parent)
+        self.options = options  # list of (key, label, dot colour or None)
+        self.current = current
+        self.accent = QColor(theme()['accent'])
+        self.slide = float(self.index(current))
+        self.hover_index = -1
+        self.setFixedHeight(height)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.font_ = font(11, QFont.Bold, spacing=1.0)
+        self._anim = None
+
+    def index(self, key):
+        return next((i for i, option in enumerate(self.options) if option[0] == key), 0)
+
+    def widths(self):
+        metrics = QFontMetricsF(self.font_)
+        return [metrics.horizontalAdvance(label) + 34 + (14 if dot else 0) for _, label, dot in self.options]
+
+    def sizeHint(self):
+        return QSize(int(sum(self.widths()) + 8), self.height())
+
+    def set_current(self, key, animate=True):
+        if key == self.current:
+            return
+        self.current = key
+        halt(self._anim)
+        if animate:
+            self._anim = tween(self, self.slide, self.index(key), 380, self._set_slide, QEasingCurve.OutQuint)
+        else:
+            self._set_slide(self.index(key))
+
+    def _set_slide(self, value):
+        self.slide = value
+        self.update()
+
+    def boxes(self):
+        widths = self.widths()
+        scale = (self.width()-8)/max(1.0, sum(widths))
+        x, boxes = 4.0, []
+        for width in widths:
+            boxes.append(QRectF(x, 4, width*scale, self.height()-8))
+            x += width*scale
+        return boxes
+
+    def mouseMoveEvent(self, event):
+        found = next((i for i, box in enumerate(self.boxes()) if box.contains(event.position())), -1)
+        if found != self.hover_index:
+            self.hover_index = found
+            self.update()
+
+    def leaveEvent(self, event):
+        self.hover_index = -1
+        self.update()
+
+    def mouseReleaseEvent(self, event):
+        for box, (key, _, _) in zip(self.boxes(), self.options):
+            if box.contains(event.position()) and key != self.current:
+                self.changed.emit(key)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(.5, .5, -.5, -.5)
+        p.setPen(QPen(alpha('#ffffff', 20), 1))
+        p.setBrush(alpha('#05060c', 120))
+        p.drawRoundedRect(rect, rect.height()/2, rect.height()/2)
+        boxes = self.boxes()
+        low = max(0, min(len(boxes)-1, int(math.floor(self.slide))))
+        high = min(len(boxes)-1, low+1)
+        t = self.slide - low
+        a, b = boxes[low], boxes[high]
+        pill = QRectF(a.left()+(b.left()-a.left())*t, a.top(), a.width()+(b.width()-a.width())*t, a.height())
+        p.setPen(Qt.NoPen)
+        p.setBrush(alpha(self.accent, 52))
+        p.drawRoundedRect(pill, pill.height()/2, pill.height()/2)
+        p.setFont(self.font_)
+        for i, (box, (key, label, dot)) in enumerate(zip(boxes, self.options)):
+            weight = max(0.0, 1 - abs(self.slide - i))
+            color = mix(mix('#9895b0', '#ffffff', .6 if i == self.hover_index else 0), self.accent, weight)
+            text_rect = QRectF(box)
+            if dot:
+                metrics = QFontMetricsF(self.font_)
+                start = box.center().x() - (metrics.horizontalAdvance(label)+14)/2
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(dot))
+                p.drawEllipse(QPointF(start+4, box.center().y()), 3.5, 3.5)
+                text_rect = QRectF(start+14, box.top(), box.width(), box.height())
+                p.setPen(color)
+                p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, label)
+            else:
+                p.setPen(color)
+                p.drawText(text_rect, Qt.AlignCenter, label)
+
+
+class Pill(Hover, QAbstractButton):
+    """Two-line info capsule used in the top bar."""
+    def __init__(self, icon, action=None, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.icon_name = icon
+        self.title = ''
+        self.subtitle = ''
+        self.busy = False
+        self.spin = 0.0
+        self.accent = QColor(theme()['accent'])
+        self.setFixedHeight(46)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._turn)
+        if action:
+            self.setCursor(Qt.PointingHandCursor)
+            self.clicked.connect(lambda checked=False: action())
+
+    def set_text(self, title, subtitle, busy=False):
+        if (title, subtitle, busy) == (self.title, self.subtitle, self.busy):
+            return
+        self.title, self.subtitle, self.busy = title, subtitle, busy
+        if busy and not self.timer.isActive():
+            self.timer.start(16)
+        elif not busy:
+            self.timer.stop()
+        self.updateGeometry()
+        self.update()
+
+    def _turn(self):
+        self.spin = (self.spin + 7) % 360
+        self.update()
+
+    def sizeHint(self):
+        width = max(QFontMetricsF(font(12, QFont.Bold)).horizontalAdvance(self.title),
+                    QFontMetricsF(font(11, QFont.Normal)).horizontalAdvance(self.subtitle))
+        return QSize(int(width + 74 + (30 if self.busy else 0)), 46)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(.5, .5, -.5, -.5)
+        p.setPen(QPen(alpha('#ffffff', 16 + 18*self.hover), 1))
+        p.setBrush(alpha('#0a0b14', 120 + 30*self.hover))
+        p.drawRoundedRect(rect, rect.height()/2, rect.height()/2)
+        circle = QRectF(rect.left()+7, rect.top()+7, rect.height()-14, rect.height()-14)
+        p.setPen(Qt.NoPen)
+        p.setBrush(alpha('#ffffff', 18))
+        p.drawEllipse(circle)
+        draw_icon(p, self.icon_name, circle.adjusted(7, 7, -7, -7), '#e8e6f5')
+        x = circle.right() + 10
+        p.setPen(QColor('#f4f2ff'))
+        p.setFont(font(12, QFont.Bold))
+        p.drawText(QRectF(x, rect.top()+6, rect.width(), 18), Qt.AlignLeft | Qt.AlignVCenter, self.title)
+        p.setPen(QColor('#8f8ca8'))
+        p.setFont(font(11, QFont.Normal))
+        p.drawText(QRectF(x, rect.top()+23, rect.width(), 16), Qt.AlignLeft | Qt.AlignVCenter, self.subtitle)
+        if self.busy:
+            spinner = QRectF(rect.right()-30, rect.center().y()-8, 16, 16)
+            p.setPen(QPen(alpha('#ffffff', 30), 2.2))
+            p.drawEllipse(spinner)
+            p.setPen(QPen(self.accent, 2.2, Qt.SolidLine, Qt.RoundCap))
+            p.drawArc(spinner, int(-self.spin*16), 100*16)
+
+
+class Avatar(Hover, QAbstractButton):
+    def __init__(self, name, subtitle, action, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.name = name
+        self.subtitle = subtitle
+        self.accent = QColor(theme()['accent'])
+        self.deep = QColor(theme()['deep'])
+        self.setFixedHeight(46)
+        self.setCursor(Qt.PointingHandCursor)
+        self.clicked.connect(lambda checked=False: action())
+
+    def set_subtitle(self, text):
+        if text != self.subtitle:
+            self.subtitle = text
+            self.updateGeometry()
+            self.update()
+
+    def sizeHint(self):
+        width = max(QFontMetricsF(font(13, QFont.Bold)).horizontalAdvance(self.name),
+                    QFontMetricsF(font(11, QFont.Normal)).horizontalAdvance(self.subtitle))
+        return QSize(int(width + 64), 46)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect())
+        circle = QRectF(rect.right()-42, rect.center().y()-20, 40, 40)
+        ring = QRadialGradient(circle.center(), 26)
+        ring.setColorAt(.75, alpha(self.accent, 90*self.hover))
+        ring.setColorAt(1, alpha(self.accent, 0))
+        p.setPen(Qt.NoPen)
+        p.setBrush(ring)
+        p.drawEllipse(circle.adjusted(-6, -6, 6, 6))
+        grad = QLinearGradient(circle.topLeft(), circle.bottomRight())
+        grad.setColorAt(0, self.accent)
+        grad.setColorAt(1, self.deep)
+        p.setBrush(grad)
+        p.setPen(QPen(alpha('#ffffff', 90), 1.5))
+        p.drawEllipse(circle)
+        p.setPen(QColor('#0c0d16'))
+        p.setFont(font(16, display=True))
+        p.drawText(circle, Qt.AlignCenter, (self.name[:1] or '?').upper())
+        text = QRectF(rect.left(), rect.top()+5, circle.left()-12-rect.left(), 20)
+        p.setPen(QColor('#f4f2ff'))
+        p.setFont(font(13, QFont.Bold))
+        p.drawText(text, Qt.AlignRight | Qt.AlignVCenter, self.name)
+        p.setPen(QColor('#8f8ca8'))
+        p.setFont(font(11, QFont.Normal))
+        p.drawText(text.translated(0, 18), Qt.AlignRight | Qt.AlignVCenter, self.subtitle)
+
+
+class GameCard(Hover, QAbstractButton):
+    def __init__(self, key, art, action, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.key = key
+        self.art = art
+        self.selected = False
+        self.ready = False
+        self.favorite = False
+        self.setFixedSize(258, 344)
+        self.setCursor(Qt.PointingHandCursor)
+        self.clicked.connect(lambda checked=False: action(key))
+        self.cover = None
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        theme = THEMES[self.key]
+        accent = QColor(theme['accent'])
+        lift = 8*self.hover
+        rect = QRectF(self.rect()).adjusted(6, 10-lift, -6, -6-lift)
+        # shadow
+        for i in range(6):
+            p.setPen(Qt.NoPen)
+            p.setBrush(alpha('#000000', 18 - i*2))
+            p.drawRoundedRect(rect.adjusted(-i, -i+4+lift*.5, i, i+4+lift*.5), 20+i, 20+i)
+        clip = QPainterPath()
+        clip.addRoundedRect(rect, 18, 18)
+        p.save()
+        p.setClipPath(clip)
+        if self.cover is None or self.cover.size() != rect.size().toSize():
+            source = tinted(self.art, theme['hue'])
+            scaled = source.scaledToHeight(int(rect.height()*1.06), Qt.SmoothTransformation)
+            x = int(max(0, min(scaled.width()-rect.width(), scaled.width()*theme['focus']-rect.width()/2)))
+            self.cover = QPixmap.fromImage(scaled.copy(x, 0, int(rect.width()), int(rect.height())))
+        zoom = 1 + .04*self.hover
+        target = QRectF(rect.center().x()-rect.width()*zoom/2, rect.center().y()-rect.height()*zoom/2,
+                        rect.width()*zoom, rect.height()*zoom)
+        p.drawPixmap(target, self.cover, QRectF(self.cover.rect()))
+        shade = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        shade.setColorAt(0, alpha('#06070d', 40))
+        shade.setColorAt(.45, alpha('#06070d', 30))
+        shade.setColorAt(1, alpha('#06070d', 235))
+        p.fillRect(rect, shade)
+        glow = QRadialGradient(rect.center().x(), rect.bottom(), rect.width())
+        glow.setColorAt(0, alpha(accent, 70 + 50*self.hover))
+        glow.setColorAt(1, alpha(accent, 0))
+        p.fillRect(rect, glow)
+        p.restore()
+        border = mix(alpha('#ffffff', 26 + 40*self.hover), alpha(accent, 230), 1.0 if self.selected else 0.0)
+        p.setPen(QPen(border, 2 if self.selected else 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(rect, 18, 18)
+        # badges
+        badge = 'SELECTED' if self.selected else ('READY' if self.ready else 'SETUP NEEDED')
+        p.setFont(font(10, QFont.Bold, spacing=1.2))
+        bw = QFontMetricsF(p.font()).horizontalAdvance(badge) + 26
+        box = QRectF(rect.left()+14, rect.top()+14, bw, 24)
+        p.setPen(Qt.NoPen)
+        p.setBrush(alpha(accent, 220) if self.selected else alpha('#0a0b14', 170))
+        p.drawRoundedRect(box, 12, 12)
+        p.setBrush(QColor(theme['ink']) if self.selected else (accent if self.ready else QColor('#f2b35b')))
+        p.drawEllipse(QPointF(box.left()+11, box.center().y()), 3, 3)
+        p.setPen(QColor(theme['ink']) if self.selected else QColor('#eeeaff'))
+        p.drawText(box.adjusted(19, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, badge)
+        if self.favorite:
+            draw_icon(p, 'star-fill', QRectF(rect.right()-36, rect.top()+14, 22, 22), '#ffd66b')
+        p.setPen(QColor('#ffffff'))
+        p.setFont(font(23, display=True))
+        title = QRectF(rect.left()+18, rect.bottom()-112, rect.width()-36, 64)
+        p.drawText(title, Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap, SHORT[self.key])
+        p.setPen(QColor('#b7b3cc'))
+        p.setFont(font(11, QFont.Normal))
+        p.drawText(QRectF(rect.left()+18, rect.bottom()-44, rect.width()-36, 32),
+                   Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, 'Native co-op · 2 players · Online rooms')
+
+
+class AddCard(Hover, QAbstractButton):
+    def __init__(self, action, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.setFixedSize(200, 344)
+        self.setCursor(Qt.PointingHandCursor)
+        self.clicked.connect(lambda checked=False: action())
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(6, 10, -6, -6)
+        p.setPen(QPen(alpha('#ffffff', 40 + 60*self.hover), 1.4, Qt.DashLine))
+        p.setBrush(alpha('#ffffff', 6 + 10*self.hover))
+        p.drawRoundedRect(rect, 18, 18)
+        circle = QRectF(rect.center().x()-22, rect.center().y()-40, 44, 44)
+        p.setPen(Qt.NoPen)
+        p.setBrush(alpha('#ffffff', 20 + 20*self.hover))
+        p.drawEllipse(circle)
+        draw_icon(p, 'plus', circle.adjusted(11, 11, -11, -11), '#ffffff', 2)
+        p.setPen(QColor('#e9e6f8'))
+        p.setFont(font(12, QFont.Bold, spacing=1.0))
+        p.drawText(QRectF(rect.left(), circle.bottom()+14, rect.width(), 20), Qt.AlignCenter, 'ADD GAME BUILD')
+        p.setPen(QColor('#8f8ca8'))
+        p.setFont(font(11, QFont.Normal))
+        p.drawText(QRectF(rect.left()+20, circle.bottom()+36, rect.width()-40, 40),
+                   Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, 'Point Sidekick at a native co-op executable')
+
+
+class KeyCapture(Hover, QAbstractButton):
+    captured = Signal(str)
+
+    def __init__(self, value, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.value = value
+        self.capturing = False
+        self.setFixedSize(124, 32)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.ClickFocus)
+        self.clicked.connect(lambda checked=False: self.begin())
+
+    def event(self, event):
+        if self.capturing and event.type() == QEvent.ShortcutOverride:
+            event.accept()
+            return True
+        return super().event(event)
+
+    def begin(self):
+        self.capturing = True
+        self.setFocus()
+        self.grabKeyboard()
+        self.update()
+
+    def end(self):
+        self.capturing = False
+        self.releaseKeyboard()
+        self.update()
+
+    def focusNextPrevChild(self, forward):
+        return False if self.capturing else super().focusNextPrevChild(forward)
+
+    def focusOutEvent(self, event):
+        if self.capturing:
+            self.end()
+        super().focusOutEvent(event)
+
+    def keyPressEvent(self, event):
+        if not self.capturing:
+            return super().keyPressEvent(event)
+        if key_value(event.key()) == key_value(Qt.Key_Escape):
+            self.end()
+            return
+        name = qt_key_name(event)
+        if name:
+            self.end()
+            self.captured.emit(name)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(.5, .5, -.5, -2.5)
+        accent = QColor(theme()['accent'])
+        p.setPen(Qt.NoPen)
+        p.setBrush(alpha('#000000', 90))
+        p.drawRoundedRect(rect.translated(0, 2), 8, 8)
+        p.setPen(QPen(alpha(accent, 220) if self.capturing else alpha('#ffffff', 30 + 40*self.hover), 1))
+        p.setBrush(alpha('#1d1e2e', 255))
+        p.drawRoundedRect(rect, 8, 8)
+        p.setPen(accent if self.capturing else QColor('#f1efff'))
+        p.setFont(font(12, QFont.Bold))
+        p.drawText(rect, Qt.AlignCenter, 'Press a key…' if self.capturing else self.value)
+
+
+def qt_key_name(event):
+    """Translate a Qt key press to the names controls.py accepts."""
+    key = key_value(event.key())
+    code = event.nativeScanCode()
+    k = lambda name: key_value(getattr(Qt, name))
+    if event.modifiers() & Qt.KeypadModifier:
+        if k('Key_0') <= key <= k('Key_9'):
+            return f'Keypad {key - k("Key_0")}'
+        return {k('Key_Enter'): 'Keypad Enter', k('Key_Plus'): 'Keypad +', k('Key_Minus'): 'Keypad -',
+                k('Key_Asterisk'): 'Keypad *', k('Key_Slash'): 'Keypad /', k('Key_Period'): 'Keypad .'}.get(key)
+    if k('Key_A') <= key <= k('Key_Z') or k('Key_0') <= key <= k('Key_9'):
+        return chr(key)
+    if k('Key_F1') <= key <= k('Key_F12'):
+        return f'F{key - k("Key_F1") + 1}'
+    if key == k('Key_Shift'):
+        return 'Right Shift' if code in (0x36, 62) else 'Left Shift'
+    if key == k('Key_Control'):
+        return 'Right Ctrl' if code in (0x11D, 105) else 'Left Ctrl'
+    return {
+        k('Key_Space'): 'Space', k('Key_Return'): 'Return', k('Key_Enter'): 'Return', k('Key_Tab'): 'Tab',
+        k('Key_Up'): 'Up', k('Key_Down'): 'Down', k('Key_Left'): 'Left', k('Key_Right'): 'Right',
+        k('Key_Backspace'): 'Backspace', k('Key_Delete'): 'Delete', k('Key_Insert'): 'Insert',
+        k('Key_Home'): 'Home', k('Key_End'): 'End', k('Key_PageUp'): 'PageUp', k('Key_PageDown'): 'PageDown',
+        k('Key_Minus'): '-', k('Key_Equal'): '=', k('Key_BracketLeft'): '[', k('Key_BracketRight'): ']',
+        k('Key_Backslash'): '\\', k('Key_Semicolon'): ';', k('Key_Apostrophe'): "'", k('Key_Comma'): ',',
+        k('Key_Period'): '.', k('Key_Slash'): '/', k('Key_QuoteLeft'): '`',
+    }.get(key)
+
+
+# ── containers ───────────────────────────────────────────────────────────────
+
+class Rail(QWidget):
+    def __init__(self, radius, parent=None):
+        super().__init__(parent)
+        self.radius = radius
+        self.accent = QColor(theme()['accent'])
+        self.setFixedWidth(76)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect())
+        r = self.radius()
+        path = QPainterPath()
+        path.moveTo(rect.right(), rect.top())
+        path.lineTo(rect.left()+r, rect.top())
+        path.arcTo(QRectF(rect.left(), rect.top(), 2*r, 2*r), 90, 90)
+        path.lineTo(rect.left(), rect.bottom()-r)
+        path.arcTo(QRectF(rect.left(), rect.bottom()-2*r, 2*r, 2*r), 180, 90)
+        path.lineTo(rect.right(), rect.bottom())
+        path.closeSubpath()
+        p.fillPath(path, alpha('#06070d', 175))
+        p.setPen(QPen(alpha('#ffffff', 14), 1))
+        p.drawLine(QPointF(rect.right()-.5, rect.top()), QPointF(rect.right()-.5, rect.bottom()))
+        # logo mark
+        logo = QRectF(rect.center().x()-17, 24, 34, 34)
+        p.setPen(Qt.NoPen)
+        glow = QRadialGradient(logo.center(), 30)
+        glow.setColorAt(0, alpha(self.accent, 70))
+        glow.setColorAt(1, alpha(self.accent, 0))
+        p.setBrush(glow)
+        p.drawEllipse(logo.adjusted(-14, -14, 14, 14))
+        p.setPen(self.accent)
+        p.setFont(font(30, display=True))
+        p.drawText(logo, Qt.AlignCenter, 'S')
+
+    @staticmethod
+    def group(widgets):
+        holder = QWidget()
+        holder.setObjectName('railGroup')
+        holder.setAttribute(Qt.WA_StyledBackground, True)
+        layout = QVBoxLayout(holder)
+        layout.setContentsMargins(4, 6, 4, 6)
+        layout.setSpacing(6)
+        for widget in widgets:
+            layout.addWidget(widget, 0, Qt.AlignHCenter)
+        return holder
+
+
+class Drawer(QWidget):
+    """Scrim plus a glass panel that glides in from the right edge."""
+    closed = Signal()
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.amount = 0.0
+        self.radius = 20
+        self.panel = QWidget(self)
+        self.panel.setObjectName('panel')
+        self.panel.paintEvent = self._paint_panel
+        self.panel_layout = QVBoxLayout(self.panel)
+        self.panel_layout.setContentsMargins(22, 20, 22, 20)
+        self.panel_layout.setSpacing(14)
+        header = QHBoxLayout()
+        self.back = Button(icon='back', kind='ghost', height=32)
+        self.back.hide()
+        header.addWidget(self.back)
+        self.heading = QLabel()
+        self.heading.setObjectName('drawerTitle')
+        header.addWidget(self.heading, 1)
+        header.addWidget(Button(icon='close', kind='ghost', height=32, action=self.close_drawer))
+        self.panel_layout.addLayout(header)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QScrollArea.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.viewport().setAutoFillBackground(False)
+        self.panel_layout.addWidget(self.scroll, 1)
+        self.fade = QGraphicsOpacityEffect(self.scroll)
+        self.scroll.setGraphicsEffect(self.fade)
+        self.kind = None
+        self._anim = None
+        self._back_action = None
+        self.back.clicked.connect(lambda: self._back_action and self._back_action())
+        self.hide()
+
+    def panel_width(self):
+        return min(400, self.width()-40)
+
+    def show_page(self, kind, title, page, back=None):
+        page.setObjectName('drawerPage')
+        page.setAttribute(Qt.WA_StyledBackground, True)
+        self.kind = kind
+        self.heading.setText(title.upper())
+        self._back_action = back
+        self.back.setVisible(back is not None)
+        old = self.scroll.takeWidget()
+        if old:
+            old.deleteLater()
+        self.scroll.setWidget(page)
+        if self.isVisible() and self.amount > .99:
+            tween(self, 0.0, 1.0, 260, fx(self.fade))
+        else:
+            fx(self.fade)(1.0)
+            self.open_drawer()
+
+    def open_drawer(self):
+        self.setGeometry(self.parent().rect())
+        self.show()
+        self.raise_()
+        self._animate(1.0, 420, QEasingCurve.OutQuint)
+
+    def close_drawer(self):
+        if self.isVisible():
+            self._animate(0.0, 280, QEasingCurve.InCubic, self._finish_close)
+
+    def _finish_close(self):
+        if self.amount < .01:
+            self.hide()
+            self.kind = None
+            self.closed.emit()
+
+    def _animate(self, target, ms, curve, done=None):
+        halt(self._anim)
+        self._anim = tween(self, self.amount, target, ms, self._set_amount, curve, done)
+
+    def _set_amount(self, value):
+        self.amount = value
+        self.layout_panel()
+        self.update()
+
+    def layout_panel(self):
+        width = self.panel_width()
+        margin, top = 14, 54  # leave the window buttons uncovered
+        x = self.width() - margin - width + (width+margin+20)*(1-self.amount)
+        self.panel.setGeometry(int(x), top, width, self.height()-top-margin)
+
+    def resizeEvent(self, event):
+        self.layout_panel()
+
+    def mousePressEvent(self, event):
+        if not self.panel.geometry().contains(event.position().toPoint()):
+            self.close_drawer()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        path = QPainterPath()
+        rect = QRectF(self.rect())
+        r = self.radius
+        path.moveTo(rect.left(), rect.top()); path.lineTo(rect.right()-r, rect.top())
+        path.arcTo(QRectF(rect.right()-2*r, rect.top(), 2*r, 2*r), 90, -90)
+        path.lineTo(rect.right(), rect.bottom()-r)
+        path.arcTo(QRectF(rect.right()-2*r, rect.bottom()-2*r, 2*r, 2*r), 0, -90)
+        path.lineTo(rect.left(), rect.bottom()); path.closeSubpath()
+        p.fillPath(path, alpha('#04040a', 120*self.amount))
+
+    def _paint_panel(self, event):
+        p = QPainter(self.panel)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.panel.rect()).adjusted(.5, .5, -.5, -.5)
+        grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        grad.setColorAt(0, alpha('#1d1c31', 246))
+        grad.setColorAt(1, alpha('#0e0f1b', 250))
+        p.setPen(QPen(alpha('#ffffff', 26), 1))
+        p.setBrush(grad)
+        p.drawRoundedRect(rect, 18, 18)
+        shine = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.top()+90))
+        shine.setColorAt(0, alpha('#ffffff', 14))
+        shine.setColorAt(1, alpha('#ffffff', 0))
+        p.setPen(Qt.NoPen)
+        p.setBrush(shine)
+        p.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 17, 17)
+
+
+class Toast(QWidget):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.text = ''
+        self.amount = 0.0
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(lambda: self._animate(0.0, 320))
+        self._anim = None
+        self.hide()
+
+    def show_text(self, text):
+        self.text = str(text)
+        metrics = QFontMetricsF(font(13, QFont.DemiBold))
+        width = min(self.parent().width()-160, metrics.horizontalAdvance(self.text) + 64)
+        self.resize(int(width), 44)
+        self.place()
+        self.show()
+        self.raise_()
+        self._animate(1.0, 360)
+        self.timer.start(4200)
+        self.update()
+
+    def place(self):
+        parent = self.parent()
+        y = parent.height() - 120 + 16*(1-self.amount)
+        self.move(int((parent.width()-self.width())/2), int(y))
+
+    def _animate(self, target, ms):
+        halt(self._anim)
+        self._anim = tween(self, self.amount, target, ms, self._set, QEasingCurve.OutCubic,
+                           (lambda: self.hide()) if target == 0 else None)
+
+    def _set(self, value):
+        self.amount = value
+        self.place()
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setOpacity(self.amount)
+        rect = QRectF(self.rect()).adjusted(.5, .5, -.5, -.5)
+        p.setPen(QPen(alpha('#ffffff', 30), 1))
+        p.setBrush(alpha('#15152a', 240))
+        p.drawRoundedRect(rect, rect.height()/2, rect.height()/2)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(THEMES[self.parent().game_key()]['accent']))
+        p.drawEllipse(QPointF(rect.left()+22, rect.center().y()), 4, 4)
+        p.setPen(QColor('#f1efff'))
+        p.setFont(font(13, QFont.DemiBold))
+        p.drawText(rect.adjusted(36, 0, -20, 0), Qt.AlignVCenter | Qt.AlignLeft,
+                   QFontMetricsF(p.font()).elidedText(self.text, Qt.ElideRight, rect.width()-60))
+
+
+# ── window ───────────────────────────────────────────────────────────────────
 
 class Window(QWidget):
     reported = Signal(str)
+    MARGIN = 14
 
-    def __init__(self,library):
-        super().__init__()
+    def __init__(self, library):
+        super().__init__(None, Qt.FramelessWindowHint | Qt.Window)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setMouseTracking(True)
+        self.setWindowTitle('Sidekick · Co-op Launcher')
         self.library = library
-        self.controller = Terminal(library,lambda *parts:self.reported.emit(' '.join(map(str,parts))))
+        self.controller = Terminal(library, lambda *parts: self.reported.emit(' '.join(map(str, parts))))
         self.entries = []
-        self.setWindowTitle('Sidekick · Co-op Library')
-        self.resize(1210,760)
-        self.setMinimumSize(920,660)
-        self.setObjectName('window')
-        # Downsample and scale with interpolation to make the washed-out
-        # backdrop behind the translucent panels.
-        self.frost = QPixmap(str(ART/'island-gateway.png')).scaled(44,26,Qt.IgnoreAspectRatio,Qt.SmoothTransformation)
-        self.setAttribute(Qt.WA_OpaquePaintEvent)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(22,19,22,18)
-        outer.setSpacing(13)
-        header = QFrame();header.setObjectName('header')
-        top = QHBoxLayout(header);top.setContentsMargins(17,10,14,10)
-        top.addWidget(self.label('◈   Sidekick','brand'))
-        top.addStretch()
-        top.addWidget(self.button('Friends',self.friends))
-        top.addWidget(self.button('Settings',self.settings))
-        top.addWidget(self.button('Activity',self.activity))
-        outer.addWidget(header)
-
-        content = QHBoxLayout();content.setSpacing(14)
-        self.hero = Hero()
-        panel = QVBoxLayout(self.hero);panel.setContentsMargins(30,27,25,28);panel.setSpacing(10)
-        panel.addWidget(self.label('CO-OP  /  TWO PLAYERS','eyebrow'))
-        panel.addStretch()
-        self.title = self.label('','heroTitle');panel.addWidget(self.title)
-        self.description = self.label('','description')
-        self.description.setMaximumWidth(460)
-        panel.addWidget(self.description)
-        panel.addSpacing(5)
-        play = QHBoxLayout()
-        self.play_button = self.button('▶  Play',lambda:self.run('play'),'primary')
-        play.addWidget(self.play_button)
-        play.addWidget(self.button('Host',lambda:self.room('host')))
-        play.addWidget(self.button('Join',lambda:self.room('join')))
-        self.favorite = self.button('☆  Favorite',lambda:self.run('favorite'))
-        play.addWidget(self.favorite);play.addStretch();panel.addLayout(play)
-        content.addWidget(self.hero,1)
-
-        rail = QFrame();rail.setObjectName('rail');rail.setFixedWidth(242)
-        cards = QVBoxLayout(rail);cards.setContentsMargins(15,17,15,15);cards.setSpacing(9)
-        cards.addWidget(self.label('Game library','section'))
-        self.cards = {}
-        for key,details in GAMES.items():
-            card = self.button(details['title'],lambda key=key:self.run('use',key),'game')
-            card.setCheckable(True);cards.addWidget(card);self.cards[key]=card
-        cards.addSpacing(10)
-        cards.addWidget(self.label('Playtest status','eyebrow'))
-        self.playtest = self.label('','muted');cards.addWidget(self.playtest)
-        cards.addStretch()
-        cards.addWidget(self.button('Browse online rooms',self.browse_rooms))
-        cards.addWidget(self.button('Game setup',self.setup))
-        content.addWidget(rail);outer.addLayout(content,1)
-
-        footer = QFrame();footer.setObjectName('footer')
-        bottom = QHBoxLayout(footer);bottom.setContentsMargins(13,7,8,7)
-        self.status = self.label('Choose a game to get started.','muted')
-        bottom.addWidget(self.status,1)
-        for title,command in [('Resume','resume'),('Save slots','save'),('Save and exit','exit-game')]:
-            bottom.addWidget(self.button(title,lambda command=command:self.run(command)))
-        outer.addWidget(footer)
+        self.rooms = None
+        self.rooms_game = None
+        self.activity_box = None
+        self.shown_game = self.controller.game
+        self.pending_game = self.shown_game
+        ACTIVE[0] = self.shown_game
+        self.page = 'home'
+        self.drift = 0.0
+        self.fade = 1.0
+        self.prev_backdrop = None
+        self.backdrops = {}
+        self.art = QImage(str(ART/'island-gateway.png'))
+        if self.art.isNull():
+            self.art = QImage(1600, 900, QImage.Format_ARGB32_Premultiplied)
+            self.art.fill(QColor('#20304a'))
+        self._capture_rooms()
+        self.build()
+        self.resize(1180, 740)
+        self.setMinimumSize(1000, 640)
         self.reported.connect(self.report)
-        self.timer = QTimer(self);self.timer.timeout.connect(self.tick);self.timer.start(350)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.timer.start(350)
+        self.frame_timer = QTimer(self)
+        self.frame_timer.timeout.connect(self._drift)
+        self.frame_timer.start(33)
+        for sequence, action in [
+            ('Ctrl+1', lambda: self.select_game('yoshi')), ('Ctrl+2', lambda: self.select_game('mario')),
+            ('Ctrl+Tab', self.cycle_game), ('Escape', self.drawer.close_drawer),
+            ('Ctrl+L', self.open_lobby), ('Ctrl+,', self.open_settings),
+        ]:
+            QShortcut(QKeySequence(sequence), self, activated=action)
+        self.apply_game(animate=False)
         self.refresh()
 
-    def paintEvent(self,event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.SmoothPixmapTransform)
-        painter.fillRect(self.rect(),QColor('#152329'))
-        if not self.frost.isNull():
-            painter.drawPixmap(self.rect(),self.frost)
-        shade = QLinearGradient(0,0,self.width(),self.height())
-        shade.setColorAt(0,QColor(7,32,45,155))
-        shade.setColorAt(.55,QColor(9,22,38,186))
-        shade.setColorAt(1,QColor(20,15,45,202))
-        painter.fillRect(self.rect(),shade)
+    # layout ──────────────────────────────────────────────────────────────
+    def radius(self):
+        return 0 if self.isMaximized() else 20
 
-    @staticmethod
-    def label(text,role):
-        widget = QLabel(text)
-        widget.setObjectName(role)
-        widget.setTextFormat(Qt.PlainText)
-        widget.setWordWrap(True)
-        return widget
+    def build(self):
+        root = QHBoxLayout(self)
+        root.setContentsMargins(*[self.MARGIN]*4)
+        root.setSpacing(0)
 
-    @staticmethod
-    def button(text,action,role=''):
-        widget = QPushButton(text)
-        widget.setObjectName(role)
-        widget.clicked.connect(lambda checked=False:action())
-        return widget
+        self.rail = Rail(self.radius)
+        rail = QVBoxLayout(self.rail)
+        rail.setContentsMargins(0, 92, 0, 22)
+        rail.setSpacing(14)
+        self.nav_friends = RailButton('users', 'Friends & rooms', lambda: self.open_lobby('friends'))
+        self.nav_home = RailButton('home', 'Home', lambda: self.show_page('home'))
+        self.nav_library = RailButton('grid', 'Library', lambda: self.show_page('library'))
+        self.nav_settings = RailButton('gear', 'Settings', self.open_settings)
+        self.nav_activity = RailButton('list', 'Activity', self.open_activity)
+        rail.addStretch(2)
+        rail.addWidget(Rail.group([self.nav_friends]), 0, Qt.AlignHCenter)
+        rail.addSpacing(6)
+        rail.addWidget(Rail.group([self.nav_home, self.nav_library, self.nav_settings]), 0, Qt.AlignHCenter)
+        rail.addStretch(3)
+        rail.addWidget(Rail.group([self.nav_activity]), 0, Qt.AlignHCenter)
+        root.addWidget(self.rail)
 
-    def run(self,command,*args):
+        self.content = QWidget()
+        root.addWidget(self.content, 1)
+        body = QVBoxLayout(self.content)
+        body.setContentsMargins(40, 24, 30, 24)
+        body.setSpacing(0)
+
+        top = QHBoxLayout()
+        top.setSpacing(12)
+        self.rooms_pill = Pill('users', self.open_lobby)
+        self.status_pill = Pill('cloud', self.open_setup)
+        self.avatar = Avatar(getpass.getuser() or 'Player', '', self.open_settings)
+        left, middle, right = QHBoxLayout(), QHBoxLayout(), QHBoxLayout()
+        left.addWidget(self.rooms_pill); left.addStretch()
+        middle.addWidget(self.status_pill)
+        right.addStretch(); right.addWidget(self.avatar); right.addSpacing(70)
+        top.addLayout(left, 1); top.addLayout(middle, 0); top.addLayout(right, 1)
+        body.addLayout(top)
+
+        self.pages = QStackedLayout()
+        holder = QWidget()
+        holder.setLayout(self.pages)
+        body.addWidget(holder, 1)
+        self.home = self.build_home()
+        self.library_page = self.build_library()
+        self.pages.addWidget(self.home)
+        self.pages.addWidget(self.library_page)
+        self.page_fx = QGraphicsOpacityEffect(holder)
+        fx(self.page_fx)(1.0)
+        holder.setGraphicsEffect(self.page_fx)
+
+        bottom = QHBoxLayout()
+        bottom.setSpacing(10)
+        self.setup_button = Button('Game setup', 'disc', 'chip', 36, self.open_setup)
+        bottom.addWidget(self.setup_button)
+        self.switcher = Segmented([(key, SHORT[key], THEMES[key]['accent']) for key in GAMES],
+                                  self.controller.game, 36)
+        self.switcher.changed.connect(self.select_game)
+        bottom.addWidget(self.switcher)
+        bottom.addStretch()
+        self.save_button = Button('Save slots', 'save', 'chip', 36, lambda: self.run('save'))
+        self.exit_button = Button('Save & exit', 'exit', 'chip', 36, lambda: self.run('exit-game'))
+        self.resume_button = Button('Resume', 'resume', 'chip', 36, lambda: self.run('resume'))
+        for widget in (self.save_button, self.exit_button, self.resume_button):
+            bottom.addWidget(widget)
+        bottom.addSpacing(6)
+        bottom.addWidget(Button('Project page', 'globe', 'ghost', 36, lambda: webbrowser.open(PROJECT_URL)))
+        body.addLayout(bottom)
+
+        controls = QWidget(self)
+        row = QHBoxLayout(controls)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        row.addWidget(Button(icon='min', kind='ghost', height=30, action=self.showMinimized))
+        row.addWidget(Button(icon='max', kind='ghost', height=30, action=self.toggle_maximized))
+        self.close_button = Button(icon='close', kind='ghost', height=30, action=self.close)
+        row.addWidget(self.close_button)
+        controls.adjustSize()
+        self.window_controls = controls
+
+        self.drawer = Drawer(self.content)
+        self.drawer.closed.connect(self.refresh)
+        self.toast = Toast(self.content)
+        self.content.game_key = lambda: self.controller.game
+
+    def build_home(self):
+        page = QWidget()
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addStretch(5)
+        self.hero = QWidget()
+        self.hero_fx = QGraphicsOpacityEffect(self.hero)
+        self.hero.setGraphicsEffect(self.hero_fx)
+        self.hero_box = QVBoxLayout(self.hero)
+        self.hero_box.setContentsMargins(0, 0, 0, 0)
+        self.hero_box.setSpacing(0)
+        back = Button('All games', 'back', 'chip', 28, lambda: self.show_page('library'))
+        self.hero_box.addWidget(back, 0, Qt.AlignLeft)
+        self.hero_box.addSpacing(18)
+        self.eyebrow = QLabel()
+        self.eyebrow.setObjectName('eyebrow')
+        self.eyebrow.setFont(font(11, QFont.Bold, spacing=2))
+        self.hero_box.addWidget(self.eyebrow)
+        self.hero_box.addSpacing(4)
+        self.title = QLabel()
+        self.title.setObjectName('heroTitle')
+        self.hero_box.addWidget(self.title)
+        self.hero_box.addSpacing(10)
+        self.description = QLabel()
+        self.description.setObjectName('description')
+        self.description.setWordWrap(True)
+        self.description.setMaximumWidth(470)
+        self.hero_box.addWidget(self.description)
+        self.hero_box.addSpacing(26)
+        actions = QHBoxLayout()
+        actions.setSpacing(10)
+        self.play_button = Button('Play', 'play', 'accent', 44, lambda: self.run('play'))
+        self.lobby_button = Button('Lobby', 'users', 'glass', 44, self.open_lobby)
+        self.config_button = Button('Configure', 'sliders', 'glass', 44, self.open_settings)
+        self.favorite_button = Button(icon='star', kind='glass', height=44, action=lambda: self.run('favorite'))
+        self.favorite_button.setToolTip('Favorite')
+        for widget in (self.play_button, self.lobby_button, self.config_button, self.favorite_button):
+            actions.addWidget(widget)
+        actions.addStretch()
+        self.hero_box.addLayout(actions)
+        self.hero_box.addSpacing(18)
+        self.meta = QLabel()
+        self.meta.setObjectName('meta')
+        self.meta.setWordWrap(True)
+        self.meta.setMaximumWidth(660)
+        self.hero_box.addWidget(self.meta)
+        outer.addWidget(self.hero)
+        outer.addStretch(4)
+        return page
+
+    def build_library(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 26, 0, 10)
+        layout.setSpacing(4)
+        heading = QLabel('LIBRARY')
+        heading.setObjectName('pageTitle')
+        layout.addWidget(heading)
+        hint = QLabel('Pick a game to make it active. Swap any time with Ctrl+1 / Ctrl+2 or the switcher below.')
+        hint.setObjectName('muted')
+        layout.addWidget(hint)
+        layout.addSpacing(16)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.cards = {}
+        for key in GAMES:
+            card = GameCard(key, self.art, self.choose_from_library)
+            self.cards[key] = card
+            row.addWidget(card)
+        row.addWidget(AddCard(self.open_setup))
+        row.addStretch()
+        layout.addLayout(row)
+        layout.addStretch()
+        return page
+
+    # window chrome ───────────────────────────────────────────────────────
+    def toggle_maximized(self):
+        self.showNormal() if self.isMaximized() else self.showMaximized()
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.WindowStateChange and hasattr(self, 'drawer'):
+            margin = 0 if self.isMaximized() else self.MARGIN
+            self.layout().setContentsMargins(margin, margin, margin, margin)
+            self.drawer.radius = self.radius()
+            self.backdrops.clear()
+            self.update()
+        super().changeEvent(event)
+
+    def resizeEvent(self, event):
+        self.backdrops.clear()
+        self.prev_backdrop = None
+        margin = 0 if self.isMaximized() else self.MARGIN
+        self.window_controls.move(self.width()-margin-self.window_controls.width()-14, margin+12)
+        self.window_controls.raise_()
+        if self.drawer.isVisible():
+            self.drawer.setGeometry(self.content.rect())
+        self.fit_title()
+        super().resizeEvent(event)
+
+    def edges(self, pos):
+        if self.isMaximized():
+            return Qt.Edge(0)
+        grip = self.MARGIN + 4
+        edges = Qt.Edge(0)
+        if pos.x() <= grip: edges |= Qt.LeftEdge
+        if pos.x() >= self.width()-grip: edges |= Qt.RightEdge
+        if pos.y() <= grip: edges |= Qt.TopEdge
+        if pos.y() >= self.height()-grip: edges |= Qt.BottomEdge
+        return edges
+
+    def mouseMoveEvent(self, event):
+        edges = self.edges(event.position())
+        cursors = {
+            Qt.LeftEdge: Qt.SizeHorCursor, Qt.RightEdge: Qt.SizeHorCursor,
+            Qt.TopEdge: Qt.SizeVerCursor, Qt.BottomEdge: Qt.SizeVerCursor,
+        }
+        if edges in (Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.BottomEdge):
+            self.setCursor(Qt.SizeFDiagCursor)
+        elif edges in (Qt.RightEdge | Qt.TopEdge, Qt.LeftEdge | Qt.BottomEdge):
+            self.setCursor(Qt.SizeBDiagCursor)
+        else:
+            self.setCursor(cursors.get(edges, Qt.ArrowCursor))
+
+    def mousePressEvent(self, event):
+        if event.button() != Qt.LeftButton:
+            return
+        edges = self.edges(event.position())
+        if edges:
+            self.windowHandle().startSystemResize(edges)
+        elif event.position().y() < self.MARGIN + 90:
+            self.windowHandle().startSystemMove()
+
+    def mouseDoubleClickEvent(self, event):
+        if event.position().y() < self.MARGIN + 90:
+            self.toggle_maximized()
+
+    # backdrop ────────────────────────────────────────────────────────────
+    def backdrop(self, game):
+        size = self.rect().adjusted(*([self.MARGIN, self.MARGIN, -self.MARGIN, -self.MARGIN]
+                                      if not self.isMaximized() else [0, 0, 0, 0])).size()
+        big = QSize(int(size.width()*1.08), int(size.height()*1.08))
+        if game not in self.backdrops:
+            self.backdrops[game] = QPixmap.fromImage(blurred(self.art, big, THEMES[game]['hue']))
+        return self.backdrops[game]
+
+    def _drift(self):
+        self.drift += .033
+        self.update(self.rect())
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        margin = 0 if self.isMaximized() else self.MARGIN
+        shell = QRectF(self.rect()).adjusted(margin, margin, -margin, -margin)
+        radius = self.radius()
+        if margin:
+            p.fillRect(self.rect(), QColor(0, 0, 0, 1))  # keeps edges clickable for resizing
+            for i in range(margin):
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(0, 0, 0, int(26*(1-i/margin)**2)))
+                p.drawRoundedRect(shell.adjusted(-i, -i+3, i, i+3), radius+i, radius+i)
+        clip = QPainterPath()
+        clip.addRoundedRect(shell, radius, radius)
+        p.setClipPath(clip)
+        p.fillRect(shell, QColor('#0b0b15'))
+        game = self.shown_game
+        pix = self.backdrop(game)
+        ox = (pix.width()-shell.width())/2 * (1 + .9*math.sin(self.drift*.11))
+        oy = (pix.height()-shell.height())/2 * (1 + .9*math.cos(self.drift*.08))
+        if self.prev_backdrop is not None and self.fade < 1:
+            p.drawPixmap(QPointF(shell.left()-ox, shell.top()-oy), self.prev_backdrop)
+            p.setOpacity(self.fade)
+        p.drawPixmap(QPointF(shell.left()-ox, shell.top()-oy), pix)
+        p.setOpacity(1)
+        p.fillRect(shell, alpha('#08081a', 120))
+        side = QLinearGradient(shell.topLeft(), shell.topRight())
+        side.setColorAt(0, alpha('#05050d', 200))
+        side.setColorAt(.5, alpha('#05050d', 70))
+        side.setColorAt(1, alpha('#05050d', 30))
+        p.fillRect(shell, side)
+        low = QLinearGradient(shell.topLeft(), shell.bottomLeft())
+        low.setColorAt(0, alpha('#05050d', 90))
+        low.setColorAt(.25, alpha('#05050d', 0))
+        low.setColorAt(.7, alpha('#05050d', 10))
+        low.setColorAt(1, alpha('#05050d', 190))
+        p.fillRect(shell, low)
+        accent = QColor(THEMES[game]['accent'])
+        glow = QRadialGradient(shell.left()+shell.width()*.22, shell.bottom()-shell.height()*.1, shell.width()*.55)
+        glow.setColorAt(0, alpha(accent, 34))
+        glow.setColorAt(1, alpha(accent, 0))
+        p.fillRect(shell, glow)
+        p.setClipping(False)
+        p.setPen(QPen(alpha('#ffffff', 22), 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(shell.adjusted(.5, .5, -.5, -.5), radius, radius)
+
+    # theming ─────────────────────────────────────────────────────────────
+    def game_key(self):
+        return self.shown_game
+
+    def stylesheet(self):
+        theme = THEMES[self.shown_game]  # noqa: F811
+        return f"""
+        QWidget {{color:#eceaf8;}}
+        QToolTip {{background:#16162a;color:#f1efff;border:1px solid #34345a;border-radius:6px;padding:5px 8px;}}
+        QWidget#railGroup {{background:rgba(255,255,255,10);border:1px solid rgba(255,255,255,14);border-radius:25px;}}
+        QLabel#heroTitle {{color:#ffffff;}}
+        QLabel#pageTitle {{font-family:'Segoe UI Black','Arial Black','DejaVu Sans';font-weight:900;font-size:34px;color:#ffffff;}}
+        QLabel#eyebrow {{color:{theme['accent']};}}
+        QLabel#description {{color:#b3b0c8;font-size:14px;}}
+        QLabel#meta {{color:#7f7c98;font-size:12px;}}
+        QLabel#muted {{color:#8f8ca8;font-size:12px;}}
+        QLabel#drawerTitle {{font-family:'Segoe UI Black','Arial Black','DejaVu Sans';font-weight:900;font-size:17px;color:#ffffff;}}
+        QLabel#section {{color:#7f7c98;}}
+        QLabel#rowTitle {{color:#f2f0ff;font-size:13px;font-weight:600;}}
+        QLabel#rowSub {{color:#8f8ca8;font-size:11px;}}
+        QLabel#value {{color:{theme['accent']};font-size:12px;font-weight:700;}}
+        QWidget#drawerPage, QScrollArea, QScrollArea > QWidget > QWidget {{background:transparent;}}
+        QWidget#card {{background:rgba(255,255,255,9);border:1px solid rgba(255,255,255,15);border-radius:14px;}}
+        QWidget#card:hover {{background:rgba(255,255,255,13);}}
+        QLineEdit {{background:rgba(0,0,0,70);border:1px solid rgba(255,255,255,26);border-radius:10px;padding:9px 12px;selection-background-color:{theme['deep']};}}
+        QLineEdit:focus {{border:1px solid {theme['accent']};}}
+        QPlainTextEdit {{background:rgba(0,0,0,70);border:1px solid rgba(255,255,255,20);border-radius:12px;padding:8px;font-family:'Cascadia Mono','Consolas','DejaVu Sans Mono';font-size:12px;color:#c9c6dc;}}
+        QSlider::groove:horizontal {{background:rgba(255,255,255,30);height:4px;border-radius:2px;}}
+        QSlider::sub-page:horizontal {{background:{theme['accent']};border-radius:2px;}}
+        QSlider::handle:horizontal {{background:#ffffff;width:16px;height:16px;margin:-6px 0;border-radius:8px;}}
+        QScrollBar:vertical {{background:transparent;width:8px;margin:2px;}}
+        QScrollBar::handle:vertical {{background:rgba(255,255,255,40);border-radius:3px;min-height:30px;}}
+        QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{height:0;background:none;}}
+        """
+
+    def apply_theme(self):
+        ACTIVE[0] = self.shown_game
+        theme = THEMES[self.shown_game]
+        QApplication.instance().setStyleSheet(self.stylesheet())
+        for widget in self.findChildren(QWidget):
+            if isinstance(widget, (Button,)):
+                widget.set_theme(theme['accent'], theme['ink'])
+            elif isinstance(widget, (RailButton, Toggle, Segmented, Pill, Rail)):
+                widget.accent = QColor(theme['accent'])
+                widget.update()
+        self.avatar.accent, self.avatar.deep = QColor(theme['accent']), QColor(theme['deep'])
+        self.rail.accent = QColor(theme['accent'])
+        self.rail.update()
+        self.avatar.update()
+
+    def fit_title(self):
+        if not hasattr(self, 'title'):
+            return
+        available = max(300, self.content.width() - 120)
+        size = 64
+        text = SHORT[self.shown_game]
+        while size > 34 and QFontMetricsF(font(size, display=True)).horizontalAdvance(text) > available:
+            size -= 2
+        self.title.setFont(font(size, display=True))
+
+    # game switching ──────────────────────────────────────────────────────
+    def apply_game(self, animate=True):
+        game = self.controller.game
+        self.pending_game = game
+        if not animate:
+            self.shown_game = game
+            self._fill_hero()
+            self.apply_theme()
+            self.switcher.set_current(game, False)
+            return
+        self.prev_backdrop = self.backdrops.get(self.shown_game) or self.backdrop(self.shown_game)
+        self.switcher.set_current(game)
+
+        def swap():
+            self.shown_game = game
+            self._fill_hero()
+            self.apply_theme()
+            self.fade = 0.0
+            tween(self, 0.0, 1.0, 700, self._set_fade, QEasingCurve.InOutSine)
+            tween(self, 1.0, 0.0, 420, self._slide_hero, QEasingCurve.OutCubic)
+            tween(self, 0.0, 1.0, 380, fx(self.hero_fx), QEasingCurve.OutCubic)
+
+        tween(self, 0.0, -1.0, 150, self._slide_hero, QEasingCurve.InCubic)
+        tween(self, 1.0, 0.0, 150, fx(self.hero_fx), QEasingCurve.InCubic, swap)
+
+    def _set_fade(self, value):
+        self.fade = value
+        if value >= 1:
+            self.prev_backdrop = None
+        self.update()
+
+    def _slide_hero(self, value):
+        offset = int(28*value)
+        self.hero_box.setContentsMargins(max(0, offset), 0, max(0, -offset), 0)
+
+    def _fill_hero(self):
+        game = self.shown_game
+        self.title.setText(SHORT[game])
+        self.fit_title()
+        self.eyebrow.setText('●  NATIVE CO-OP  ·  2 PLAYERS  ·  ONLINE ROOMS')
+        self.description.setText(DESCRIPTIONS[game])
+        for key, card in self.cards.items():
+            card.selected = key == game
+            card.update()
+
+    def select_game(self, key):
+        if key in GAMES and key != self.controller.game:
+            self.run('use', key)
+
+    def cycle_game(self):
+        keys = list(GAMES)
+        self.select_game(keys[(keys.index(self.controller.game)+1) % len(keys)])
+
+    def choose_from_library(self, key):
+        self.select_game(key)
+        QTimer.singleShot(160, lambda: self.show_page('home'))
+
+    def show_page(self, name):
+        self.drawer.close_drawer()
+        if name == self.page:
+            return
+        self.page = name
+
+        def swap():
+            self.pages.setCurrentIndex(0 if name == 'home' else 1)
+            tween(self, 0.0, 1.0, 320, fx(self.page_fx))
+            if name == 'home':
+                self._slide_hero(1.0)
+                tween(self, 1.0, 0.0, 420, self._slide_hero)
+        tween(self, 1.0, 0.0, 140, fx(self.page_fx), QEasingCurve.InCubic, swap)
+        self.refresh()
+
+    # controller bridge ───────────────────────────────────────────────────
+    def _capture_rooms(self):
+        original = self.controller.show_rooms
+
+        def capture(result):
+            self.rooms = [room for room in result.get('rooms', []) if room.get('compatible')] \
+                if result.get('welcomed') else []
+            self.rooms_game = self.controller.game
+            self.refresh_lobby()
+            self.quiet = True  # room lines go to Activity, not toasts
+            try:
+                return original(result)
+            finally:
+                self.quiet = False
+        self.controller.show_rooms = capture
+
+    def run(self, command, *args):
+        before = len(self.entries)
         try:
-            self.controller.execute(command,list(args))
-        except (ValueError,OSError,RuntimeError,subprocess.SubprocessError) as error:
+            self.controller.execute(command, list(args))
+            ok = True
+        except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
             self.report(str(error))
+            ok = False
         self.refresh()
+        return ok and len(self.entries) >= before
 
     def tick(self):
         try:
             self.controller.tick()
-        except (ValueError,OSError,RuntimeError,subprocess.SubprocessError) as error:
+        except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
             self.report(str(error))
         self.refresh()
 
-    def report(self,text):
-        self.status.setText(text)
-        self.entries = (self.entries+[f'{datetime.now():%H:%M}  {text}'])[-250:]
-        if getattr(self,'activity_box',None) is not None:
+    def report(self, text):
+        self.entries = (self.entries + [f'{datetime.now():%H:%M}  {text}'])[-250:]
+        if self.activity_box is not None:
             self.activity_box.appendPlainText(self.entries[-1])
+        if not getattr(self, 'quiet', False):
+            self.toast.show_text(text)
+
+    def installed(self, game):
+        try:
+            current = self.library.current(game)
+            return bool(current) and self.library.executable(game).is_file()
+        except (OSError, TypeError, ValueError):
+            return False
 
     def refresh(self):
+        if self.controller.game != self.pending_game:
+            self.apply_game()
         game = self.controller.game
-        if self.hero.game != game:
-            self.hero.game = game
-            self.hero.update()
-        self.title.setText(GAMES[game]['title'])
-        self.description.setText(DESCRIPTIONS[game])
-        self.playtest.setText(PLAYTEST[game])
-        favorite = game in self.library.settings.get('favorites',[])
-        self.favorite.setText('★  Favorited' if favorite else '☆  Favorite')
-        for key,card in self.cards.items():
-            card.setChecked(key==game)
-        self.play_button.setEnabled(self.controller.session is None)
-
-    def room(self,mode):
-        name,accepted = QInputDialog.getText(self,'Host room' if mode=='host' else 'Join room','Room name')
-        if accepted and name.strip():
-            self.run(mode,name.strip())
-
-    def browse_rooms(self):
-        self.run('rooms')
-        self.activity()
-
-    def dialog(self,title):
-        dialog = QDialog(self)
-        dialog.setWindowTitle(title)
-        dialog.setMinimumWidth(475)
-        layout = QVBoxLayout(dialog);layout.setContentsMargins(20,19,20,19);layout.setSpacing(11)
-        layout.addWidget(self.label(title,'section'))
-        return dialog,layout
-
-    def activity(self):
-        dialog,layout = self.dialog('Activity')
-        dialog.resize(610,400)
-        self.activity_box = QPlainTextEdit('\n'.join(self.entries))
-        self.activity_box.setReadOnly(True)
-        layout.addWidget(self.activity_box)
-        layout.addWidget(self.button('Close',dialog.accept))
-        dialog.exec()
-        self.activity_box = None
-
-    def friends(self):
-        dialog,layout = self.dialog('Friends')
-        layout.addWidget(self.label('Saved room shortcuts on this device.','muted'))
-        listing = QListWidget();layout.addWidget(listing)
-        def reload():
-            listing.clear()
-            for name,room in self.library.settings.get('friend_rooms',{}).items():
-                from PySide6.QtWidgets import QListWidgetItem
-                item = QListWidgetItem(f'{name}  ·  {room}')
-                item.setData(Qt.UserRole,name)
-                listing.addItem(item)
-        def add():
-            name,ok = QInputDialog.getText(dialog,'Add friend','Name')
-            if ok and name.strip():
-                room,ok = QInputDialog.getText(dialog,'Add friend','Room name')
-                if ok:
-                    self.run('friend-add',name,room)
-                    reload()
-        def act(command):
-            if item := listing.currentItem():
-                self.run(command,item.data(Qt.UserRole))
-                if command=='friend-join':
-                    dialog.accept()
-                else:
-                    reload()
-        row = QHBoxLayout()
-        row.addWidget(self.button('Add friend',add))
-        row.addWidget(self.button('Remove',lambda:act('friend-remove')))
-        row.addWidget(self.button('Join room',lambda:act('friend-join'),'primary'))
-        layout.addLayout(row)
-        reload();dialog.exec()
-
-    def setup(self):
-        dialog,layout = self.dialog('Game setup')
-        def path(command,title,folder=False):
-            value = QFileDialog.getExistingDirectory(dialog,title) if folder else QFileDialog.getOpenFileName(dialog,title)[0]
-            if value:
-                self.run(command,value)
-                dialog.accept()
-        layout.addWidget(self.button('Choose native game build',lambda:path('game-path','Choose the selected game’s native executable')))
-        layout.addWidget(self.button('Add Yoshi ROM',lambda:path('rom','Choose your USA 1.0 Yoshi ROM')))
-        layout.addWidget(self.button('Import legacy launcher folder',lambda:path('import','Choose the old launcher folder',True)))
-        layout.addWidget(self.button('Game service sign-in',lambda:(self.run('sign-in'),dialog.accept())))
-        layout.addWidget(self.button('Check game updates',lambda:(self.run('update'),dialog.accept())))
-        dialog.exec()
-
-    def settings(self):
-        dialog,layout = self.dialog('Settings')
         settings = self.library.settings
-        form = QFormLayout();layout.addLayout(form)
-        delay = QSlider(Qt.Horizontal);delay.setRange(2,16);delay.setValue(settings.get('delay_frames',8))
-        frames = self.label(f'{delay.value()} frames','muted')
-        def change_delay():
-            frames.setText(f'{delay.value()} frames')
-            self.run('delay',str(delay.value()))
-        delay.valueChanged.connect(lambda _:change_delay())
-        delay_row = QHBoxLayout();delay_row.addWidget(delay,1);delay_row.addWidget(frames)
-        delay_row.addWidget(self.button('Recommended',lambda:delay.setValue(8)))
-        form.addRow('Preferred online delay',delay_row)
-        form.addRow('',self.label('The native lobby may negotiate session delay.','muted'))
-        device = QComboBox();device.addItems(['Xbox controller','Keyboard'])
-        device.setCurrentText(settings.get('device','Xbox controller'))
-        device.currentIndexChanged.connect(lambda i:self.run('device','keyboard' if i else 'xbox'))
-        form.addRow('Input for next launch',device)
-        for title,command,key,default in [
-            ('FPS display (Yoshi)','fps','show_fps',False),
-            ('Check for game updates','auto-update','auto_updates',True),
-            ('Coordinate compatible live updates','live-update','live_updates',True),
+        session = self.controller.session
+        ready = self.installed(game)
+        title = GAMES[game]['title']
+        if session:
+            phase = session.last_status.get('phase', 'starting')
+            self.status_pill.set_text(f'Playing {title}', phase.replace('-', ' ').capitalize(),
+                                      phase in ('starting', 'waiting-team', 'reconnecting'))
+        elif self.controller.update:
+            self.status_pill.set_text('Checking for updates', 'Preview channel', True)
+        elif self.controller.room_check:
+            self.status_pill.set_text('Finding rooms', GAMES[game]['lobby'], True)
+        elif self.controller.staged:
+            self.status_pill.set_text('Update ready', 'Installs when the game closes')
+        elif ready:
+            current = self.library.current(game)
+            self.status_pill.set_text(f'{title} ready', f'Build {current.name}' if game == 'yoshi' else 'Local native build')
+        else:
+            self.status_pill.set_text('Setup needed', f'Add {title} in Game setup')
+        if self.rooms is not None and self.rooms_game == game:
+            count = len(self.rooms)
+            self.rooms_pill.set_text('Open rooms', f'{count} compatible room{"s" if count != 1 else ""}')
+        else:
+            self.rooms_pill.set_text('Open rooms', 'Browse the lobby')
+        device = settings.get('device', 'Xbox controller')
+        self.avatar.set_subtitle(f'{device} · {settings.get("delay_frames", 8)}f delay')
+        favorite = game in settings.get('favorites', [])
+        self.favorite_button.icon_name = 'star-fill' if favorite else 'star'
+        self.favorite_button.setToolTip('Remove from favorites' if favorite else 'Add to favorites')
+        self.favorite_button.update()
+        self.play_button.setText('In game' if session else 'Play')
+        self.play_button.setEnabled(session is None)
+        self.lobby_button.setEnabled(session is None)
+        version = self.library.current(game).name if ready and game == 'yoshi' else ('Local build' if ready else 'Not installed')
+        self.meta.setText(f'{version}   ·   Delay sync {settings.get("delay_frames", 8)}f   ·   {device}'
+                          f'   ·   {PLAYTEST[game]}')
+        self.save_button.setVisible(bool(session))
+        self.exit_button.setVisible(bool(session))
+        has_checkpoint = bool(settings.get('last_exit_checkpoint')) and game == 'yoshi'
+        self.resume_button.setVisible(not session and has_checkpoint)
+        for key, card in self.cards.items():
+            state = (self.installed(key), key in settings.get('favorites', []))
+            if (card.ready, card.favorite) != state:
+                card.ready, card.favorite = state
+                card.update()
+        drawer = self.drawer.kind if self.drawer.isVisible() else None
+        self.nav_home.set_active(self.page == 'home' and drawer is None)
+        self.nav_library.set_active(self.page == 'library' and drawer is None)
+        self.nav_settings.set_active(drawer == 'settings')
+        self.nav_friends.set_active(drawer == 'lobby')
+        self.nav_activity.set_active(drawer == 'activity')
+        self.status_pill.accent = QColor(THEMES[game]['accent'])
+
+    # drawer pages ────────────────────────────────────────────────────────
+    def page_layout(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 6, 0)
+        layout.setSpacing(10)
+        return page, layout
+
+    def section(self, layout, text):
+        layout.addSpacing(6)
+        label = QLabel(text.upper())
+        label.setObjectName('section')
+        label.setFont(font(10, QFont.Bold, spacing=2))
+        layout.addWidget(label)
+
+    def row(self, title, subtitle='', trailing=None, icon=None, action=None):
+        card = QWidget()
+        card.setObjectName('card')
+        card.setAttribute(Qt.WA_StyledBackground, True)
+        layout = QHBoxLayout(card)
+        layout.setContentsMargins(14, 11, 12, 11)
+        layout.setSpacing(12)
+        if icon:
+            badge = QLabel()
+            badge.setFixedSize(32, 32)
+            pix = QPixmap(64, 64)
+            pix.setDevicePixelRatio(2)
+            pix.fill(Qt.transparent)
+            painter = QPainter(pix)
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(alpha(THEMES[self.shown_game]['accent'], 40))
+            painter.drawEllipse(QRectF(0, 0, 32, 32))
+            draw_icon(painter, icon, QRectF(8, 8, 16, 16), THEMES[self.shown_game]['accent'])
+            painter.end()
+            badge.setPixmap(pix)
+            layout.addWidget(badge)
+        text = QVBoxLayout()
+        text.setSpacing(1)
+        name = QLabel(title)
+        name.setObjectName('rowTitle')
+        text.addWidget(name)
+        if subtitle:
+            sub = QLabel(subtitle)
+            sub.setObjectName('rowSub')
+            sub.setWordWrap(True)
+            text.addWidget(sub)
+        layout.addLayout(text, 1)
+        if trailing is not None:
+            layout.addWidget(trailing)
+        if action:
+            card.setCursor(Qt.PointingHandCursor)
+            card.mouseReleaseEvent = lambda event: action()
+            if trailing is None:
+                chevron = QLabel('›')
+                chevron.setStyleSheet('color:#8f8ca8;font-size:20px;')
+                layout.addWidget(chevron)
+        return card
+
+    def open_lobby(self, tab='browse'):
+        if tab not in ('browse', 'host', 'friends'):
+            tab = 'browse'
+        page, layout = self.page_layout()
+        tabs = Segmented([('browse', 'BROWSE', None), ('host', 'HOST', None), ('friends', 'FRIENDS', None)], tab, 36)
+        tabs.accent = QColor(THEMES[self.shown_game]['accent'])
+        tabs.changed.connect(lambda key: (tabs.set_current(key), QTimer.singleShot(200, lambda: self.open_lobby(key))))
+        layout.addWidget(tabs)
+        layout.addSpacing(4)
+        game = self.controller.game
+        if tab == 'browse':
+            head = QHBoxLayout()
+            label = QLabel(f'Rooms for {GAMES[game]["title"]}')
+            label.setObjectName('rowTitle')
+            head.addWidget(label, 1)
+            self.refresh_rooms_button = Button('Refresh', 'refresh', 'chip', 30, lambda: self.run('rooms'))
+            head.addWidget(self.refresh_rooms_button)
+            layout.addLayout(head)
+            self.room_list = QVBoxLayout()
+            self.room_list.setSpacing(8)
+            layout.addLayout(self.room_list)
+            self.section(layout, 'Join by name')
+            join = QHBoxLayout()
+            name = QLineEdit()
+            name.setPlaceholderText('Room name')
+            name.setMaxLength(20)
+            join.addWidget(name, 1)
+            go = Button('Join', 'next', 'accent', 38, lambda: self.join_room(name.text()))
+            name.returnPressed.connect(go.click)
+            join.addWidget(go)
+            layout.addLayout(join)
+            note = QLabel('Online play is experimental. Both players need the same game build; start with Delay sync.')
+            note.setObjectName('muted')
+            note.setWordWrap(True)
+            layout.addWidget(note)
+            self.drawer.show_page('lobby', 'Lobby', page)
+            self.refresh_lobby()
+            if self.rooms is None or self.rooms_game != game:
+                if not self.controller.room_check:
+                    try:
+                        self.controller.rooms()
+                    except (ValueError, OSError, RuntimeError) as error:
+                        self.report(str(error))
+        elif tab == 'host':
+            label = QLabel('Open a room on this PC. Your friend joins it by name.')
+            label.setObjectName('muted')
+            label.setWordWrap(True)
+            layout.addWidget(label)
+            self.section(layout, 'Room name')
+            name = QLineEdit(f'{getpass.getuser()}s island'[:20] if game == 'yoshi' else f'{getpass.getuser()}s world'[:20])
+            name.setMaxLength(20)
+            layout.addWidget(name)
+            hint = QLabel('Up to 20 characters. Pick something distinct; rooms are public.')
+            hint.setObjectName('rowSub')
+            layout.addWidget(hint)
+            self.section(layout, 'Session')
+            layout.addWidget(self.row('Network mode', 'Delay sync, negotiated by the native lobby',
+                                      self.value_label(f'{self.library.settings.get("delay_frames", 8)} frames'), 'bolt'))
+            layout.addWidget(self.row('Your input', self.library.settings.get('device', 'Xbox controller'), None, 'pad',
+                                      self.open_settings))
+            layout.addSpacing(8)
+            host = Button('Host room', 'play', 'accent', 44, lambda: self.host_room(name.text()))
+            name.returnPressed.connect(host.click)
+            layout.addWidget(host)
+            self.drawer.show_page('lobby', 'Lobby', page)
+        else:
+            friends = self.library.settings.get('friend_rooms', {})
+            if not friends:
+                empty = QLabel('No saved friends yet. Add a friend and the room they usually host.')
+                empty.setObjectName('muted')
+                empty.setWordWrap(True)
+                layout.addWidget(empty)
+            for friend, room in friends.items():
+                trailing = QWidget()
+                buttons = QHBoxLayout(trailing)
+                buttons.setContentsMargins(0, 0, 0, 0)
+                buttons.setSpacing(4)
+                buttons.addWidget(Button('Join', None, 'accent', 30, lambda friend=friend: self.friend_join(friend)))
+                buttons.addWidget(Button(icon='close', kind='ghost', height=30,
+                                         action=lambda friend=friend: (self.run('friend-remove', friend),
+                                                                       self.open_lobby('friends'))))
+                layout.addWidget(self.row(friend, f'Room · {room}', trailing, 'user'))
+            self.section(layout, 'Add a friend')
+            who = QLineEdit()
+            who.setPlaceholderText('Name')
+            who.setMaxLength(40)
+            where = QLineEdit()
+            where.setPlaceholderText('Their room name')
+            where.setMaxLength(20)
+            layout.addWidget(who)
+            layout.addWidget(where)
+            add = Button('Save friend', 'plus', 'glass', 40,
+                         lambda: self.run('friend-add', who.text(), where.text()) and self.open_lobby('friends'))
+            layout.addWidget(add)
+            self.drawer.show_page('lobby', 'Lobby', page)
+        layout.addStretch()
+        self.refresh()
+
+    def refresh_lobby(self):
+        if self.drawer.kind != 'lobby' or not hasattr(self, 'room_list'):
+            return
+        try:
+            while self.room_list.count():
+                item = self.room_list.takeAt(0)
+                if item.widget():
+                    item.widget().deleteLater()
+        except RuntimeError:  # the browse page was replaced
+            return
+        if self.controller.room_check:
+            message = 'Looking for rooms…'
+        elif self.rooms is None or self.rooms_game != self.controller.game:
+            message = 'Refresh to look for open rooms.'
+        elif not self.rooms:
+            message = 'No compatible rooms right now. Host one, or check both players use the same build.'
+        else:
+            message = None
+        if message:
+            empty = QLabel(message)
+            empty.setObjectName('muted')
+            empty.setWordWrap(True)
+            empty.setAlignment(Qt.AlignCenter)
+            empty.setMinimumHeight(70)
+            self.room_list.addWidget(empty)
+            return
+        for room in self.rooms:
+            players = f"{room.get('players', '?')}/{room.get('capacity', '?')} players"
+            join = Button('Join', None, 'accent', 30, lambda name=room.get('name', ''): self.join_room(name))
+            full = room.get('players') is not None and room.get('players') >= room.get('capacity', 99)
+            join.setEnabled(not full)
+            self.room_list.addWidget(self.row(room.get('name', '?'), players + ('  ·  full' if full else ''), join, 'globe'))
+
+    def join_room(self, name):
+        if name.strip() and self.run('join', name.strip()):
+            self.drawer.close_drawer()
+
+    def host_room(self, name):
+        if name.strip() and self.run('host', name.strip()):
+            self.drawer.close_drawer()
+
+    def friend_join(self, friend):
+        if self.run('friend-join', friend):
+            self.drawer.close_drawer()
+
+    def value_label(self, text):
+        label = QLabel(text)
+        label.setObjectName('value')
+        return label
+
+    def open_settings(self):
+        settings = self.library.settings
+        page, layout = self.page_layout()
+        self.section(layout, 'Online')
+        delay_card = QWidget()
+        delay_card.setObjectName('card')
+        delay_card.setAttribute(Qt.WA_StyledBackground, True)
+        box = QVBoxLayout(delay_card)
+        box.setContentsMargins(14, 12, 14, 12)
+        head = QHBoxLayout()
+        title = QLabel('Preferred online delay')
+        title.setObjectName('rowTitle')
+        head.addWidget(title, 1)
+        value = self.value_label(f'{settings.get("delay_frames", 8)} frames')
+        head.addWidget(value)
+        box.addLayout(head)
+        slider = QSlider(Qt.Horizontal)
+        slider.setRange(2, 16)
+        slider.setValue(settings.get('delay_frames', 8))
+        slider.valueChanged.connect(lambda v: value.setText(f'{v} frames'))
+        slider.sliderReleased.connect(lambda: self.run('delay', str(slider.value())))
+        slider.valueChanged.connect(lambda v: None if slider.isSliderDown() else self.run('delay', str(v)))
+        box.addWidget(slider)
+        hint = QLabel('8 is recommended. The native lobby may negotiate a different delay.')
+        hint.setObjectName('rowSub')
+        hint.setWordWrap(True)
+        box.addWidget(hint)
+        layout.addWidget(delay_card)
+
+        self.section(layout, 'Input')
+        device = Segmented([('xbox', 'XBOX CONTROLLER', None), ('keyboard', 'KEYBOARD', None)],
+                           'keyboard' if settings.get('device') == 'Keyboard' else 'xbox', 34)
+        device.accent = QColor(THEMES[self.shown_game]['accent'])
+        device.changed.connect(lambda key: (device.set_current(key), self.run('device', key)))
+        layout.addWidget(device)
+        layout.addWidget(self.row('Keyboard mapping', 'Remap Yoshi actions for this PC', None, 'key', self.open_bindings))
+
+        self.section(layout, 'Audio · Yoshi')
+        volume_card = QWidget()
+        volume_card.setObjectName('card')
+        volume_card.setAttribute(Qt.WA_StyledBackground, True)
+        vbox = QVBoxLayout(volume_card)
+        vbox.setContentsMargins(14, 12, 14, 12)
+        vhead = QHBoxLayout()
+        vtitle = QLabel('Game volume')
+        vtitle.setObjectName('rowTitle')
+        vhead.addWidget(vtitle, 1)
+        vvalue = self.value_label(f'{settings.get("game_volume", 100)}%')
+        vhead.addWidget(vvalue)
+        vbox.addLayout(vhead)
+        volume = QSlider(Qt.Horizontal)
+        volume.setRange(0, 100)
+        volume.setValue(settings.get('game_volume', 100))
+        volume.valueChanged.connect(lambda v: vvalue.setText(f'{v}%'))
+        volume.sliderReleased.connect(lambda: self.run('volume', str(volume.value())))
+        volume.valueChanged.connect(lambda v: None if volume.isSliderDown() else self.run('volume', str(v)))
+        vbox.addWidget(volume)
+        layout.addWidget(volume_card)
+        layout.addWidget(self.row('Mute Yoshi', '', Toggle(settings.get('game_muted', False),
+                                  lambda on: self.run('mute' if on else 'unmute'))))
+
+        self.section(layout, 'Display & updates')
+        for title, sub, command, key, default in [
+            ('FPS display', 'Yoshi only', 'fps', 'show_fps', False),
+            ('Check for game updates', 'Every minute on the preview channel', 'auto-update', 'auto_updates', True),
+            ('Coordinate live updates', 'Hand off compatible matches through a checkpoint', 'live-update', 'live_updates', True),
         ]:
-            check = QCheckBox(title)
-            check.setChecked(settings.get(key,default))
-            check.toggled.connect(lambda on,command=command:self.run(command,'on' if on else 'off'))
-            layout.addWidget(check)
-        volume = QSlider(Qt.Horizontal);volume.setRange(0,100);volume.setValue(settings.get('game_volume',100))
-        volume.valueChanged.connect(lambda value:self.run('volume',str(value)))
-        form.addRow('Yoshi volume',volume)
-        mute = QCheckBox('Mute Yoshi')
-        mute.setChecked(settings.get('game_muted',False))
-        mute.toggled.connect(lambda on:self.run('mute' if on else 'unmute'))
-        layout.addWidget(mute)
-        layout.addWidget(self.button('Keyboard mapping',self.bindings))
-        layout.addWidget(self.button('Done',dialog.accept,'primary'))
-        dialog.exec()
+            toggle = Toggle(settings.get(key, default), lambda on, command=command: self.run(command, 'on' if on else 'off'))
+            layout.addWidget(self.row(title, sub, toggle))
+        layout.addStretch()
+        self.drawer.show_page('settings', 'Settings', page)
+        self.refresh()
 
-    def bindings(self):
+    def open_bindings(self):
         from controls import ACTIONS, DEFAULTS
-        from update_core import read_json
-        dialog,layout = self.dialog('Yoshi keyboard mapping')
-        bindings = {**DEFAULTS,**read_json(self.library.game_root('yoshi')/'userdata'/'controls.json',{}).get('bindings',{})}
-        form = QFormLayout();layout.addLayout(form)
-        action = QComboBox()
-        for key,title in ACTIONS:
-            action.addItem(title,key)
-        form.addRow('Action',action)
-        from PySide6.QtWidgets import QLineEdit
-        key = QLineEdit(bindings[action.currentData()])
-        action.currentIndexChanged.connect(lambda _:key.setText(bindings[action.currentData()]))
-        form.addRow('Key',key)
-        def save():
-            before = list(self.entries)
-            self.run('bind',action.currentData(),key.text())
-            if self.entries==before:
-                dialog.accept()
-        layout.addWidget(self.button('Save binding',save,'primary'))
-        dialog.exec()
+        from update_core import atomic_json, read_json
+        path = self.library.game_root('yoshi')/'userdata'/'controls.json'
+        bindings = {**DEFAULTS, **read_json(path, {}).get('bindings', {})}
+        page, layout = self.page_layout()
+        hint = QLabel('Click a key, then press the replacement. Esc cancels. Applies on next launch.')
+        hint.setObjectName('muted')
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        for action, title in ACTIONS:
+            capture = KeyCapture(bindings[action])
 
-    def closeEvent(self,event):
+            def chosen(name, action=action, capture=capture):
+                if self.run('bind', action, name):
+                    capture.value = name
+                    capture.update()
+            capture.captured.connect(chosen)
+            layout.addWidget(self.row(title, '', capture))
+
+        def reset():
+            data = read_json(path, {})
+            path.parent.mkdir(parents=True, exist_ok=True)
+            atomic_json(path, {**data, 'bindings': dict(DEFAULTS)})
+            self.report('Keyboard mapping reset to defaults.')
+            self.open_bindings()
+        layout.addSpacing(6)
+        layout.addWidget(Button('Reset defaults', 'refresh', 'glass', 40, reset))
+        layout.addStretch()
+        self.drawer.show_page('settings', 'Keyboard', page, back=self.open_settings)
+
+    def open_setup(self):
+        page, layout = self.page_layout()
+        game = self.controller.game
+        ready = self.installed(game)
+        state = QLabel(('Installed · ' + (self.library.current(game).name if game == 'yoshi' else 'local build'))
+                       if ready else 'Not set up yet')
+        state.setObjectName('value' if ready else 'muted')
+        layout.addWidget(self.row(GAMES[game]['title'], 'Selected game', state, 'disc'))
+
+        def pick(command, title, folder=False):
+            value = (QFileDialog.getExistingDirectory(self, title) if folder
+                     else QFileDialog.getOpenFileName(self, title)[0])
+            if value and self.run(command, value):
+                self.open_setup()
+        self.section(layout, 'Install')
+        layout.addWidget(self.row('Choose native game build', 'Point at the selected game’s co-op executable',
+                                  None, 'folder', lambda: pick('game-path', 'Choose the selected game’s native executable')))
+        layout.addWidget(self.row('Add Yoshi ROM', 'Your own USA 1.0 ROM, verified locally', None, 'disc',
+                                  lambda: pick('rom', 'Choose your USA 1.0 Yoshi ROM')))
+        layout.addWidget(self.row('Import legacy launcher', 'Copy an older YoshiCoopClient install', None, 'exit',
+                                  lambda: pick('import', 'Choose the old launcher folder', True)))
+        self.section(layout, 'Online')
+        layout.addWidget(self.row('Game service sign-in', 'Opens the port’s own sign-in screen', None, 'user',
+                                  lambda: self.run('sign-in') and self.drawer.close_drawer()))
+        layout.addWidget(self.row('Check for updates', 'Verified downloads, saves are kept', None, 'cloud',
+                                  lambda: self.run('update')))
+        layout.addStretch()
+        self.drawer.show_page('setup', 'Game setup', page)
+        self.refresh()
+
+    def open_activity(self):
+        page, layout = self.page_layout()
+        box = QPlainTextEdit('\n'.join(self.entries) or 'Nothing yet.')
+        box.setReadOnly(True)
+        box.setMinimumHeight(420)
+        layout.addWidget(box, 1)
+        self.activity_box = box
+        box.destroyed.connect(lambda *_: setattr(self, 'activity_box', None))
+        self.drawer.show_page('activity', 'Activity', page)
+        self.refresh()
+
+    # lifecycle ───────────────────────────────────────────────────────────
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not getattr(self, '_intro_done', False):
+            self._intro_done = True
+            self.setWindowOpacity(0.0)
+            tween(self, 0.0, 1.0, 380, self.setWindowOpacity)
+            fx(self.hero_fx)(0.0)
+            self._slide_hero(1.0)
+            QTimer.singleShot(120, lambda: (tween(self, 0.0, 1.0, 520, fx(self.hero_fx)),
+                                            tween(self, 1.0, 0.0, 620, self._slide_hero, QEasingCurve.OutQuint)))
+
+    def closeEvent(self, event):
         if self.controller.session:
             self.report('Close the game before quitting Sidekick.')
             event.ignore()
             return
-        if any(future and not future.done() for future in [self.controller.update,self.controller.room_check]):
+        if any(future and not future.done() for future in [self.controller.update, self.controller.room_check]):
             self.report('Wait for the network check to finish before quitting.')
             event.ignore()
             return
@@ -372,18 +2060,21 @@ class Window(QWidget):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--data',type=Path,default=DATA_DIR)
+    parser.add_argument('--data', type=Path, default=DATA_DIR)
     args = parser.parse_args()
-    app = QApplication(sys.argv[:1]);app.setStyleSheet(STYLE)
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('Sidekick')
+    app.setFont(font(13, QFont.Normal))
     try:
         library = Library(args.data)
         with library_lock(library):
-            window = Window(library);window.show()
+            window = Window(library)
+            window.show()
             return app.exec()
-    except (OSError,ValueError,RuntimeError) as error:
-        QMessageBox.warning(None,'Sidekick',str(error))
+    except (OSError, ValueError, RuntimeError) as error:
+        QMessageBox.warning(None, 'Sidekick', str(error))
         return 1
 
 
-if __name__=='__main__':
+if __name__ == '__main__':
     raise SystemExit(main())

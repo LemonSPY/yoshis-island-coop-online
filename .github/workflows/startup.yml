@@ -34,16 +34,17 @@ jobs:
           from pathlib import Path
           from tempfile import TemporaryDirectory
           from PySide6.QtWidgets import QApplication
-          from gui import Window, STYLE
+          from gui import Window
           from library import Library
 
           app = QApplication([])
-          app.setStyleSheet(STYLE)
           with TemporaryDirectory() as root:
               window = Window(Library(Path(root)))
               window.show()
               app.processEvents()
-              assert not window.hero.art.isNull()
+              assert not window.art.isNull()
+              window.open_lobby('friends'); window.open_settings(); window.open_setup()
+              app.processEvents()
               assert not window.grab().isNull()
               window.close()
           PY
