@@ -25,6 +25,8 @@ Browser writes require the same `Origin` as the site. Passwords are salted and P
 
 The personal save endpoints under `/api/client/saves` are **disabled** and return `503 cloud_saves_not_ready`. Their source is a prototype; the production-style local preview stalled on download. Do not set `SPLITSYNC_CLOUD_ENABLED=true` or connect the client until upload, download, restore, and interruption tests pass on the deployed Worker. Friend sharing is deferred by request. Run `node scripts/smoke-api.mjs` against local preview to check account/token behavior; `smoke-cloud-api.mjs` is a future gated test.
 
+Site version 3 fixed production sign-in by using 100,000 PBKDF2 iterations and storing the count per account. The live users table had no rows before this migration. Run `SPLITSYNC_TEST_URL=https://splitsync-lemonspy.devinmarr.chatgpt.site node scripts/smoke-live-auth.mjs` to verify browser and native-client login, logout, token revocation, JSON errors, and the disabled cloud-save gate against the deployed Worker. Each run leaves a random test account in D1 until account deletion is implemented; do not use it for real saves.
+
 ## Pending service work
 
 Add verified email delivery, password recovery, account deletion/export, abuse controls, tested cloud save upload/restore, shared-save membership and conflict protection, release manifests, and the client integration. Follow [the repo's service contract](../docs/site-and-api.md) and [backlog](../SPLITSYNC_BACKLOG.md). Do not claim cloud backup until a client-to-service restore test passes.

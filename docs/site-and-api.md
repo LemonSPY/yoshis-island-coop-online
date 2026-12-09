@@ -16,7 +16,7 @@ The public SplitSync site explains the project, game support and playtest status
 
 ## Production login verification
 
-On 2026-12-09, the deployed Worker rejected the original 310,000-iteration PBKDF2 request. Site version 3 lowered the count to the Worker-supported 100,000 and added `users.password_iterations` (default 310,000 for preexisting rows). The live users table contained zero rows before the migration. A new production smoke account was created at 100,000 iterations. The live smoke test passed browser signup, client login, bearer lookup, logout, revoked-token rejection, JSON invalid-credential errors, and the disabled cloud-save gate. The production-style **local** Wrangler preview still stalls on a post-logout lookup; the deployed Worker completes that step. Launcher integration remains for Claude to test.
+On 2026-12-09, the deployed Worker rejected the original 310,000-iteration PBKDF2 request. Site version 3 lowered the count to the Worker-supported 100,000 and added `users.password_iterations` (default 310,000 for preexisting rows). The live users table contained zero rows before the migration. New production smoke accounts were created at 100,000 iterations. The live smoke test passed browser signup/login/session/logout, client login, bearer lookup, logout, revoked-token rejection, JSON invalid-credential errors, and the disabled cloud-save gate. Site version 4 documents that complete smoke path. The production-style **local** Wrangler preview still stalls on a post-logout lookup; the deployed Worker completes that step. Launcher integration remains for Claude to test.
 
 ## Pending operational choices
 
