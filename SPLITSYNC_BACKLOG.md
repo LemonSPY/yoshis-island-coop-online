@@ -128,9 +128,15 @@ Blocked on decisions (see "Decisions needed" below):
 - Test mixed client and game protocol versions in one lobby: lobby entry works, incompatible game launch is blocked, compatible play starts.
 - Test two independent PCs or isolated hosts with realistic latency/jitter, including reconnect, pause, death, boss transition, save/resume, and solo continuation. Record measured results and unresolved failures.
 
-## Current handoff after Sidekick preview.3 and site version 2
+## Current handoff after site version 4
 
 The public site is [SplitSync](https://splitsync-lemonspy.devinmarr.chatgpt.site). Browser signup/login and native-client token login/logout are deployed. The site source and API contract are in `site/` and `docs/site-and-api.md`. Claude's preview releases already supply the splash, local/Documents save backups, compatibility manifest, and launcher update flow. Those completed items above are historical scope, not new work requests. Do not start client work in the site/repo handoff; Claude owns the client backlog below.
+
+### Site login fixed — 2026-12-09
+
+- Production Worker logs confirmed Cloudflare rejected PBKDF2 at 310,000 iterations. Site version 3 uses 100,000 and stores `password_iterations` per user; its migration defaults existing rows to 310,000. The live users table had zero rows before deployment, so no real account needed reset or deletion.
+- The deployed HTTPS smoke test passed signup, browser `/api/auth/login` and session/logout, `POST /api/client/login`, bearer `GET /api/client/me`, `POST /api/client/logout`, and revoked-token `/me` returning JSON 401. Malformed/unknown email returns JSON `invalid_credentials`; `/api/client/saves` still returns JSON `cloud_saves_not_ready` (503). Run `SPLITSYNC_TEST_URL=https://splitsync-lemonspy.devinmarr.chatgpt.site node site/scripts/smoke-live-auth.mjs` to repeat with a new test account. Each run leaves a random test account in D1 until account deletion is implemented.
+- Claude can now test the launcher sign-in against the live site and release it after its own client checks. The site smoke test does not establish launcher integration, game sign-in, or cloud saves.
 
 ### Claude: client work only
 
