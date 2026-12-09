@@ -1,9 +1,28 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.10",
+    "latest": "0.3.0-preview.11",
     "minimum": "0.3.0-preview.1",
     "releases": [
+      {
+        "version": "0.3.0-preview.11",
+        "date": "2026-12-09",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2",
+          "0.3.0-preview.3",
+          "0.3.0-preview.4",
+          "0.3.0-preview.5",
+          "0.3.0-preview.6",
+          "0.3.0-preview.7",
+          "0.3.0-preview.8",
+          "0.3.0-preview.9",
+          "0.3.0-preview.10",
+          "0.3.0-preview.11"
+        ],
+        "summary": "Patch: Settings links to downloading or deleting your SplitSync account."
+      },
       {
         "version": "0.3.0-preview.10",
         "date": "2026-12-09",

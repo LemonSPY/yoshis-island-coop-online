@@ -2549,6 +2549,8 @@ class Window(QWidget):
                                   sign_out, 'user'))
         layout.addWidget(self.row('SplitSync website', 'Account, downloads and project status', None, 'cloud',
                                   lambda: webbrowser.open(SITE)))
+        layout.addWidget(self.row('Download or delete your account', 'On the SplitSync site. Game saves on this '
+                                  'computer are never deleted.', None, 'user', lambda: webbrowser.open(SIGNUP_URL)))
         layout.addWidget(self.row('Privacy', 'What the SplitSync account stores', None, 'list',
                                   lambda: webbrowser.open(PRIVACY_URL)))
         layout.addWidget(self.row('Save logs for a bug report', 'A zip of recent logs with personal details '
