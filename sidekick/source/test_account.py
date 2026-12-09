@@ -18,6 +18,8 @@ class FakeSite(BaseHTTPRequestHandler):
     mode = 'ok'            # ok | wrong | limited | broken
     tokens = set()
     seen = []
+    device_script = []
+    device_url = None
 
     def log_message(self, *args):
         pass
@@ -47,6 +49,18 @@ class FakeSite(BaseHTTPRequestHandler):
             FakeSite.tokens.add(TOKEN)
             return self.reply(200, {'token': TOKEN, 'expiresAt': int(time.time()) + 30 * 86400,
                                     'user': {'id': 'u1', 'email': body['email'].lower()}})
+        if self.path == '/api/client/device/start':
+            host = self.headers['Host']
+            url = FakeSite.device_url or f'http://{host}/connect'
+            return self.reply(201, {'deviceCode': 'secret-device', 'userCode': 'ABCD-EFGH',
+                                    'verificationUrl': url, 'expiresAt': int(time.time()) + 600,
+                                    'intervalSeconds': 1})
+        if self.path == '/api/client/device/poll':
+            assert body['deviceCode'] == 'secret-device'
+            status, reply = FakeSite.device_script.pop(0)
+            if status == 200:
+                FakeSite.tokens.add(TOKEN)
+            return self.reply(status, reply)
         if self.path == '/api/client/logout':
             FakeSite.tokens.discard(self.bearer())
             return self.reply(200, {'ok': True})
@@ -74,6 +88,7 @@ class AccountTest(unittest.TestCase):
         FakeSite.mode = 'ok'
         FakeSite.tokens = set()
         FakeSite.seen = []
+        FakeSite.device_url = None
         self.temp = tempfile.TemporaryDirectory()
         self.library = Library(self.temp.name)
         self.account = Account(self.library)
@@ -95,6 +110,34 @@ class AccountTest(unittest.TestCase):
         path, body, headers = FakeSite.seen[0]
         self.assertTrue(body['deviceName'].startswith('SplitSync on'))
         self.assertTrue(headers['User-Agent'].startswith('SplitSync/'))
+
+    def test_browser_sign_in(self):
+        FakeSite.device_script = [
+            (202, {'error': 'authorization_pending'}),
+            (200, {'token': TOKEN, 'expiresAt': '2099-01-01T00:00:00Z',
+                   'user': {'id': 'u1', 'email': 'player@example.com'}})]
+        shown, opened = [], []
+        email = self.account.browser_login(lambda code, url: shown.append(code), open_url=opened.append)
+        self.assertEqual(email, 'player@example.com')
+        self.assertEqual(shown, ['ABCD-EFGH'])
+        self.assertTrue(opened[0].endswith('/connect'))
+        self.assertTrue(Account(self.library).signed_in)
+        self.assertNotIn('secret-device', (Path(self.temp.name)/'settings.json').read_text())
+
+    def test_browser_sign_in_denied_cancelled_or_off_site(self):
+        FakeSite.device_script = [(403, {'error': 'access_denied'})]
+        with self.assertRaises(AccountError) as caught:
+            self.account.browser_login(lambda *a: None, open_url=lambda url: None)
+        self.assertIn('denied', str(caught.exception))
+        with self.assertRaises(AccountError) as caught:
+            self.account.browser_login(lambda *a: None, cancelled=lambda: True, open_url=lambda url: None)
+        self.assertEqual(caught.exception.kind, 'cancelled')
+        FakeSite.device_url = 'https://evil.example/connect'
+        opened = []
+        with self.assertRaises(AccountError):
+            self.account.browser_login(lambda *a: None, open_url=opened.append)
+        self.assertEqual(opened, [])
+        self.assertFalse(self.account.signed_in)
 
     def test_error_messages(self):
         cases = {'wrong': ('credentials', 'Wrong email or password.'),

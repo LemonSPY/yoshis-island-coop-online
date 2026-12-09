@@ -1312,6 +1312,22 @@ class SignInPanel(QWidget):
         title = QLabel('SIGN IN TO SPLITSYNC')
         title.setObjectName('drawerTitle')
         intro = QLabel('Use your SplitSync account to play. Your games, saves and settings stay on this computer.')
+        self.browser = Button('Sign in with your browser', 'globe', 'accent', 44, self.browser_sign_in)
+        self.code = QLabel()
+        self.code.setObjectName('drawerTitle')
+        self.code.setAlignment(Qt.AlignCenter)
+        self.code.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.code.hide()
+        self.code_note = QLabel()
+        self.code_note.setObjectName('rowSub')
+        self.code_note.setWordWrap(True)
+        self.code_note.setOpenExternalLinks(True)
+        self.code_note.hide()
+        self.cancel_browser = Button('Cancel', None, 'ghost', 34, self.stop_browser)
+        self.cancel_browser.hide()
+        self.browser_cancelled = False
+        alt = QLabel('Or use your email and password')
+        alt.setObjectName('section')
         intro.setObjectName('description')
         intro.setWordWrap(True)
         self.email = QLineEdit()
@@ -1323,10 +1339,11 @@ class SignInPanel(QWidget):
         self.error.setObjectName('rowSub')
         self.error.setWordWrap(True)
         self.error.setStyleSheet('color:#ff9a9a;')
-        for widget in (title, intro, self.email, self.password, self.error):
+        for widget in (title, intro, self.browser, self.code, self.code_note, self.cancel_browser,
+                       alt, self.email, self.password, self.error):
             box.addWidget(widget)
         row = QHBoxLayout()
-        self.primary = Button('Sign in', 'user', 'accent', 42, self.submit)
+        self.primary = Button('Sign in', 'user', 'glass', 42, self.submit)
         create = Button('Create account', None, 'glass', 42, lambda: webbrowser.open(SIGNUP_URL))
         row.addWidget(self.primary)
         row.addWidget(create)
@@ -1341,7 +1358,44 @@ class SignInPanel(QWidget):
         self.email.returnPressed.connect(self.password.setFocus)
         self.password.returnPressed.connect(self.submit)
         window.signin_done.connect(self.finished)
+        window.signin_code.connect(self.show_code)
         self.hide()
+
+    def browser_sign_in(self):
+        if self.busy:
+            return
+        self.busy = True
+        self.browser_cancelled = False
+        self.error.setText('Opening your browser…')
+        self.browser.setEnabled(False)
+        self.primary.setEnabled(False)
+        account, window = self.window_.controller.account, self.window_
+
+        def work():
+            try:
+                window.signin_done.emit(account.browser_login(lambda code, url: window.signin_code.emit(code, url),
+                                                              lambda: self.browser_cancelled), '')
+            except (AccountError, OSError) as error:
+                window.signin_done.emit('', '' if getattr(error, 'kind', '') == 'cancelled' else str(error))
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_code(self, code, url):
+        self.error.setText('')
+        self.code.setText(code)
+        self.code_note.setText(f'Check that your browser shows this code, then approve it. '
+                               f'Browser didn\'t open? <a href="{url}" style="color:#b9b5d6;">Open the sign-in page</a>')
+        for widget in (self.code, self.code_note, self.cancel_browser):
+            widget.show()
+        self.layout_children()
+
+    def stop_browser(self):
+        self.browser_cancelled = True
+
+    def reset_browser(self):
+        for widget in (self.code, self.code_note, self.cancel_browser):
+            widget.hide()
+        self.browser.setEnabled(True)
+        self.layout_children()
 
     def layout_children(self):
         self.setGeometry(self.window_.rect())
@@ -1369,6 +1423,7 @@ class SignInPanel(QWidget):
         self.busy = True
         self.error.setText('Signing in…')
         self.primary.setEnabled(False)
+        self.browser.setEnabled(False)
         email, password = self.email.text(), self.password.text()
         account, done = self.window_.controller.account, self.window_.signin_done
 
@@ -1382,6 +1437,10 @@ class SignInPanel(QWidget):
     def finished(self, email, error):
         self.busy = False
         self.primary.setEnabled(True)
+        self.reset_browser()
+        if not email and not error:          # browser sign-in cancelled
+            self.error.setText('')
+            return
         if error:
             self.error.setText(error)
             self.password.selectAll()
@@ -1418,6 +1477,7 @@ class Window(QWidget):
     update_progress = Signal(int, int)
     update_finished = Signal(str, str)   # (installer path or '', error or '')
     signin_done = Signal(str, str)       # (email or '', error or '')
+    signin_code = Signal(str, str)       # (code to approve, browser url)
     package_done = Signal(str, str)      # (retry command or '', error or '')
     MARGIN = 14
 

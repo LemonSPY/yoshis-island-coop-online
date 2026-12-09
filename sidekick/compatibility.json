@@ -1,9 +1,25 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.7",
+    "latest": "0.3.0-preview.8",
     "minimum": "0.3.0-preview.1",
     "releases": [
+      {
+        "version": "0.3.0-preview.8",
+        "date": "2026-12-09",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2",
+          "0.3.0-preview.3",
+          "0.3.0-preview.4",
+          "0.3.0-preview.5",
+          "0.3.0-preview.6",
+          "0.3.0-preview.7",
+          "0.3.0-preview.8"
+        ],
+        "summary": "Patch: sign in with your browser (password sign-in still works); faster update notices."
+      },
       {
         "version": "0.3.0-preview.7",
         "date": "2026-12-09",

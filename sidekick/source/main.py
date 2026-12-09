@@ -32,7 +32,7 @@ save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
-login | logout | account (SplitSync account; required to play)
+login (opens your browser) | login-password [email] | logout | account (SplitSync account; required to play)
 mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
 mod-pack "file" | mod-keys  (package owner only: encrypt a mod into the package repo)
 backup | backups | restore <backup id>
@@ -239,6 +239,13 @@ class Terminal:
         if cmd == 'help':
             self.report(HELP)
         elif cmd == 'login':
+            def show(code, url):
+                self.report(f'Approve code {code} in your browser. If it did not open, go to {url}')
+            try:
+                self.report('Signed in as ' + self.account.browser_login(show) + '.')
+            except AccountError as error:
+                raise ValueError(str(error)) from None
+        elif cmd == 'login-password':
             import getpass
             email = value or input('Email: ').strip()
             password = getpass.getpass('Password: ')

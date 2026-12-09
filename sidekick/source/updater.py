@@ -71,14 +71,27 @@ def load_policy(root):
     return Policy(read_json(Path(root)/'compatibility.json'))
 
 
+def policy_urls():
+    """The SplitSync site feed first (15 s cache), GitHub raw as the fallback (5 min cache)."""
+    from account import SITE
+    return [SITE + '/api/releases', f'{POLICY_URL}?t={int(time.time())//30}']
+
+
 def fetch_policy(root, timeout=10):
-    request = urllib.request.Request(f'{POLICY_URL}?t={int(time.time())//30}', headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        data = json.loads(response.read(262144).decode('utf-8-sig'))
-    if data.get('schema') != 1 or 'launcher' not in data:
-        raise ValueError('Unrecognised compatibility policy.')
-    atomic_json(Path(root)/'compatibility.json', data)
-    return Policy(data)
+    error = None
+    for url in policy_urls():
+        request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                data = json.loads(response.read(262144).decode('utf-8-sig'))
+            if not isinstance(data, dict) or data.get('schema') != 1 or 'launcher' not in data:
+                raise ValueError('Unrecognised compatibility policy.')
+        except (OSError, ValueError) as failure:     # site down or odd reply: try GitHub
+            error = failure
+            continue
+        atomic_json(Path(root)/'compatibility.json', data)
+        return Policy(data)
+    raise error
 
 
 # packaged self-update ────────────────────────────────────────────────────

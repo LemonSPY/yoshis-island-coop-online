@@ -151,6 +151,22 @@ def _request(method, path, body=None, token=None, timeout=15):
         raise AccountError("Can't reach SplitSync. Check your internet connection.", 'offline') from None
 
 
+def _raw(method, path, body=None, timeout=15):
+    """(status, json) without turning HTTP errors into exceptions; for the browser sign-in poll."""
+    headers = {'User-Agent': USER_AGENT, 'Accept': 'application/json', 'Content-Type': 'application/json'}
+    request = urllib.request.Request(SITE + path, data=json.dumps(body or {}).encode(), headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, json.loads(response.read() or b'{}')
+    except urllib.error.HTTPError as error:
+        try:
+            return error.code, json.loads(error.read() or b'{}')
+        except ValueError:
+            return error.code, {}
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise AccountError("Can't reach SplitSync. Check your internet connection.", 'offline') from None
+
+
 class Account:
     def __init__(self, library):
         self.library = library
@@ -180,9 +196,67 @@ class Account:
         email = (email or '').strip()
         if '@' not in email or not password:
             raise AccountError('Enter your email and password.', 'credentials')
-        device = f'SplitSync on {platform.node() or "this computer"}'[:80]
-        result = _request('POST', '/api/client/login', dict(email=email, password=password, deviceName=device))
-        token, expires = result.get('token'), int(result.get('expiresAt') or 0)
+        result = _request('POST', '/api/client/login', dict(email=email, password=password, deviceName=self.device_name()))
+        return self._keep(result, email)
+
+    @staticmethod
+    def device_name():
+        return f'SplitSync on {platform.node() or "this computer"}'[:80]
+
+    def browser_login(self, show_code, cancelled=lambda: False, open_url=None):
+        """Sign in by approving a short code in the browser (site device flow).
+
+        show_code(user_code, url) is called once the code exists. Returns the email.
+        """
+        status, start = _raw('POST', '/api/client/device/start', {'deviceName': self.device_name()})
+        if status == 429:
+            raise AccountError('Too many sign-in attempts. Try again in a few minutes.', 'rate_limited')
+        code, user_code, url = start.get('deviceCode'), start.get('userCode'), start.get('verificationUrl')
+        if status not in (200, 201) or not code or not user_code or not isinstance(url, str) \
+                or not url.startswith(SITE + '/'):
+            raise AccountError('The SplitSync service sent an unexpected reply. Try again later.', 'service')
+        show_code(user_code, url)
+        if open_url is None:
+            import webbrowser
+            open_url = webbrowser.open
+        open_url(url)
+        interval = max(1, int(start.get('intervalSeconds') or 5))
+        deadline = time.time() + 600
+        while True:
+            wait_until = time.time() + interval
+            while time.time() < wait_until:
+                if cancelled():
+                    raise AccountError('Sign-in cancelled.', 'cancelled')
+                time.sleep(0.2)
+            if time.time() > deadline:
+                raise AccountError('The sign-in code expired. Try again.', 'expired')
+            status, reply = _raw('POST', '/api/client/device/poll', {'deviceCode': code})
+            error = reply.get('error')
+            if status == 200:
+                return self._keep(reply, (reply.get('user') or {}).get('email', ''))
+            if status == 202 or error == 'authorization_pending':
+                continue
+            if status == 429 or error == 'slow_down':
+                interval = max(interval + 5, int(reply.get('intervalSeconds') or 0))
+                continue
+            if status == 403 or error == 'access_denied':
+                raise AccountError('Sign-in was denied in the browser.', 'credentials')
+            if error == 'expired_token':
+                raise AccountError('The sign-in code expired. Try again.', 'expired')
+            raise AccountError(f'The SplitSync service has a problem right now (error {status}). '
+                               'Try again in a few minutes.', 'service', error, status)
+
+    def _keep(self, result, email):
+        token, expires = result.get('token'), result.get('expiresAt') or 0
+        if isinstance(expires, str) and not expires.isdigit():
+            from datetime import datetime
+            try:
+                expires = datetime.fromisoformat(expires.replace('Z', '+00:00')).timestamp()
+            except ValueError:
+                expires = 0
+        expires = int(float(expires))
+        if expires > 10**11:            # milliseconds
+            expires //= 1000
         if not token or expires <= time.time():
             raise AccountError('The SplitSync service sent an unexpected reply. Try again later.', 'service')
         if self.store.available:
