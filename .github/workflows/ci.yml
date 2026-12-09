@@ -40,7 +40,4 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
       - name: Lint
-        # Two existing <a>-vs-<Link> errors in app/account and app/privacy.
-        # Remove continue-on-error once they are fixed.
-        continue-on-error: true
         run: npm run lint
