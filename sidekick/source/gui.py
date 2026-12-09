@@ -9,6 +9,7 @@ import argparse
 from datetime import datetime
 import getpass
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -2550,6 +2551,8 @@ class Window(QWidget):
                                   lambda: webbrowser.open(SITE)))
         layout.addWidget(self.row('Privacy', 'What the SplitSync account stores', None, 'list',
                                   lambda: webbrowser.open(PRIVACY_URL)))
+        layout.addWidget(self.row('Save logs for a bug report', 'A zip of recent logs with personal details '
+                                  'blanked out. Nothing is uploaded.', None, 'save', self.save_logs))
         if is_owner(account):
             self.section(layout, 'Package owner')
             layout.addWidget(self.row('Encrypt a mod', 'Pack a file or zip into the package repository', None, 'key',
@@ -2805,9 +2808,26 @@ class Window(QWidget):
         box.setReadOnly(True)
         box.setMinimumHeight(420)
         layout.addWidget(box, 1)
+        layout.addWidget(Button('Save logs for a bug report', 'save', 'glass', 42, self.save_logs))
         self.activity_box = box
         box.destroyed.connect(lambda *_: setattr(self, 'activity_box', None))
         self.drawer.show_page('activity', 'Activity', page)
+
+    def save_logs(self):
+        """Zip recent logs with personal details blanked out; the player decides who gets it."""
+        import logbundle
+        target = QFileDialog.getSaveFileName(self, 'Save logs for a bug report', str(logbundle.default_path()),
+                                             'Zip files (*.zip)')[0]
+        if not target:
+            return
+        try:
+            path, count = logbundle.save(self.library, target, self.entries)
+        except OSError as error:
+            self.report(f'Could not save the logs: {error}')
+            return
+        self.report(f'Saved {count} log file(s) to {path.name}. Emails, names, IPs and tokens are blanked out.')
+        if os.name == 'nt':
+            subprocess.Popen(['explorer', '/select,', str(path)])
         self.refresh()
 
     # launcher updates ───────────────────────────────────────────────────

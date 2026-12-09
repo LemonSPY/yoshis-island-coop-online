@@ -1,9 +1,27 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.9",
+    "latest": "0.3.0-preview.10",
     "minimum": "0.3.0-preview.1",
     "releases": [
+      {
+        "version": "0.3.0-preview.10",
+        "date": "2026-12-09",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2",
+          "0.3.0-preview.3",
+          "0.3.0-preview.4",
+          "0.3.0-preview.5",
+          "0.3.0-preview.6",
+          "0.3.0-preview.7",
+          "0.3.0-preview.8",
+          "0.3.0-preview.9",
+          "0.3.0-preview.10"
+        ],
+        "summary": "Patch: Save logs for a bug report (Activity or Settings) with personal details blanked out."
+      },
       {
         "version": "0.3.0-preview.9",
         "date": "2026-12-09",

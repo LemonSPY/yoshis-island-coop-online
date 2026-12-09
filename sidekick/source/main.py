@@ -33,7 +33,7 @@ rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | s
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 login (opens your browser) | login-password [email] | logout | account (SplitSync account; required to play)
-whats-new | mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
+whats-new | send-logs [file.zip] | mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
 mod-pack "file" | mod-keys  (package owner only: encrypt a mod into the package repo)
 backup | backups | restore <backup id>
 update | launcher-update | version | status | help | quit"""
@@ -368,6 +368,11 @@ class Terminal:
                     raise ValueError('Add your Mario co-op build first.')
                 mario_identity(self.library.executable('mario'))
             self.launch_with_packages(room=dict(role='host' if cmd == 'host' else 'guest', name=value))
+        elif cmd == 'send-logs':
+            import logbundle
+            path, count = logbundle.save(self.library, value or logbundle.default_path())
+            self.report(f'Saved {count} log file(s) to {path}. Emails, names, IPs and tokens are blanked out; '
+                        'nothing was uploaded.')
         elif cmd == 'whats-new':
             notes = self.policy.notes_since(None)[:5]
             for version, summary in notes:
