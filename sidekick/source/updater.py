@@ -36,6 +36,19 @@ class Policy:
         self.latest = launcher.get('latest', version)
         self.minimum = launcher.get('minimum', version)
 
+    def notes_since(self, last_seen):
+        """(version, summary) for releases after last_seen up to this launcher, newest first."""
+        notes = []
+        for release in self.data.get('launcher', {}).get('releases', []):
+            version, summary = release.get('version'), (release.get('summary') or '').strip()
+            if not version or not summary or self._newer(version, self.version):
+                continue
+            if last_seen and not self._newer(version, last_seen):
+                continue
+            text = summary.removeprefix('Patch:').strip()
+            notes.append((version, text[:1].upper() + text[1:]))
+        return notes
+
     def _newer(self, a, b):
         try:
             return newer(a, b)
@@ -279,3 +292,19 @@ def restart_source():
     flags = getattr(subprocess, 'DETACHED_PROCESS', 0) if os.name == 'nt' else 0
     subprocess.Popen([sys.executable, '-c', waiter, *command], creationflags=flags,
                      start_new_session=os.name != 'nt', close_fds=True)
+
+
+def take_whats_new(library, policy):
+    """Patch notes the player hasn't seen yet. A fresh install sees none. Marks them seen."""
+    settings = library.settings
+    last = settings.get('last_seen_version')
+    if last is None and (settings.get('account') or settings.get('last_account_email')):
+        # Existing install from before this feature: treat the previous release as last seen.
+        older = [r.get('version') for r in policy.data.get('launcher', {}).get('releases', [])
+                 if r.get('version') and policy._newer(APP_VERSION, r['version'])]
+        last = older[0] if older else None
+    notes = policy.notes_since(last) if last and last != APP_VERSION else []
+    if last != APP_VERSION:
+        settings['last_seen_version'] = APP_VERSION
+        library.save_settings()
+    return notes

@@ -1450,6 +1450,7 @@ class SignInPanel(QWidget):
         self.window_.library.save_settings()
         self.password.clear()
         self.window_.report(f'Signed in as {email}.')
+        QTimer.singleShot(600, self.window_.show_whats_new)
         tween(self, self.amount, 0.0, 240, self._set_amount, done=self.hide)
         self.window_.refresh()
 
@@ -2501,6 +2502,37 @@ class Window(QWidget):
         layout.addStretch()
         self.drawer.show_page('settings', 'Encrypt a mod', page, back=self.open_settings)
 
+    def show_whats_new(self, notes=None):
+        """Once after an update: the patch notes since the version the player last ran."""
+        if notes is None:
+            if self.signin.isVisible() or self.updater.isVisible():
+                return                      # shown again after sign-in
+            from updater import take_whats_new
+            notes = take_whats_new(self.library, self.controller.policy)
+            if not notes:
+                return
+        page, layout = self.page_layout()
+        intro = QLabel(f'SplitSync updated to {APP_VERSION}. Here is what changed.')
+        intro.setObjectName('description')
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        for version, summary in notes[:8]:
+            self.section(layout, version)
+            text = QLabel(summary)
+            text.setObjectName('rowSub')
+            text.setWordWrap(True)
+            card = QWidget()
+            card.setObjectName('card')
+            card.setAttribute(Qt.WA_StyledBackground, True)
+            box = QVBoxLayout(card)
+            box.setContentsMargins(14, 12, 14, 12)
+            box.addWidget(text)
+            layout.addWidget(card)
+        layout.addSpacing(6)
+        layout.addWidget(Button('Got it', None, 'accent', 42, self.drawer.close_drawer))
+        layout.addStretch()
+        self.drawer.show_page('news', "What's new", page)
+
     def value_label(self, text):
         label = QLabel(text)
         label.setObjectName('value')
@@ -2896,6 +2928,7 @@ class Window(QWidget):
         if not getattr(self, '_intro_done', False):
             self._intro_done = True
             QTimer.singleShot(1500, lambda: self.offer_update('launch'))
+            QTimer.singleShot(900, self.show_whats_new)
             self.setWindowOpacity(0.0)
             tween(self, 0.0, 1.0, 380, self.setWindowOpacity)
             fx(self.hero_fx)(0.0)

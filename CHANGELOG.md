@@ -7,6 +7,7 @@ lobbies but cannot launch that game until they update.
 
 | Version | Date | Required | Plays with | Notes |
 |---|---|---|---|---|
+| 0.3.0-preview.9 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.9 | Patch. After an update the launcher shows a What's new panel with the notes for every version since the one you last ran (once). The terminal prints them at startup; `whats-new` shows recent notes. |
 | 0.3.0-preview.8 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.8 | Patch. Sign in with your browser: the launcher shows a code and opens the SplitSync site to approve it (email/password still works; terminal `login` / `login-password`). Update checks read the SplitSync release feed first (about 15 s fresh), GitHub as fallback. |
 | 0.3.0-preview.7 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.7 | Patch. Game downloads: *Game setup → Downloads* lists encrypted packages (mods) for each game with Install/Update/Remove; required packages download before Play. Owner-only encrypter in Settings. Terminal: `mods`, `mod-install`, `mod-remove`, `mod-pack`, `mod-keys`. |
 | 0.3.0-preview.6 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.6 | Patch. New SplitSync logo (loader, sidebar, app icon); LemonSPY intro card off for now; update checks every 30 s during testing. |

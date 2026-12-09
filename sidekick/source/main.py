@@ -17,7 +17,7 @@ from library import GAMES, Library, newer
 import mario_setup
 from paths import DATA_DIR
 from saves import SaveVault
-from updater import fetch_policy, load_policy
+from updater import fetch_policy, load_policy, take_whats_new
 from session import Session
 from update_core import read_json
 
@@ -33,7 +33,7 @@ rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | s
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 login (opens your browser) | login-password [email] | logout | account (SplitSync account; required to play)
-mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
+whats-new | mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
 mod-pack "file" | mod-keys  (package owner only: encrypt a mod into the package repo)
 backup | backups | restore <backup id>
 update | launcher-update | version | status | help | quit"""
@@ -368,6 +368,12 @@ class Terminal:
                     raise ValueError('Add your Mario co-op build first.')
                 mario_identity(self.library.executable('mario'))
             self.launch_with_packages(room=dict(role='host' if cmd == 'host' else 'guest', name=value))
+        elif cmd == 'whats-new':
+            notes = self.policy.notes_since(None)[:5]
+            for version, summary in notes:
+                self.report(f'{version}: {summary}')
+            if not notes:
+                self.report('No release notes yet.')
         elif cmd == 'mods':
             self.list_mods()
         elif cmd in ('mod-install', 'mod-remove') and value:
@@ -609,6 +615,11 @@ def main():
                 read_next.clear()
         Thread(target=read_commands, daemon=True).start()
         print('SplitSync terminal. Type help for commands.')
+        notes = take_whats_new(library, terminal.policy)
+        if notes:
+            print("What's new since you last played:")
+            for version, summary in notes:
+                print(f'  {version}: {summary}')
         print(terminal.account.describe() if terminal.account.signed_in
               else f'Sign in to play: login   (create an account at {SIGNUP_URL})')
         try:
