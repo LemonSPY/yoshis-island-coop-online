@@ -1394,6 +1394,8 @@ class Window(QWidget):
         return self.backdrops[game]
 
     def _drift(self):
+        if self.library.settings.get('reduced_motion'):
+            return
         self.drift += .033
         self.update(self.rect())
 
@@ -1952,6 +1954,7 @@ class Window(QWidget):
 
         self.section(layout, 'Display & updates')
         for title, sub, command, key, default in [
+            ('Reduce motion', 'Calmer startup and a still background', 'motion', 'reduced_motion', False),
             ('FPS display', 'Yoshi only', 'fps', 'show_fps', False),
             ('Check for game updates', 'Every minute on the preview channel', 'auto-update', 'auto_updates', True),
             ('Coordinate live updates', 'Hand off compatible matches through a checkpoint', 'live-update', 'live_updates', True),
@@ -2109,10 +2112,42 @@ class Window(QWidget):
         event.accept()
 
 
+def run_with_splash(app, library):
+    from splash import Splash
+    splash = Splash(QImage(str(ART/'island-gateway.png')), ART/'lemonspy.png',
+                    library.settings.get('reduced_motion', False))
+    screen = app.primaryScreen().availableGeometry()
+    splash.move(screen.center() - splash.rect().center())
+    splash.show()
+    holder = {}
+
+    def build():
+        splash.set_status('Loading your library…')
+        app.processEvents()
+        try:
+            holder['window'] = Window(library)
+        except (OSError, ValueError, RuntimeError) as error:
+            splash.close()
+            QMessageBox.warning(None, 'SplitSync', str(error))
+            app.exit(1)
+            return
+        splash.ready()
+
+    def reveal():
+        window = holder['window']
+        window.setGeometry(splash.geometry())
+        window.show()
+        splash.raise_()
+    splash.finished.connect(reveal)
+    QTimer.singleShot(150, build)
+    return app.exec()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=DATA_DIR)
     parser.add_argument('--smoke-test', action='store_true', help='open, render every panel, then quit (CI)')
+    parser.add_argument('--no-splash', action='store_true', help='skip the startup animation')
     args = parser.parse_args()
     app = QApplication(sys.argv[:1])
     app.setApplicationName('Sidekick')
@@ -2121,6 +2156,8 @@ def main():
     try:
         library = Library(args.data)
         with library_lock(library):
+            if not (args.smoke_test or args.no_splash):
+                return run_with_splash(app, library)
             window = Window(library)
             window.show()
             if args.smoke_test:

@@ -24,7 +24,7 @@ play | sign-in | rooms | host "Room name" | join "Room name"
 save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
-delay 2-16 | fps on/off | auto-update on/off | live-update on/off | settings
+delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 backup | backups | restore <backup id>
 update | launcher-update | status | help | quit"""
 
@@ -213,8 +213,8 @@ class Terminal:
             if not 2 <= frames <= 16:
                 raise ValueError('Choose between 2 and 16 delay frames.')
             self.setting('delay_frames',frames)
-        elif cmd in ('fps','auto-update','live-update') and value in ('on','off'):
-            key = {'fps':'show_fps','auto-update':'auto_updates','live-update':'live_updates'}[cmd]
+        elif cmd in ('fps','auto-update','live-update','motion') and value in ('on','off'):
+            key = {'fps':'show_fps','auto-update':'auto_updates','live-update':'live_updates','motion':'reduced_motion'}[cmd]
             self.setting(key,value=='on')
         elif cmd == 'settings':
             settings = self.library.settings
