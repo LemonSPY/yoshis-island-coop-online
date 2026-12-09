@@ -6,6 +6,18 @@ This file applies to manual prompts, automated development loops, and every impl
 
 SplitSync is a portable launcher and service for supported co-op game conversions. The terminal and graphical clients share the same library, settings, game launch, saves, and update rules. A game port remains playable independently of the launcher. No ROMs or proprietary game assets are distributed.
 
+## Who changes this repository
+
+- **Only Claude commits, pushes, tags, releases, merges or changes branches and settings in this
+  repository.** Other agents (including the web agent) read it but never write to it.
+- The web agent owns the live site and its hosted source. To ask Claude for a client or repository
+  change, it opens a GitHub issue labelled `for-claude`. Claude asks the web agent for site or
+  service changes with issues labelled `for-web`. Each request says the user-facing outcome, the
+  API or contract involved, and how to verify it.
+- `site/` here is a reviewable mirror of the hosted site. Claude updates it on request from the
+  web agent; the web agent never edits it directly.
+- The user can override any of this directly.
+
 ## Before implementing a request
 
 1. Restate the actual user-facing outcome and identify the affected client, site, service, or game port.

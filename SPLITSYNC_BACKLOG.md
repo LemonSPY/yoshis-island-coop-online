@@ -178,3 +178,23 @@ The public site is [SplitSync](https://splitsync-lemonspy.devinmarr.chatgpt.site
   Workers limit of 100,000). Do not release this client until a real sign-in works, because sign-in
   is required and would lock every player out. Packaged-build and Debian/macOS tests follow the release.
 
+## Next client and repository work (Claude, after 0.3.0-preview.5)
+
+Focus: a clean client and repository. Website requests go to the web agent as `for-web` issues
+(#2 password reset, #3 account export/deletion, #4 site text); its requests arrive as `for-claude`.
+
+1. **New players cannot install Yoshi.** `sidekick/channel-preview.json` points at
+   `v0.1.0-preview.5`, which has a tag but no published release, so the in-app download 404s.
+   Needs a decision on how the compiled game build may be delivered, then a published package.
+2. **Repository cleanup:** remove the legacy `source/` YoshiCoopClient (superseded by Sidekick;
+   keep `prepare_update.ps1` for game packages), rename the root start scripts, refresh README and
+   `packaging/RELEASE_NOTES.md` (both predate required sign-in), and fix the stale launcher entry in
+   `channel-preview.json`.
+3. **Finish the SplitSync rename:** installer, executable, release asset and tag names, keeping the
+   Windows installer AppId, data folder and updater compatibility with existing installs.
+   Optionally rename the GitHub repository to SplitSync (GitHub redirects the old URLs).
+4. **"Forgot password?"** link in the sign-in screen once #2 ships.
+5. **Verify the self-update end to end** on a real install moving to the next release.
+6. Later: macOS Intel build, code signing (cost decision), progress-from-save, host 2x/4x speed
+   (native netplay work).
+
