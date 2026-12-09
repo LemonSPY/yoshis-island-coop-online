@@ -22,9 +22,9 @@ def newer(candidate, installed):
         return tuple(map(int,match.group(1,2,3)))+(1 if match[4] is None else 0,int(match[4] or 0))
     return key(candidate)>key(installed)
 GAMES = {
-    'yoshi': dict(title="Yoshi’s Island", subtitle='Two Yoshis. One adventure.', tag='ONLINE CO-OP', color='#b8f34b',
+    'yoshi': dict(title="Yoshi's Island", lobby='Yoshi Island Co-op',
                   exe=EXE, rom_hash='9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b'),
-    'mario': dict(title='Super Mario World', subtitle='The other half of your library.', tag='LOCAL CO-OP', color='#a79bff',
+    'mario': dict(title='Super Mario World', lobby='Super Mario World',
                   exe='SuperMarioWorldSNESRecomp.exe', rom_hash=None),
 }
 

@@ -51,13 +51,14 @@ class Session:
             session.pending=pending['manifest'],archive
         return session
 
-    def launch(self, resume=None, online_checkpoint=None, local_resume=None):
+    def launch(self, resume=None, local_resume=None, room=None, sign_in=False):
         self.awaiting_resume=resume is not None
         atomic_json(self.folder/'status.json',{'phase':'starting','protocol':0})
         current=self.library.current(self.game)
         if not current: raise ValueError('Install this game first.')
         exe=current/GAMES[self.game]['exe']
         env=os.environ.copy()
+        env.pop('SIDEKICK_EMBED',None)
         if self.game=='yoshi':
             rom=self.library.rom(self.game)
             if not rom.exists(): raise ValueError('Add your ROM before playing.')
@@ -70,9 +71,10 @@ class Session:
             (current/'keybinds.ini').write_text(ini_text(preferences.get('bindings',DEFAULTS)),encoding='utf-8')
             (current/'update.ini').write_text('[Update]\nCheckOnStart=0\n')
             env.update(SIDEKICK_SESSION_DIR=str(self.folder),SIDEKICK_STATE_ABI=STATE_ABI,
-                       SNES_NET_MODE='delay',SNES_NET_DELAY='8',SIDEKICK_EMBED='1')
-            args=[str(exe),'--launcher']
-            if online_checkpoint:env.update(SIDEKICK_OPEN_ONLINE='1',SIDEKICK_RESUME_FILE=str(online_checkpoint))
+                       SNES_NET_MODE='delay',SNES_NET_DELAY='8')
+            args=[str(exe),'--launcher'] if sign_in else [str(exe),'--no-launcher','--rom',str(rom)]
+            if room:
+                env.update(SIDEKICK_AUTO_ROLE=room['role'],SIDEKICK_AUTO_ROOM=room['name'])
             if local_resume:
                 env['SIDEKICK_LOCAL_RESUME_FILE']=str(local_resume)
                 args=[str(exe),'--no-launcher','--rom',str(rom)]
@@ -80,7 +82,10 @@ class Session:
                 env.update(SIDEKICK_AUTO_ROLE=resume['role'],SIDEKICK_AUTO_ROOM=resume['room'],
                            SIDEKICK_AUTO_PASSWORD=resume['password'],SIDEKICK_RESUME_FILE=resume['checkpoint'])
                 args=[str(exe),'--no-launcher','--rom',str(rom)]
-        else: args=[str(exe),'--no-launcher']
+        else:
+            args=[str(exe),'--launcher' if sign_in else '--no-launcher']
+            if room:
+                env.update(SMW_NET_AUTO_ROLE=room['role'],SMW_NET_AUTO_LOBBY=room['name'])
         log=self.folder/'game.log'
         with log.open('a',encoding='utf-8') as out:
             self.process=subprocess.Popen(args,cwd=current,env=env,stdout=out,stderr=out)

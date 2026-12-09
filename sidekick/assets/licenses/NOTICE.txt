@@ -1,5 +1,0 @@
-Sidekick uses unmodified Qt / PySide6 6.11.2 and Shiboken under LGPLv3. Copyright The Qt Company Ltd. Qt source: https://code.qt.io/cgit/qt/qtbase.git/?h=v6.11.2 and https://code.qt.io/cgit/pyside/pyside-setup.git/?h=v6.11.2
-Sidekick source and rebuild instructions: https://github.com/LemonSPY/yoshis-island-coop-online/tree/main/sidekick
-You may modify and replace these libraries, including by rebuilding this launcher with your modified PySide6 install. No restriction on reverse engineering for debugging library modifications is imposed.
-Python: https://docs.python.org/3/license.html
-PyInstaller: https://pyinstaller.org/en/stable/license.html (bootloader exception).
