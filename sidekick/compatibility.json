@@ -1,20 +1,38 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.1",
+    "latest": "0.3.0-preview.2",
     "minimum": "0.3.0-preview.1",
     "releases": [
+      {
+        "version": "0.3.0-preview.2",
+        "date": "2026-12-09",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2"
+        ],
+        "summary": "Startup splash, automatic save backups to Documents, custom game art, and in-app updates from now on."
+      },
       {
         "version": "0.3.0-preview.1",
         "date": "2026-12-09",
         "required": true,
-        "compatible_with": ["0.3.0-preview.1"],
+        "compatible_with": [
+          "0.3.0-preview.1"
+        ],
         "summary": "First packaged launcher: installers for Windows, macOS and Linux."
       }
     ]
   },
   "games": {
-    "yoshi": {"state_abi": "yi-native-v2-exec1", "live_update_protocol": 1, "launcher_minimum": "0.3.0-preview.1"},
-    "mario": {"launcher_minimum": "0.3.0-preview.1"}
+    "yoshi": {
+      "state_abi": "yi-native-v2-exec1",
+      "live_update_protocol": 1,
+      "launcher_minimum": "0.3.0-preview.1"
+    },
+    "mario": {
+      "launcher_minimum": "0.3.0-preview.1"
+    }
   }
 }

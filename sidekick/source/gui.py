@@ -691,6 +691,7 @@ class GameCard(Hover, QAbstractButton):
         self.setCursor(Qt.PointingHandCursor)
         self.clicked.connect(lambda checked=False: action(key))
         self.cover = None
+        self.custom = None      # user's own cover image, if set
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -710,10 +711,15 @@ class GameCard(Hover, QAbstractButton):
         p.save()
         p.setClipPath(clip)
         if self.cover is None or self.cover.size() != rect.size().toSize():
-            source = tinted(self.art, theme['hue'])
-            scaled = source.scaledToHeight(int(rect.height()*1.06), Qt.SmoothTransformation)
-            x = int(max(0, min(scaled.width()-rect.width(), scaled.width()*theme['focus']-rect.width()/2)))
-            self.cover = QPixmap.fromImage(scaled.copy(x, 0, int(rect.width()), int(rect.height())))
+            if self.custom is not None:
+                scaled = self.custom.scaled(rect.size().toSize(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+                x, y = (scaled.width()-int(rect.width()))//2, (scaled.height()-int(rect.height()))//2
+                self.cover = QPixmap.fromImage(scaled.copy(x, y, int(rect.width()), int(rect.height())))
+            else:
+                source = tinted(self.art, theme['hue'])
+                scaled = source.scaledToHeight(int(rect.height()*1.06), Qt.SmoothTransformation)
+                x = int(max(0, min(scaled.width()-rect.width(), scaled.width()*theme['focus']-rect.width()/2)))
+                self.cover = QPixmap.fromImage(scaled.copy(x, 0, int(rect.width()), int(rect.height())))
         zoom = 1 + .04*self.hover
         target = QRectF(rect.center().x()-rect.width()*zoom/2, rect.center().y()-rect.height()*zoom/2,
                         rect.width()*zoom, rect.height()*zoom)
@@ -1338,6 +1344,7 @@ class Window(QWidget):
         ]:
             QShortcut(QKeySequence(sequence), self, activated=action)
         self.apply_game(animate=False)
+        self.apply_custom_art()
         self.refresh()
 
     # layout ──────────────────────────────────────────────────────────────
@@ -1505,7 +1512,8 @@ class Window(QWidget):
         heading = QLabel('LIBRARY')
         heading.setObjectName('pageTitle')
         layout.addWidget(heading)
-        hint = QLabel('Pick a game to make it active. Swap any time with Ctrl+1 / Ctrl+2 or the switcher below.')
+        hint = QLabel('Pick a game to make it active. Swap any time with Ctrl+1 / Ctrl+2. '
+                      'Set your own cover and background in Game setup → Look.')
         hint.setObjectName('muted')
         layout.addWidget(hint)
         layout.addSpacing(16)
@@ -1591,8 +1599,57 @@ class Window(QWidget):
                                       if not self.isMaximized() else [0, 0, 0, 0])).size()
         big = QSize(int(size.width()*1.08), int(size.height()*1.08))
         if game not in self.backdrops:
-            self.backdrops[game] = QPixmap.fromImage(blurred(self.art, big, THEMES[game]['hue']))
+            custom = self.custom_image(game, 'background')
+            image = blurred(custom, big) if custom is not None else blurred(self.art, big, THEMES[game]['hue'])
+            self.backdrops[game] = QPixmap.fromImage(image)
         return self.backdrops[game]
+
+    # custom art ──────────────────────────────────────────────────────────
+    def custom_image(self, game, kind):
+        """The user's own cover/background for a game, stored only in their data folder."""
+        name = self.library.settings.get('custom_art', {}).get(game, {}).get(kind)
+        if not name:
+            return None
+        image = QImage(str(self.library.root/'art'/name))
+        return None if image.isNull() else image
+
+    def set_art(self, game, kind, path):
+        image = QImage(str(path))
+        if image.isNull():
+            self.report('That file is not an image SplitSync can read.')
+            return False
+        if image.width() > 2560:
+            image = image.scaledToWidth(2560, Qt.SmoothTransformation)
+        folder = self.library.root/'art'
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f'{game}-{kind}.png'
+        temp = folder/(name + '.pending.png')
+        if not image.save(str(temp), 'PNG'):
+            self.report('Could not save that image.')
+            return False
+        temp.replace(folder/name)
+        art = self.library.settings.setdefault('custom_art', {}).setdefault(game, {})
+        art[kind] = name
+        self.library.save_settings()
+        self.apply_custom_art()
+        self.report(f'{GAMES[game]["title"]} {kind} updated.')
+        return True
+
+    def reset_art(self, game):
+        for name in self.library.settings.get('custom_art', {}).pop(game, {}).values():
+            (self.library.root/'art'/name).unlink(missing_ok=True)
+        self.library.save_settings()
+        self.apply_custom_art()
+        self.report(f'{GAMES[game]["title"]} is back to the default art.')
+
+    def apply_custom_art(self):
+        self.backdrops.clear()
+        self.prev_backdrop = None
+        for key, card in self.cards.items():
+            card.custom = self.custom_image(key, 'cover')
+            card.cover = None
+            card.update()
+        self.update()
 
     def _drift(self):
         if self.library.settings.get('reduced_motion'):
@@ -2225,6 +2282,22 @@ class Window(QWidget):
                                   lambda: pick('rom', 'Choose your USA 1.0 Yoshi ROM')))
         layout.addWidget(self.row('Import legacy launcher', 'Copy an older YoshiCoopClient install', None, 'exit',
                                   lambda: pick('import', 'Choose the old launcher folder', True)))
+        self.section(layout, 'Look')
+
+        def pick_art(kind):
+            value = QFileDialog.getOpenFileName(self, f'Choose a {kind} image', '',
+                                                'Images (*.png *.jpg *.jpeg *.webp *.bmp)')[0]
+            if value and self.set_art(game, kind, value):
+                self.open_setup()
+        art = self.library.settings.get('custom_art', {}).get(game, {})
+        layout.addWidget(self.row('Cover image', 'Your own picture for the Library card' +
+                                  (' · custom' if 'cover' in art else ''), None, 'grid', lambda: pick_art('cover')))
+        layout.addWidget(self.row('Background image', 'Shown softly behind the launcher' +
+                                  (' · custom' if 'background' in art else ''), None, 'home',
+                                  lambda: pick_art('background')))
+        if art:
+            layout.addWidget(self.row('Reset to default art', 'Removes your pictures for this game', None, 'refresh',
+                                      lambda: (self.reset_art(game), self.open_setup())))
         self.section(layout, 'Saves')
         latest = self.controller.vault.latest(game)
         layout.addWidget(self.row('Save backups', 'Last backup ' + self.when(latest) if latest else
