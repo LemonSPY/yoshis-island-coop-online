@@ -1,0 +1,151 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.hero{position:relative;overflow:hidden;padding-bottom:90px}
+.hero .bgart{position:absolute;inset:0;background:url(art.png) center/cover;opacity:.22;mask-image:linear-gradient(180deg,#000 0%,transparent 95%)}
+.hero .shade{position:absolute;inset:0;background:radial-gradient(90% 70% at 15% 30%,rgba(11,17,20,.95),rgba(11,17,20,.55) 60%,rgba(11,17,20,.9))}
+.hgrid{position:relative;display:grid;grid-template-columns:520px 1fr;gap:56px;align-items:center;padding-top:64px}
+.hgrid .lead{margin:22px 0 32px;max-width:470px}
+.ctas{display:flex;gap:12px}
+.meta{display:flex;gap:22px;margin-top:28px;font-size:13px;color:var(--muted)}
+.meta b{color:var(--text)}
+.shot{position:relative}
+.win{border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.12);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 8px rgba(255,255,255,.02)}
+.win img{display:block;width:100%}
+.glass{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));backdrop-filter:blur(24px);height:430px;display:flex;flex-direction:column}
+.gbar{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.07)}
+.gbar>span{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.15)}
+.gsearch{margin:0 auto;width:260px;padding:7px 12px;border-radius:10px;background:rgba(0,0,0,.25);font-size:12px;color:var(--muted)}
+.gbody{flex:1;display:grid;grid-template-columns:56px 1fr 170px;min-height:0}
+.gside{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:16px;border-right:1px solid rgba(255,255,255,.06)}
+.gside i{font-style:normal;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:15px;color:var(--muted)}
+.gside i.on{background:rgba(123,224,160,.15);color:var(--mint)}
+.gmain{padding:16px 18px}
+.gtabs{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-bottom:12px}
+.gtabs b{color:var(--text)}
+.gfeat{height:190px;border-radius:16px;background:linear-gradient(90deg,rgba(11,17,20,.85),rgba(11,17,20,.1) 70%),url(art.png) center/cover;padding:20px;display:flex;align-items:end;border:1px solid rgba(255,255,255,.08)}
+.gb{display:inline-block;padding:8px 13px;border-radius:10px;font-size:12px;font-weight:700;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.1)}
+.gb.pri{background:var(--mint);color:#08130d;border-color:transparent}
+.gtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.gtiles div{height:92px;border-radius:12px;background:url(art.png) center/cover;border:1px solid rgba(255,255,255,.08)}
+.gtiles .add{background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.18);display:grid;place-items:center;color:var(--muted);font-size:22px}
+.gfr{border-left:1px solid rgba(255,255,255,.06);padding:16px 14px;display:flex;flex-direction:column;gap:10px}
+.gf{display:flex;gap:9px;align-items:center;font-size:12px}
+.gf small{display:block;color:var(--muted);font-size:11px}
+.toast{position:absolute;background:rgba(18,27,31,.92);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 20px 50px rgba(0,0,0,.5);font-size:13px}
+.toast b{display:block;font-size:14px;margin-bottom:2px}
+.t1{left:-46px;bottom:56px;width:300px}
+.t2{right:-24px;top:-22px}
+.mini{padding:7px 12px;border-radius:9px;background:var(--mint);color:#08130d;font-weight:700;font-size:12px;margin-left:auto}
+.sec{padding:96px 0}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:44px}
+.feat{padding:30px;position:relative;overflow:hidden}
+.ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;margin-bottom:22px}
+.ic svg{width:24px;height:24px}
+.feat p{color:var(--muted);line-height:1.6;font-size:15px;margin-top:10px}
+.feat ul{list-style:none;margin-top:18px;display:grid;gap:8px;font-size:14px}
+.feat li{display:flex;gap:9px;align-items:center}
+.feat li::before{content:"";width:16px;height:16px;border-radius:5px;background:rgba(123,224,160,.15) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='%237be0a0' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat}
+.head{display:flex;justify-content:space-between;align-items:end}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:44px;position:relative}
+.steps::before{content:"";position:absolute;top:27px;left:60px;right:60px;height:2px;background:linear-gradient(90deg,var(--mint),var(--coral));opacity:.35}
+.step{padding:0 22px;position:relative}
+.num{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#121b1f;border:2px solid rgba(123,224,160,.4);font-weight:800;font-size:18px;color:var(--mint);margin-bottom:20px}
+.step p{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.band{padding:46px 52px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:40px;position:relative;overflow:hidden}
+.band h2{font-size:34px}
+.os{display:flex;gap:12px}
+.os .btn{padding:14px 20px}
+</style></head><body>
+<section class="hero">
+  <div class="bgart"></div><div class="shade"></div>
+  <div class="glow" style="width:500px;height:500px;background:var(--mint);left:-200px;top:200px;opacity:.12"></div>
+  <div class="wrap" style="position:relative">
+    <nav>
+      <div class="brand"><img src="mark.svg">SplitSync</div>
+      <div class="links"><a class="on">Home</a><a>Games</a><a>Friends &amp; Lobbies</a><a>Co-op Conversions</a><a>Support</a></div>
+      <div class="navr"><a class="btn">Sign in</a><a class="btn pri">Download</a></div>
+    </nav>
+    <div class="hgrid">
+      <div>
+        <span class="pill"><span class="dot"></span>Free preview · Windows · macOS · Linux</span>
+        <h1 style="margin-top:22px">Your classics.<br>Your friends.<br><span class="grad">Co-op everywhere.</span></h1>
+        <p class="lead">One launcher for your retro library. Add friends with a code, jump into their lobby in one click, keep saves in sync across every PC — and play two-player in games that were only ever made for one.</p>
+        <div class="ctas"><a class="btn pri lg">⬇&nbsp; Download for Windows</a><a class="btn lg">See how co-op works</a></div>
+        <div class="meta"><span><b>Bring your own games</b> — no ROMs included</span><span>·</span><span>Self-updating</span></div>
+      </div>
+      <div class="shot">
+        <div class="win glass">
+          <div class="gbar"><span></span><span></span><span></span><div class="gsearch">Search your library</div><div class="av on-dot" style="width:28px;height:28px;font-size:12px;background:var(--mint)">P</div></div>
+          <div class="gbody">
+            <div class="gside"><i class="on">▦</i><i>👥</i><i>⟳</i><i>⚙</i></div>
+            <div class="gmain">
+              <div class="gtabs"><b>Library</b><span>Co-op</span><span>Recently played</span></div>
+              <div class="gfeat"><div><div class="pill" style="font-size:10px;padding:4px 9px"><span class="dot"></span>Co-op ready</div><div style="font-weight:800;font-size:24px;margin-top:10px">Island Platformer</div><div class="muted" style="font-size:12px;margin-top:4px">2 players · Jordan is online</div><div style="display:flex;gap:8px;margin-top:14px"><span class="gb pri">▶ Play</span><span class="gb">Invite friend</span></div></div></div>
+              <div class="gtiles"><div style="filter:hue-rotate(-50deg)"></div><div style="filter:hue-rotate(150deg) saturate(.7)"></div><div style="filter:hue-rotate(230deg) saturate(.5)"></div><div class="add">+</div></div>
+            </div>
+            <div class="gfr"><div class="tag" style="font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--muted)">FRIENDS · 3</div>
+              <div class="gf"><div class="av on-dot" style="width:28px;height:28px;font-size:11px;background:var(--coral)">M</div><div><b>Mia</b><small>Hosting</small></div></div>
+              <div class="gf"><div class="av on-dot" style="width:28px;height:28px;font-size:11px;background:var(--mint)">J</div><div><b>Jordan</b><small>In library</small></div></div>
+              <div class="gf"><div class="av on-dot away" style="width:28px;height:28px;font-size:11px;background:var(--amber)">K</div><div><b>Kai</b><small>Away</small></div></div>
+              <div class="gb" style="margin-top:auto;text-align:center">+ Add friend</div>
+            </div>
+          </div>
+        </div>
+        <div class="toast t2"><div class="av on-dot" style="background:var(--coral)">M</div><div><b>Mia is online</b><span class="muted">Hosting “Sunday run”</span></div></div>
+        <div class="toast t1"><div class="av on-dot" style="background:var(--mint)">J</div><div><b>Jordan invited you</b><span class="muted">Room · 1 / 2 players</span></div><span class="mini">Join</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:40px">
+  <div class="wrap">
+    <div class="head"><div><span class="pill c"><span class="dot"></span>What it does</span><h2 style="margin-top:16px">Everything between “want to play?”<br>and actually playing.</h2></div>
+    <p class="muted" style="max-width:360px;line-height:1.6">No port forwarding, no hunting for builds, no emailing save files. SplitSync handles the boring part.</p></div>
+    <div class="three">
+      <div class="card feat">
+        <div class="ic" style="background:rgba(123,224,160,.12);color:var(--mint)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div>
+        <h3>One library, every system</h3>
+        <p>Point SplitSync at games you own. It verifies them locally, sets up the right core or native port, and keeps controls per game.</p>
+        <ul><li>Your files never leave your PC</li><li>Controller mapping per game</li><li>Covers, backgrounds, quick-swap</li></ul>
+      </div>
+      <div class="card feat">
+        <div class="ic" style="background:rgba(255,138,122,.12);color:var(--coral)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M19 8v6M16 11h6"/></svg></div>
+        <h3>Friends &amp; lobbies</h3>
+        <p>Share your friend code, see who’s online and what they’re playing, and join their room straight from the friends list.</p>
+        <ul><li>Add friends by code or invite link</li><li>One-click join, invite-only rooms</li><li>Version check before every match</li></ul>
+      </div>
+      <div class="card feat">
+        <div class="ic" style="background:rgba(245,196,107,.12);color:var(--amber)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg></div>
+        <h3>Sync across PCs</h3>
+        <p>Pick up on your laptop where you stopped on your desktop. Shared co-op saves keep one history so nobody’s progress gets overwritten.</p>
+        <ul><li>Automatic local backups today</li><li>Cloud &amp; shared saves — coming</li><li>Conflicts shown, never discarded</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:20px">
+  <div class="wrap">
+    <span class="pill"><span class="dot"></span>Up and playing in minutes</span>
+    <h2 style="margin-top:16px">From install to co-op in four steps</h2>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><h3>Install</h3><p>One download for Windows, macOS or Linux. It updates itself when you’re not playing.</p></div>
+      <div class="step"><div class="num">2</div><h3>Sign in</h3><p>Approve the launcher from your browser with a short code. Play offline for up to 30 days.</p></div>
+      <div class="step"><div class="num">3</div><h3>Add your games</h3><p>Drop in files you own. SplitSync checks them and installs any co-op build they need.</p></div>
+      <div class="step"><div class="num">4</div><h3>Invite a friend</h3><p>Send your room link or friend code. They join, you both hit Ready, the game starts.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:10px">
+  <div class="wrap">
+    <div class="card band">
+      <div class="glow" style="width:420px;height:420px;background:var(--coral);right:-120px;top:-180px;opacity:.18"></div>
+      <div style="position:relative"><h2>Grab a controller. Grab a friend.</h2><p class="muted" style="margin-top:10px;font-size:16px">Free during the preview. Online play is experimental — tell us what breaks.</p></div>
+      <div class="os" style="position:relative"><a class="btn pri">⊞&nbsp; Windows</a><a class="btn">&nbsp;macOS</a><a class="btn">🐧&nbsp; Linux</a></div>
+    </div>
+  </div>
+</section>
+<footer><div class="wrap"><div class="brand" style="font-size:15px"><img src="mark.svg" style="width:22px;height:22px">SplitSync <span class="muted" style="font-weight:500;margin-left:8px">by LemonSPY</span></div><div>No ROMs or game assets are distributed. Bring games you own.</div><div style="display:flex;gap:22px"><a>Privacy</a><a>Support</a><a>Releases</a></div></div></footer>
+</body></html>

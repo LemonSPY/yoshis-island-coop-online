@@ -1,0 +1,108 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.top{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.intro{padding:56px 0 46px;display:grid;grid-template-columns:1fr 430px;gap:60px;align-items:end}
+.code{padding:24px}
+.codebox{display:flex;align-items:center;justify-content:space-between;background:#0a1013;border:1px dashed rgba(123,224,160,.4);border-radius:14px;padding:16px 18px;margin:14px 0 14px}
+.codebox span{font-family:ui-monospace,Consolas,monospace;font-size:26px;font-weight:700;letter-spacing:.12em;color:var(--mint)}
+.addrow{display:flex;gap:10px}
+.input{flex:1;background:#0a1013;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--muted);font-size:14px}
+.app{display:grid;grid-template-columns:300px 1fr 360px;gap:22px;padding:40px 0 70px}
+.col{padding:22px}
+.ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.ch h3{font-size:15px}
+.tag{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fr{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px}
+.fr:hover,.fr.hl{background:rgba(255,255,255,.04)}
+.fr .n{font-weight:600;font-size:14px}
+.fr .s{font-size:12px;color:var(--muted);margin-top:2px}
+.fr .act{margin-left:auto;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;background:rgba(123,224,160,.12);color:var(--mint)}
+.sep{height:1px;background:var(--line);margin:12px 0}
+.req{display:flex;gap:8px;margin-left:auto}
+.req i{font-style:normal;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:800}
+.filters{display:flex;gap:8px;margin-bottom:16px}
+.chip{padding:7px 13px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line);color:var(--muted)}
+.chip.on{background:rgba(255,255,255,.07);color:var(--text)}
+.room{display:grid;grid-template-columns:64px 1fr auto auto;gap:16px;align-items:center;padding:14px;border-radius:16px;border:1px solid var(--line);margin-bottom:12px;background:rgba(255,255,255,.015)}
+.thumb{width:64px;height:64px;border-radius:12px;background:url(art.png) center/cover}
+.room .t{font-weight:700;font-size:15px}
+.room .d{font-size:13px;color:var(--muted);margin-top:4px;display:flex;gap:10px;align-items:center}
+.slots{display:flex;gap:-6px}
+.slots .av{width:30px;height:30px;font-size:12px;border:2px solid #111a1e;margin-left:-8px}
+.slots .empty{background:transparent;border:2px dashed #3a474c}
+.ping{font-size:12px;font-weight:700;color:var(--mint)}
+.lock{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--muted)}
+.join{padding:10px 18px;border-radius:10px;background:var(--mint);color:#08130d;font-weight:700;font-size:13px}
+.join.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.lobbyart{height:150px;border-radius:14px;background:linear-gradient(180deg,rgba(11,17,20,0),rgba(11,17,20,.9)),url(art.png) center/cover;padding:16px;display:flex;flex-direction:column;justify-content:end;margin-bottom:18px}
+.p{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--line);margin-bottom:10px}
+.ready{margin-left:auto;font-size:11px;font-weight:800;letter-spacing:.06em;padding:5px 9px;border-radius:7px}
+.check{display:flex;gap:10px;align-items:center;font-size:13px;padding:8px 0;color:var(--muted)}
+.check b{color:var(--text);font-weight:600}
+.ok{width:20px;height:20px;border-radius:6px;background:rgba(123,224,160,.15);color:var(--mint);display:grid;place-items:center;font-size:12px;font-weight:900;flex:none}
+.chat{margin-top:14px;padding:12px;border-radius:12px;background:#0a1013;font-size:13px;line-height:1.7}
+</style></head><body>
+<section class="top">
+  <div class="glow" style="width:600px;height:400px;background:var(--coral);right:-160px;top:-220px;opacity:.14"></div>
+  <div class="wrap" style="position:relative">
+    <nav>
+      <div class="brand"><img src="mark.svg">SplitSync</div>
+      <div class="links"><a>Home</a><a>Games</a><a class="on">Friends &amp; Lobbies</a><a>Co-op Conversions</a><a>Support</a></div>
+      <div class="navr"><div class="av on-dot" style="background:var(--mint)">P</div></div>
+    </nav>
+    <div class="intro">
+      <div>
+        <span class="pill c"><span class="dot"></span>Friends &amp; Lobbies</span>
+        <h1 style="font-size:56px;margin-top:18px">See who’s playing.<br><span class="grad">Join in one click.</span></h1>
+        <p class="lead" style="margin-top:18px;max-width:560px">Everything here mirrors the launcher’s Lobby tab. Click <b style="color:var(--text)">Join</b> on the site and SplitSync opens straight into the room — game build and save already checked.</p>
+      </div>
+      <div class="card code">
+        <div class="tag">Your friend code</div>
+        <div class="codebox"><span>MINT-4821</span><a class="btn" style="padding:8px 14px">Copy</a></div>
+        <div class="addrow"><div class="input">Enter a friend’s code or paste an invite link</div><a class="btn pri">Add</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap app">
+  <!-- friends -->
+  <div class="card col">
+    <div class="ch"><h3>Friends</h3><span class="tag">4 online</span></div>
+    <div class="fr hl"><div class="av on-dot" style="background:var(--coral)">M</div><div><div class="n">Mia</div><div class="s">Hosting · Sunday run</div></div><span class="act">Join</span></div>
+    <div class="fr"><div class="av on-dot" style="background:var(--mint)">J</div><div><div class="n">Jordan</div><div class="s">In your room</div></div></div>
+    <div class="fr"><div class="av on-dot" style="background:#9ec7ff">R</div><div><div class="n">Riley</div><div class="s">In library</div></div><span class="act" style="background:rgba(255,255,255,.06);color:var(--text)">Invite</span></div>
+    <div class="fr"><div class="av on-dot away" style="background:var(--amber)">K</div><div><div class="n">Kai</div><div class="s">Away · 12 min</div></div></div>
+    <div class="fr" style="opacity:.55"><div class="av on-dot off" style="background:#b6a5ff">S</div><div><div class="n">Sam</div><div class="s">Last seen yesterday</div></div></div>
+    <div class="sep"></div>
+    <div class="tag" style="margin:6px 0 8px">Requests</div>
+    <div class="fr"><div class="av" style="background:#e1b2d7">A</div><div><div class="n">Alex</div><div class="s">via code</div></div><div class="req"><i style="background:rgba(123,224,160,.15);color:var(--mint)">✓</i><i style="background:rgba(255,255,255,.06);color:var(--muted)">✕</i></div></div>
+  </div>
+
+  <!-- lobbies -->
+  <div class="card col">
+    <div class="ch"><h3>Open lobbies</h3><a class="btn pri" style="padding:9px 16px;font-size:13px">+ Host a room</a></div>
+    <div class="filters"><span class="chip on">Friends</span><span class="chip">Public</span><span class="chip">All games</span><span class="chip">Low ping</span></div>
+    <div class="room"><div class="thumb"></div><div><div class="t">Sunday run</div><div class="d">Mia · World 2 · Co-op story</div></div><div style="text-align:right"><div class="slots"><div class="av" style="background:var(--coral)">M</div><div class="av empty"></div></div><div class="ping" style="margin-top:6px">28 ms</div></div><a class="join">Join</a></div>
+    <div class="room"><div class="thumb" style="filter:hue-rotate(-60deg) saturate(.8)"></div><div><div class="t">Speedrun practice</div><div class="d">Riley · Friends only <span class="lock">🔒 Invite</span></div></div><div style="text-align:right"><div class="slots"><div class="av" style="background:#9ec7ff">R</div><div class="av empty"></div></div><div class="ping" style="margin-top:6px">41 ms</div></div><a class="join ghost">Request</a></div>
+    <div class="room"><div class="thumb" style="filter:hue-rotate(120deg)"></div><div><div class="t">Chill 100% attempt</div><div class="d">Public · EU West</div></div><div style="text-align:right"><div class="slots"><div class="av" style="background:#b6a5ff">D</div><div class="av" style="background:#ffd9a1">L</div></div><div class="ping" style="margin-top:6px;color:var(--muted)">Full</div></div><a class="join ghost">Watch</a></div>
+    <div class="room" style="border-color:rgba(255,138,122,.35)"><div class="thumb" style="filter:hue-rotate(200deg) saturate(.6)"></div><div><div class="t">Late-night co-op</div><div class="d" style="color:var(--coral)">Needs launcher 0.3.1 — update to join</div></div><div style="text-align:right"><div class="slots"><div class="av" style="background:var(--amber)">T</div><div class="av empty"></div></div><div class="ping" style="margin-top:6px">63 ms</div></div><a class="join ghost">Update</a></div>
+  </div>
+
+  <!-- current room -->
+  <div class="card col">
+    <div class="ch"><h3>Your room</h3><span class="pill" style="padding:4px 10px;font-size:11px"><span class="dot"></span>Live</span></div>
+    <div class="lobbyart"><div style="font-weight:800;font-size:18px">Couch co-op night</div><div class="muted" style="font-size:13px">Invite link · splitsync.gg/r/7KQ2</div></div>
+    <div class="p"><div class="av on-dot" style="background:var(--mint)">P</div><div><div style="font-weight:600;font-size:14px">You <span class="muted" style="font-weight:500">· Host · P1</span></div><div class="muted" style="font-size:12px">Xbox controller</div></div><span class="ready" style="background:rgba(123,224,160,.15);color:var(--mint)">READY</span></div>
+    <div class="p"><div class="av on-dot" style="background:var(--coral)">J</div><div><div style="font-weight:600;font-size:14px">Jordan <span class="muted" style="font-weight:500">· P2</span></div><div class="muted" style="font-size:12px">Keyboard · 34 ms</div></div><span class="ready" style="background:rgba(245,196,107,.15);color:var(--amber)">PICKING</span></div>
+    <div style="margin-top:10px">
+      <div class="check"><span class="ok">✓</span><span><b>Same game build</b> on both PCs</span></div>
+      <div class="check"><span class="ok">✓</span><span><b>Co-op protocol</b> compatible</span></div>
+      <div class="check"><span class="ok">✓</span><span><b>Shared save</b> · revision 14, backed up</span></div>
+    </div>
+    <a class="btn pri" style="width:100%;justify-content:center;margin-top:12px;padding:14px">Start when everyone’s ready</a>
+    <div class="chat"><span style="color:var(--coral);font-weight:700">Jordan</span> <span class="muted">brb grabbing a controller</span><br><span style="color:var(--mint);font-weight:700">You</span> <span class="muted">no rush 👍</span></div>
+  </div>
+</div>
+<footer><div class="wrap"><div class="brand" style="font-size:15px"><img src="mark.svg" style="width:22px;height:22px">SplitSync <span class="muted" style="font-weight:500;margin-left:8px">by LemonSPY</span></div><div>Online play is experimental. Matches never start across incompatible builds.</div><div style="display:flex;gap:22px"><a>Privacy</a><a>Support</a></div></div></footer>
+</body></html>

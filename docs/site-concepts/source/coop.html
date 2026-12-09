@@ -1,0 +1,100 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.hero{position:relative;overflow:hidden;padding:50px 0 80px;text-align:center}
+.hero .lead{max-width:660px;margin:20px auto 0}
+.diagram{display:grid;grid-template-columns:1fr 80px 1.15fr 80px 1fr;align-items:center;margin-top:56px;text-align:left}
+.node{padding:26px;min-height:210px}
+.node .tag{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.node h3{margin:10px 0 8px;font-size:20px}
+.node p{color:var(--muted);font-size:14px;line-height:1.55}
+.arrow{height:2px;background:linear-gradient(90deg,rgba(123,224,160,.2),var(--mint));position:relative;margin:0 10px}
+.arrow::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left:9px solid var(--mint)}
+.pads{display:flex;gap:10px;margin-top:16px}
+.pad{flex:1;border-radius:12px;padding:12px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:8px}
+.core{border-color:rgba(123,224,160,.35);background:linear-gradient(180deg,rgba(123,224,160,.08),rgba(123,224,160,.02))}
+.list{display:grid;gap:8px;margin-top:14px;font-size:13px}
+.list div{display:flex;gap:8px;align-items:center;color:var(--text)}
+.list div::before{content:"";width:6px;height:6px;border-radius:2px;background:var(--mint)}
+.sec{padding:80px 0}
+.games{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:36px}
+.g{overflow:hidden}
+.g .art{height:170px;background:url(art.png) center/cover;position:relative}
+.g .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(11,17,20,.9))}
+.g .badge{position:absolute;top:12px;left:12px;z-index:1;background-color:rgba(8,14,16,.82);backdrop-filter:blur(6px)}
+.g .b{padding:18px}
+.g .b p{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.07);margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--mint),#b5f0c9)}
+.vote{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:var(--muted)}
+.vote a{padding:6px 11px;border-radius:8px;border:1px solid var(--line);color:var(--text);font-weight:600}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:36px}
+.sync{padding:30px}
+.dev{display:flex;align-items:center;gap:14px;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02);margin-top:12px}
+.dev .ic{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.05);display:grid;place-items:center;font-size:18px}
+.st{margin-left:auto;font-size:12px;font-weight:700}
+.timeline{margin-top:16px;position:relative;padding-left:22px}
+.timeline::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.tl{position:relative;padding:8px 0;font-size:14px}
+.tl::before{content:"";position:absolute;left:-21px;top:13px;width:12px;height:12px;border-radius:50%;background:#121b1f;border:2px solid var(--mint)}
+.tl.c::before{border-color:var(--coral)}
+.tl small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+</style></head><body>
+<section class="hero">
+  <div class="glow" style="width:700px;height:500px;background:var(--mint);left:370px;top:-300px;opacity:.12"></div>
+  <div class="wrap" style="position:relative">
+    <nav style="text-align:left">
+      <div class="brand"><img src="mark.svg">SplitSync</div>
+      <div class="links"><a>Home</a><a>Games</a><a>Friends &amp; Lobbies</a><a class="on">Co-op Conversions</a><a>Support</a></div>
+      <div class="navr"><a class="btn">Sign in</a><a class="btn pri">Download</a></div>
+    </nav>
+    <div style="margin-top:56px"><span class="pill"><span class="dot"></span>Co-op Conversions</span></div>
+    <h1 style="margin-top:20px">Two players in games<br><span class="grad">that only ever had one.</span></h1>
+    <p class="lead">A conversion isn’t a hack on top of an emulator. It’s a native port of the game, rebuilt so a second player shares the same world — online or on the same couch.</p>
+    <div class="diagram">
+      <div class="card node"><div class="tag">01 · Your copy</div><h3>The original game</h3><p>You add a game file you own. SplitSync checks it against a known fingerprint — it’s never uploaded anywhere.</p><div class="pads"><div class="pad" style="background:rgba(255,255,255,.05)">🎮 1 player</div></div></div>
+      <div class="arrow"></div>
+      <div class="card node core"><div class="tag" style="color:var(--mint)">02 · Conversion</div><h3>Native two-player port</h3><p>The game logic is rebuilt so both players act every frame, then kept in lockstep with rollback netcode.</p>
+        <div class="list"><div>Second character, camera &amp; HUD</div><div>Rollback sync over the internet</div><div>Same-build check before each match</div></div></div>
+      <div class="arrow"></div>
+      <div class="card node"><div class="tag">03 · Play</div><h3>Co-op, your way</h3><p>Host a room, invite a friend, and play the whole game together. Solo still works exactly as before.</p><div class="pads"><div class="pad" style="background:rgba(123,224,160,.12);color:var(--mint)">🎮 P1</div><div class="pad" style="background:rgba(255,138,122,.12);color:var(--coral)">🎮 P2</div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:20px">
+  <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:end"><div><h2>The conversion catalog</h2><p class="muted" style="margin-top:8px">Honest status for every port. Vote for what we build next.</p></div><div class="filters" style="display:flex;gap:8px"><span class="btn" style="padding:8px 14px;background:rgba(255,255,255,.08)">All</span><span class="btn" style="padding:8px 14px">Playable</span><span class="btn" style="padding:8px 14px">In progress</span><span class="btn" style="padding:8px 14px">Requested</span></div></div>
+    <div class="games">
+      <div class="card g"><div class="art"><span class="pill badge"><span class="dot"></span>Playable preview</span></div><div class="b"><h3>Island Platformer</h3><p>Two heroes, full campaign. Online rollback in testing.</p><div class="bar"><i style="width:78%"></i></div><div class="vote"><span>78% verified</span><a>Play</a></div></div></div>
+      <div class="card g"><div class="art" style="filter:hue-rotate(-50deg) saturate(.85)"><span class="pill badge"><span class="dot"></span>Playable preview</span></div><div class="b"><h3>Plumber World</h3><p>Uses your own co-op build. Lobby &amp; saves supported.</p><div class="bar"><i style="width:64%"></i></div><div class="vote"><span>64% verified</span><a>Play</a></div></div></div>
+      <div class="card g"><div class="art" style="filter:hue-rotate(150deg) saturate(.7)"><span class="pill c badge"><span class="dot"></span>In progress</span></div><div class="b"><h3>Dungeon Quest</h3><p>Second adventurer, shared inventory. Early research.</p><div class="bar"><i style="width:22%;background:linear-gradient(90deg,var(--coral),#ffc1b8)"></i></div><div class="vote"><span>22% · ETA unknown</span><a>Follow</a></div></div></div>
+      <div class="card g"><div class="art" style="filter:hue-rotate(230deg) saturate(.5) brightness(.8)"><span class="pill badge" style="background:rgba(255,255,255,.08);color:var(--muted);border-color:var(--line)"><span class="dot"></span>Requested</span></div><div class="b"><h3>Space Hunter</h3><p>Most-voted request this month. Feasibility check next.</p><div class="bar"><i style="width:0"></i></div><div class="vote"><span>▲ 1,284 votes</span><a>▲ Vote</a></div></div></div>
+    </div>
+    <p class="muted" style="font-size:12px;margin-top:14px">Placeholder titles and original artwork shown for layout. Real titles appear only after a per-game rights and asset check.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:10px">
+  <div class="wrap">
+    <h2>Your progress, on every PC</h2>
+    <div class="split">
+      <div class="card sync">
+        <h3>Your devices</h3><p class="muted" style="font-size:14px;margin-top:6px">Saves follow your account. Every change is backed up locally first.</p>
+        <div class="dev"><div class="ic">🖥</div><div><b style="font-size:14px">Desktop · Windows</b><div class="muted" style="font-size:12px">Last played 2 h ago</div></div><span class="st" style="color:var(--mint)">● In sync</span></div>
+        <div class="dev"><div class="ic">💻</div><div><b style="font-size:14px">Laptop · macOS</b><div class="muted" style="font-size:12px">Last played yesterday</div></div><span class="st" style="color:var(--mint)">● In sync</span></div>
+        <div class="dev"><div class="ic">🐧</div><div><b style="font-size:14px">Steam Deck · Linux</b><div class="muted" style="font-size:12px">Offline · 1 change waiting</div></div><span class="st" style="color:var(--amber)">● Will sync</span></div>
+      </div>
+      <div class="card sync">
+        <h3>Shared co-op save</h3><p class="muted" style="font-size:14px;margin-top:6px">One history for you and your partner. If two PCs disagree, you choose — nothing is thrown away.</p>
+        <div class="timeline">
+          <div class="tl">Revision 14 · World 3 start<small>You &amp; Jordan · tonight 21:40</small></div>
+          <div class="tl">Revision 13 · Boss cleared<small>You &amp; Jordan · tonight 21:12</small></div>
+          <div class="tl c">Conflict resolved · kept both<small>Jordan played solo offline · copy saved as “Jordan solo”</small></div>
+          <div class="tl">Revision 12 · World 2-4<small>Mia &amp; You · Sunday</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<footer><div class="wrap"><div class="brand" style="font-size:15px"><img src="mark.svg" style="width:22px;height:22px">SplitSync <span class="muted" style="font-weight:500;margin-left:8px">by LemonSPY</span></div><div>No ROMs or game assets are distributed. Bring games you own.</div><div style="display:flex;gap:22px"><a>Privacy</a><a>Support</a><a>Releases</a></div></div></footer>
+</body></html>
