@@ -199,6 +199,12 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
    (native netplay work).
 
 
+## Later (user, 2026-12-09)
+
+- **Friends list** on the site, so players pick friends instead of typing account emails.
+- **Host shares to the hosted lobby:** a host setting that offers a file to everyone in their room.
+  Builds on the peer-to-peer transfers (one offer per player).
+
 ## Blocked, revisit later
 
 - **Sending files to friends**: peer to peer is built and passes a two-router NAT test (`test_nat.py`).
