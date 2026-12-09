@@ -1,6 +1,6 @@
 # SplitSync backlog and handoff
 
-Status: planning only. This file records the requested product behavior; it does not claim that the features below are implemented. It was branched from `sidekick-terminal` at `d1350bf` so current client work can continue separately.
+Status: site/account foundation shipped; all remaining client work is deferred to Claude. Use the current handoff at the end of this file. Earlier sections preserve the original product brief and Claude's progress record.
 
 ## Ownership and order
 
@@ -8,7 +8,7 @@ Status: planning only. This file records the requested product behavior; it does
 2. **Codex, after that commit:** pull the new base; write the durable development, launch, menu, save, update, compatibility, and multiplayer design documents; rename repository and product references to SplitSync; create original logo and site styling; build the site and account foundation. Coordinate API contracts before either side implements cloud saves or login integration.
 3. **Integration:** merge one side into the other, resolve conflicts, test with disposable data and two distinct accounts, then publish only after the integrated behavior is verified. A documentation entry is not evidence that a feature works.
 
-## Do now: client work for Claude
+## Original client brief (historical; remaining work is backlogged)
 
 - Keep one portable, cross-platform source client and terminal interface. Share settings and core operations between GUI and terminal. Keep the no-packaged-EXE direction and OS-specific start scripts.
 - Add an accessible startup flow: SplitSync name, original placeholder logo and credits, a loading indicator visible for at least three seconds, fade to black, then LemonSPY logo and “By LemonSPY” card with a Game Boy-inspired text reveal, then the client. Make animation skippable or reduced-motion aware after the required startup work completes. Do not delay an actionable error behind animation.
@@ -75,12 +75,12 @@ Still to do (client):
   is fine for solo/local play only; do not use it online.
 
 Blocked on decisions (see "Decisions needed" below):
-- First-run login/signup, cloud save backup and friend save sharing need the site API contract,
-  auth method and offline policy. Not started, to avoid shipping mock authentication.
+- First-run login/signup needs an offline policy; the email/password site API is now deployed.
+  Cloud backups are disabled pending a restore test, and friend sharing is deferred by the user.
 - Progress-from-save calculation needs per-game save-field research; tracked in the multiplayer
   conversion docs Codex owns.
 
-## Do now: repository and site work for Codex
+## Repository and site brief (historical)
 
 - Rename the GitHub repository and client/documentation references to **SplitSync** with a clear description of portable co-op play for supported games. Preserve redirects and working launch paths where possible. Do not ship old binary releases or ROMs.
 - Write a main development rules file that applies to manual prompts and development loops. Include scope checks, stop/rethink criteria before costly work, required evidence, preservation of game ports and saves, compatibility/version gates, and a definition of done. Add focused docs for client launch, game launch, in-game menus, saves, updates, online sessions, and game conversion design.
@@ -127,3 +127,25 @@ Blocked on decisions (see "Decisions needed" below):
 - Test two accounts, first login, logout/relogin, cloud backup/restore, shared-save conflict, and account permission revocation.
 - Test mixed client and game protocol versions in one lobby: lobby entry works, incompatible game launch is blocked, compatible play starts.
 - Test two independent PCs or isolated hosts with realistic latency/jitter, including reconnect, pause, death, boss transition, save/resume, and solo continuation. Record measured results and unresolved failures.
+
+## Current handoff after Sidekick preview.3 and site version 2
+
+The public site is [SplitSync](https://splitsync-lemonspy.devinmarr.chatgpt.site). Browser signup/login and native-client token login/logout are deployed. The site source and API contract are in `site/` and `docs/site-and-api.md`. Claude's preview releases already supply the splash, local/Documents save backups, compatibility manifest, and launcher update flow. Those completed items above are historical scope, not new work requests. Do not start client work in the site/repo handoff; Claude owns the client backlog below.
+
+### Claude: client work only
+
+- Add first-run SplitSync account signup/sign-in using `POST /api/client/login` and account lookup at `GET /api/client/me`. Keep the 30-day bearer token in OS-protected storage; never store the password or log either secret. Provide logout through `POST /api/client/logout`. Display clear expiry, network failure, and bad-credential states. Decide and document offline access while required login is unavailable.
+- Keep site account sign-in separate from the native game's existing online device sign-in until an explicit integration can replace it. Do not treat a site token as a game-service credential.
+- Do **not** connect the client to `/api/client/saves` yet. It returns `503 cloud_saves_not_ready`; local and Documents backups remain the only verified save recovery paths.
+- Finish SplitSync client naming/branding and link the public site and privacy note, without changing the existing save directory or invalidating current installations.
+- For Super Mario World, the client currently registers a local compiled native co-op build; it does not apply the co-op mod to a plain ROM. A friend needs a matching compiled co-op build and their own clean USA ROM, but no decomp source. Add a guided setup or appropriately licensed runtime delivery. Keep ROMs out of the repository and release. Verify the native `simultaneous` mod is enabled before claiming two-player ready.
+- Test the packaged client sign-in, game launch, update, and existing saves after the next Claude commit. Use disposable accounts and copies of saves. Record Windows and Debian results separately; do not interrupt the user's running game.
+
+### Site and service work deferred
+
+- Rename the GitHub repository to `SplitSync` and set its description to portable online co-op play for supported games. The linked GitHub app does not expose repository administration, and authenticated Chrome was unavailable to this chat. After rename, update hard-coded repository URLs in the client and site, preserving the old redirect until clients migrate.
+- Resolve the production-style local preview stall on cloud-save download. `scripts/smoke-cloud-api.mjs` exercises upload, ownership, revision conflicts, and restore; keep `SPLITSYNC_CLOUD_ENABLED` unset until that test passes against a deployed Worker and a real client restore. Add retention, quota, interruption, and corruption tests before enabling it.
+- Shared saves and friend invites are explicitly deferred. Later: one authoritative timeline, invite/accept/revoke, expected-revision writes, solo continuation, and conflict UI. Require verified identities or a secure one-time invite flow.
+- Add email verification and password reset, self-service account export/deletion, stronger signup abuse limits, and token management/revocation UI before calling accounts stable.
+- Add an authenticated release/compatibility feed on the site only if the GitHub release manifest cannot meet the client requirement. Do not duplicate authority without a sync plan.
+- Confirm the final site domain, account privacy policy and support contact, and hosting-source sync from the GitHub mirror to the Sites deployment.

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="SplitSync logo">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a59aff"/><stop offset="1" stop-color="#6b5bea"/></linearGradient></defs>
+  <rect width="128" height="128" rx="31" fill="#151523"/>
+  <path d="M29 39h23l17 25-17 25H29V69h15l4-5-4-5H29z" fill="url(#g)"/>
+  <path d="M99 39H76L59 64l17 25h23V69H84l-4-5 4-5h15z" fill="#e5e1ff"/>
+  <path d="M53 64h22" stroke="#c7bdff" stroke-width="7" stroke-linecap="round"/>
+</svg>

@@ -1,7 +1,8 @@
-# Sidekick Terminal
+# SplitSync launcher (current Sidekick source)
 
-A Windows terminal launcher for the existing Yoshi's Island and Super Mario
-World native two-player ports. Python 3.10 or later is sufficient. Gameplay
+A terminal launcher for the existing Yoshi's Island and Super Mario
+World native two-player ports. The current source paths and executable branding
+still say Sidekick until the client branch lands. Python 3.10 or later is sufficient. Gameplay
 still opens in the native game window. The game service handles rooms directly.
 
 Close the old Sidekick client before using the terminal. From this branch run:
