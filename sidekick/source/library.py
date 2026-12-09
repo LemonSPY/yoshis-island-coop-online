@@ -13,7 +13,7 @@ import time
 from update_core import Installer, EXE, atomic_json, download, read_json, safe_extract
 
 REPO = 'LemonSPY/yoshis-island-coop-online'
-APP_VERSION = '0.3.0-preview.3'
+APP_VERSION = '0.3.0-preview.4'
 STATE_ABI = 'yi-native-v2-exec1'
 def newer(candidate, installed):
     """Compare our numeric release tags, including numbered preview builds."""
@@ -96,7 +96,7 @@ class Library:
 
     def latest(self):
         channel='preview' if self.settings.get('preview',True) else 'stable'
-        url=f'https://raw.githubusercontent.com/{REPO}/main/sidekick/channel-{channel}.json?check={int(time.time())//60}'
+        url=f'https://raw.githubusercontent.com/{REPO}/HEAD/sidekick/channel-{channel}.json?check={int(time.time())//60}'
         request=urllib.request.Request(url,headers={'User-Agent':'Sidekick/'+APP_VERSION})
         try:
             with urllib.request.urlopen(request,timeout=20) as response:

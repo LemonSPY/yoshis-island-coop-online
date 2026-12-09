@@ -2409,11 +2409,6 @@ class Window(QWidget):
     def start_update(self):
         from updater import RELEASE_URL, apply, asset_name, download, expected_digest, packaged
         policy = self.controller.policy
-        if not packaged():
-            self.updater.close_panel()
-            self.report('This copy runs from source. Download the new installer from the releases page.')
-            webbrowser.open(f'{PROJECT_URL}/releases/tag/sidekick-v{policy.latest}')
-            return
         if self.controller.session:
             self.report('Close the game before updating.')
             return
@@ -2424,8 +2419,16 @@ class Window(QWidget):
         self.update_running = True
         self.updater.show_progress(version)
 
+        self.update_from_source = not packaged()
+
         def work():
             try:
+                if self.update_from_source:
+                    from updater import source_update
+                    source_update(version, lambda done, total: self.update_progress.emit(done, total),
+                                  lambda: self.update_cancel)
+                    self.update_finished.emit('source', '')
+                    return
                 digest = expected_digest(version, name)
                 download(RELEASE_URL.format(version=version, name=name), target, digest,
                          lambda done, total: self.update_progress.emit(done, total),
@@ -2452,7 +2455,11 @@ class Window(QWidget):
             return
         try:
             self.vault_snapshot_all('pre-update')
-            apply(path)
+            if path == 'source':
+                from updater import restart_source
+                restart_source()
+            else:
+                apply(path)
         except OSError as failure:
             self.updater.show_error(f'Installing failed: {failure}', policy.required)
             return

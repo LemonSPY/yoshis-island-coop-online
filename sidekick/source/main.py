@@ -46,6 +46,8 @@ class Terminal:
         self.restart = False
         self.last_log = self.session.folder / 'game.log' if self.session else None
         self.vault = SaveVault(library, report)
+        self.manual_update = False
+        self.last_update_error = None
         self.policy = load_policy(library.root)       # last known; works offline
         self.policy_check = self.pool.submit(fetch_policy, library.root)
         self.next_policy = time.monotonic() + 600
@@ -91,8 +93,21 @@ class Terminal:
                 self.update_game()
         if self.update and self.update.done():
             future, self.update = self.update, None
-            self.staged = future.result()
-            self.report('Yoshi update ready.' if self.staged else 'Yoshi is up to date.')
+            manual, self.manual_update = self.manual_update, False
+            try:
+                self.staged = future.result()
+            except (OSError, ValueError, KeyError) as error:
+                # Background checks repeat every minute; only say something new.
+                message = f'Game patch check failed: {error}'
+                if manual or message != self.last_update_error:
+                    self.report(message)
+                self.last_update_error = message
+            else:
+                self.last_update_error = None
+                if self.staged:
+                    self.report('Game patch downloaded and verified. It installs as soon as the game is closed.')
+                elif manual:
+                    self.report('Yoshi is up to date.')
         if self.session:
             session = self.session
             try:
@@ -127,7 +142,7 @@ class Terminal:
             self.vault.snapshot('yoshi', 'pre-update')
             current = self.library.activate(*self.staged)
             self.staged = None
-            self.report('Installed Yoshi', current.name)
+            self.report(f'Game patch installed: Yoshi {current.name}.')
 
     def launch(self, **options):
         self.idle()
@@ -329,6 +344,7 @@ class Terminal:
             if self.game == 'mario':
                 self.report('Mario is installed locally. No Mario update is published on this channel.')
             else:
+                self.manual_update = True
                 self.update_game()
         elif cmd == 'launcher-update':
             self.idle()

@@ -180,3 +180,88 @@ open {shlex.quote(str(bundle))}
         os.replace(previous, target)
         raise
     subprocess.Popen([str(target)], start_new_session=True, close_fds=True)
+
+
+# source checkouts ─────────────────────────────────────────────────────────
+
+SOURCE_ROOT = Path(__file__).resolve().parents[2]
+ZIP_URL = f'https://codeload.github.com/{REPO}/zip/refs/tags/sidekick-v{{version}}'
+KEEP_LOCAL = {'.git', '.sidekick-env', '.sidekick-update-backup', 'installed', 'userdata', 'build', 'dist'}
+
+
+def source_update(version, progress=lambda done, total: None, cancelled=lambda: False):
+    """Update a source copy in place. Git checkouts fast-forward; ZIP copies are
+    replaced from the release's source archive, keeping a backup to roll back to."""
+    root = SOURCE_ROOT
+    if (root/'.git').exists():
+        def git(*args):
+            return subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True, timeout=120)
+        if git('status', '--porcelain', '--untracked-files=no').stdout.strip():
+            raise ValueError('This source copy has local changes; commit or discard them, then update.')
+        progress(0, 0)
+        result = git('pull', '--ff-only')
+        if result.returncode:
+            raise ValueError('git pull failed: ' + (result.stderr.strip().splitlines() or ['unknown error'])[-1])
+        progress(1, 1)
+        return
+    import shutil
+    import tempfile
+    import zipfile
+    with tempfile.TemporaryDirectory(prefix='splitsync-update-') as temp:
+        archive = Path(temp)/'source.zip'
+        request = urllib.request.Request(ZIP_URL.format(version=version), headers={'User-Agent': USER_AGENT})
+        with urllib.request.urlopen(request, timeout=30) as response, archive.open('wb') as out:
+            if not response.geturl().startswith('https://'):
+                raise ValueError('Insecure download redirect.')
+            total, done = int(response.headers.get('Content-Length') or 0), 0
+            while block := response.read(256 * 1024):
+                if cancelled():
+                    raise InterruptedError('Update cancelled.')
+                out.write(block)
+                done += len(block)
+                progress(done, total)
+        staged = Path(temp)/'staged'
+        with zipfile.ZipFile(archive) as package:
+            for entry in package.infolist():
+                parts = Path(entry.filename).parts[1:]          # drop "<repo>-<tag>/"
+                if not parts or any(part in ('..', '') for part in parts) or Path(entry.filename).is_absolute():
+                    continue
+                target = staged.joinpath(*parts)
+                if entry.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(package.read(entry))
+        if not (staged/'sidekick'/'source'/'main.py').is_file():
+            raise ValueError('The downloaded source archive is incomplete. Nothing was changed.')
+        backup = root/'.sidekick-update-backup'
+        shutil.rmtree(backup, ignore_errors=True)
+        moved = []
+        try:
+            for item in staged.iterdir():
+                if item.name in KEEP_LOCAL:
+                    continue
+                current = root/item.name
+                if current.exists():
+                    backup.mkdir(exist_ok=True)
+                    os.replace(current, backup/item.name)
+                    moved.append(item.name)
+                shutil.move(str(item), str(current))
+        except OSError:
+            for name in moved:                                  # roll back
+                shutil.rmtree(root/name, ignore_errors=True) if (root/name).is_dir() else (root/name).unlink(missing_ok=True)
+                os.replace(backup/name, root/name)
+            raise
+
+
+def restart_source():
+    """Start this source copy again once the current process has exited."""
+    script = Path(sys.argv[0]).resolve()
+    command = [sys.executable, str(script)]
+    if script.name == 'main.py':
+        command.append('--gui')
+    command += [arg for arg in sys.argv[1:] if arg != '--gui']
+    waiter = 'import subprocess,sys,time;time.sleep(2);subprocess.Popen(sys.argv[1:])'
+    flags = getattr(subprocess, 'DETACHED_PROCESS', 0) if os.name == 'nt' else 0
+    subprocess.Popen([sys.executable, '-c', waiter, *command], creationflags=flags,
+                     start_new_session=os.name != 'nt', close_fds=True)
