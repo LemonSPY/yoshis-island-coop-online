@@ -66,6 +66,14 @@ Still to do (client):
 - macOS Intel build (CI builds Apple silicon only) and code signing / notarisation for Windows
   and macOS, so first-run warnings disappear.
 
+- **Host-controlled 2x / 4x speed for online play** (requested to skip intros). Needs native
+  work in the pinned port, not the launcher: the host broadcasts a speed change at a frame
+  boundary through the netplay channel, and both peers then simulate N frames per network frame
+  with identical inputs, rendering only the last. Must first fix the recorded Turbo divergence
+  (`tests/gameplay-turbo-determinism.json`: Turbo replays did not match, normal pacing did) and
+  pass a two-process replay at 2x and 4x before enabling. Until then: the port's own Turbo key
+  is fine for solo/local play only; do not use it online.
+
 Blocked on decisions (see "Decisions needed" below):
 - First-run login/signup, cloud save backup and friend save sharing need the site API contract,
   auth method and offline policy. Not started, to avoid shipping mock authentication.
