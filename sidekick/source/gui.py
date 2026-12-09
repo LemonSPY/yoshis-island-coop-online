@@ -2227,6 +2227,11 @@ class Window(QWidget):
             toggle = Toggle(settings.get(key, default), lambda on, command=command: self.run(command, 'on' if on else 'off'))
             layout.addWidget(self.row(title, sub, toggle))
         layout.addStretch()
+        about = QLabel(f'SplitSync launcher {APP_VERSION}  ·  by LemonSPY')
+        about.setObjectName('rowSub')
+        about.setAlignment(Qt.AlignCenter)
+        layout.addSpacing(10)
+        layout.addWidget(about)
         self.drawer.show_page('settings', 'Settings', page)
         self.refresh()
 

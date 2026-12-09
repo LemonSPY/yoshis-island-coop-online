@@ -1,9 +1,20 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.2",
+    "latest": "0.3.0-preview.3",
     "minimum": "0.3.0-preview.1",
     "releases": [
+      {
+        "version": "0.3.0-preview.3",
+        "date": "2026-12-09",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2",
+          "0.3.0-preview.3"
+        ],
+        "summary": "Shows the launcher version at the bottom of Settings."
+      },
       {
         "version": "0.3.0-preview.2",
         "date": "2026-12-09",

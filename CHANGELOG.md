@@ -7,6 +7,7 @@ lobbies but cannot launch that game until they update.
 
 | Version | Date | Required | Plays with | Notes |
 |---|---|---|---|---|
+| 0.3.0-preview.3 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.3 | Launcher version shown at the bottom of Settings. First release delivered through the in-app updater. |
 | 0.3.0-preview.2 | 2026-12-09 | no | 0.3.0-preview.1, 0.3.0-preview.2 | SplitSync startup splash; automatic save backups (app data + Documents) with restore; custom cover/background art per game; compatibility gate; in-app launcher updates. |
 | 0.3.0-preview.1 | 2026-12-09 | yes | 0.3.0-preview.1 | First packaged launcher (Windows installer, macOS DMG, Linux AppImage); redesigned interface. |
 
