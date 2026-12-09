@@ -1,9 +1,9 @@
-name: Sidekick startup
+name: SplitSync startup
 on:
   push:
     branches: [main]
     paths:
-      - start-sidekick.sh
+      - start-splitsync.sh
       - sidekick/**
       - .github/workflows/startup.yml
   workflow_dispatch:
@@ -22,8 +22,8 @@ jobs:
         env:
           SIDEKICK_ACCEPT_PACKAGES: 1
         run: |
-          bash start-sidekick.sh --help
-          printf 'games\nquit\n' | bash start-sidekick.sh --terminal --data /tmp/sidekick-test
+          bash start-splitsync.sh --help
+          printf 'games\nquit\n' | bash start-splitsync.sh --terminal --data /tmp/sidekick-test
       - name: Start the Qt library offscreen
         shell: bash
         env:

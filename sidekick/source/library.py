@@ -102,7 +102,7 @@ class Library:
             with urllib.request.urlopen(request,timeout=20) as response:
                 catalog=json.loads(response.read(131072).decode('utf-8-sig'))
             manifest=dict(catalog['games']['yoshi'])
-            manifest['assets']={'Sidekick.exe':catalog['launcher']}
+            manifest['assets']={}
             return manifest
         except urllib.error.HTTPError as error:
             if error.code!=404:raise

@@ -186,7 +186,7 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
 1. **New players cannot install Yoshi.** `sidekick/channel-preview.json` points at
    `v0.1.0-preview.5`, which has a tag but no published release, so the in-app download 404s.
    Needs a decision on how the compiled game build may be delivered, then a published package.
-2. **Repository cleanup:** remove the legacy `source/` YoshiCoopClient (superseded by Sidekick;
+2. **Done 2026-12-09 — Repository cleanup:** remove the legacy `source/` YoshiCoopClient (superseded by Sidekick;
    keep `prepare_update.ps1` for game packages), rename the root start scripts, refresh README and
    `packaging/RELEASE_NOTES.md` (both predate required sign-in), and fix the stale launcher entry in
    `channel-preview.json`.

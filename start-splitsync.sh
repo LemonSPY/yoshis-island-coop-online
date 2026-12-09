@@ -19,7 +19,7 @@ apt_install() {
         }
         admin=(sudo)
     fi
-    printf 'Sidekick needs these Debian packages: %s\n' "$*"
+    printf 'SplitSync needs these Debian packages: %s\n' "$*"
     "${admin[@]}" apt-get update
     if [[ ${SIDEKICK_ACCEPT_PACKAGES:-0} == 1 ]]; then
         "${admin[@]}" apt-get install -y "$@"
@@ -37,7 +37,7 @@ if ! python_ok; then
         apt_install python3
     fi
     if ! python_ok; then
-        printf 'Sidekick needs Python 3.10 or newer. Install python3 with your distribution package manager.\n' >&2
+        printf 'SplitSync needs Python 3.10 or newer. Install python3 with your distribution package manager.\n' >&2
         exit 1
     fi
 fi
@@ -65,7 +65,7 @@ if command -v apt-get >/dev/null; then
     if (( ${#packages[@]} )); then apt_install "${packages[@]}"; fi
 fi
 if [[ ! -x "$env_dir/bin/python" ]]; then
-    printf 'Creating Sidekick’s private Python environment...\n'
+    printf 'Creating SplitSync’s private Python environment...\n'
     python3 -m venv "$env_dir"
 fi
 

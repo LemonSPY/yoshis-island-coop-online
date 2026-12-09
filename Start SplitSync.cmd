@@ -7,7 +7,7 @@ set "SIDEKICK_ENV=%~dp0.sidekick-env\windows"
 set "SIDEKICK_VENV=%SIDEKICK_ENV%\Scripts\python.exe"
 
 if not exist "%SIDEKICK_LAUNCHER%" (
-    echo Sidekick's launcher files are missing. Keep this start file in the repository folder.
+    echo SplitSync's launcher files are missing. Keep this start file in the repository folder.
     pause
     exit /b 1
 )
@@ -28,11 +28,11 @@ set "SIDEKICK_PY313=%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
 if exist "%SIDEKICK_PY313%" goto installed
 where winget.exe >nul 2>nul
 if errorlevel 1 goto no_winget
-echo Python is missing. Sidekick will install Python 3.13 for your Windows account using WinGet.
+echo Python is missing. SplitSync will install Python 3.13 for your Windows account using WinGet.
 winget install --id Python.Python.3.13 --exact --source winget --scope user
 if errorlevel 1 goto failed
 if exist "%SIDEKICK_PY313%" goto installed
-echo Python was installed. Close this window and reopen Start Sidekick to refresh PATH.
+echo Python was installed. Close this window and reopen Start SplitSync to refresh PATH.
 pause
 exit /b 0
 
@@ -41,7 +41,7 @@ set SIDEKICK_PY="%SIDEKICK_PY313%"
 goto ready
 
 :no_winget
-echo WinGet is unavailable. Install Python 3.10 or later from https://www.python.org/downloads/ and reopen Sidekick.
+echo WinGet is unavailable. Install Python 3.10 or later from https://www.python.org/downloads/ and reopen SplitSync.
 pause
 exit /b 1
 
@@ -50,7 +50,7 @@ if "%SIDEKICK_GUI%"=="0" goto launch
 %SIDEKICK_PY% -c "import PySide6.QtWidgets" >nul 2>nul
 if not errorlevel 1 goto launch
 if not exist "%SIDEKICK_VENV%" (
-    echo Creating Sidekick's private Python environment...
+    echo Creating SplitSync's private Python environment...
     %SIDEKICK_PY% -m venv "%SIDEKICK_ENV%"
     if errorlevel 1 goto failed
 )
@@ -67,7 +67,7 @@ set SIDEKICK_PY="%SIDEKICK_VENV%"
 goto finished
 
 :failed
-echo Sidekick setup could not finish. See the error above and run this file again.
+echo SplitSync setup could not finish. See the error above and run this file again.
 pause
 exit /b 1
 

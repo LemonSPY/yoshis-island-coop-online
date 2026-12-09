@@ -1,9 +1,7 @@
 {
   "schema": 1,
   "launcher": {
-    "version": "0.2.0-preview.2",
-    "browser_download_url": "https://github.com/LemonSPY/yoshis-island-coop-online/releases/download/v0.1.0-preview.5/Sidekick.exe",
-    "digest": "sha256:a3d3fca082a5e33e77a9e5a181e3f513c4c1e5411c30bdf6778165634f28139d"
+    "note": "Launcher updates come from sidekick/compatibility.json. This key stays so older launchers keep parsing this file."
   },
   "games": {
     "yoshi": {

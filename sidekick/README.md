@@ -1,11 +1,11 @@
-# SplitSync launcher (current Sidekick source)
+# SplitSync launcher
 
-A terminal launcher for the existing Yoshi's Island and Super Mario
-World native two-player ports. The current source paths and executable branding
-still say Sidekick until the client branch lands. Python 3.10 or later is sufficient. Gameplay
+The launcher for the Yoshi's Island and Super Mario World native two-player
+ports, with a terminal and a graphical interface. Source paths and installer
+file names still say Sidekick. Python 3.10 or later is sufficient. Gameplay
 still opens in the native game window. The game service handles rooms directly.
 
-Close the old Sidekick client before using the terminal. From this branch run:
+Close any other copy of the launcher before using the terminal. Run:
 
 ```powershell
 python sidekick/source/main.py
@@ -16,7 +16,7 @@ Type `help` to see commands. Use `games` to verify each local installation.
 ## Graphical library
 
 Download and extract the repository ZIP. On Windows, double-click
-**Start Sidekick GUI.cmd** for the GUI or **Start Sidekick.cmd** for the
+**Start SplitSync GUI.cmd** for the GUI or **Start SplitSync.cmd** for the
 terminal. If Python is missing, the script uses WinGet to install Python
 for your account. If WinGet is unavailable, install Python from python.org
 first. The GUI starter installs Qt into a private environment beside the
@@ -25,8 +25,8 @@ launcher when needed.
 On Debian, open a terminal in the extracted folder and run:
 
 ```sh
-bash start-sidekick.sh
-bash start-sidekick.sh --terminal  # terminal interface
+bash start-splitsync.sh
+bash start-splitsync.sh --terminal  # terminal interface
 ```
 
 The first Debian run uses APT to install missing Python and desktop
