@@ -1,4 +1,18 @@
-# Yoshi Co-op Online — experimental preview
+# SplitSync — co-op game launcher and service
+
+SplitSync brings supported two-player game ports, room setup, local saves, and
+updates into one library. The public [SplitSync site](https://splitsync-lemonspy.devinmarr.chatgpt.site)
+has the project overview and email/password account preview. Site accounts are
+not yet connected to the game client; cloud and shared saves are in development.
+Bring your own game files. No ROMs or proprietary game assets are distributed.
+
+The current downloadable client still carries the **Sidekick** name. Client
+renaming and account integration are assigned to the client branch; see
+[the backlog](SPLITSYNC_BACKLOG.md). The development rules and feature
+contracts begin at [AGENTS.md](AGENTS.md), and the reviewable site source is
+in [site/](site/README.md).
+
+## Current game-port status
 
 Windows client with an Update button, plus a development build of native
 simultaneous two-Yoshi co-op based on mpolizel/SMW2Recomp v0.2.4.
@@ -9,7 +23,7 @@ all bosses/forms/doors, rollback state coverage, reconnects and a real two-PC
 internet session still need validation. See tests/ for measured startup results.
 The local co-op build has targeted movement, egg, recovery and save tests.
 
-## Download Sidekick
+## Download the current Sidekick preview
 
 Get the installer for your system from the newest `sidekick-v…` release on the
 [Releases page](https://github.com/LemonSPY/yoshis-island-coop-online/releases):

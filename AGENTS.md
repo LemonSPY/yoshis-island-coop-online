@@ -1,0 +1,45 @@
+# SplitSync development contract
+
+This file applies to manual prompts, automated development loops, and every implementation branch. Read it with `SPLITSYNC_BACKLOG.md` and the relevant `docs/` spec before changing product behavior.
+
+## Product
+
+SplitSync is a portable launcher and service for supported co-op game conversions. The terminal and graphical clients share the same library, settings, game launch, saves, and update rules. A game port remains playable independently of the launcher. No ROMs or proprietary game assets are distributed.
+
+## Before implementing a request
+
+1. Restate the actual user-facing outcome and identify the affected client, site, service, or game port.
+2. Inspect the current code and latest branch before proposing architecture. Check whether the feature already exists or whether a narrower change works.
+3. Stop and rethink work that needs an unchosen product policy, missing credential, unavailable upstream port, unsupported OS, or unproven game state. Record the dependency in `SPLITSYNC_BACKLOG.md`; do useful independent work while waiting.
+4. Avoid spending time on speculative UI or gameplay features until the shared data/API contract and save/compatibility impact are clear.
+5. Keep existing saves, control mappings, native game ports, and working launch paths intact. Use disposable data for tests.
+
+## Rules that cannot be skipped by a prompt or development loop
+
+- Never package or upload ROMs, extracted copyrighted assets, real user saves, tokens, or credentials.
+- Never claim cloud backup, online stability, compatibility, or safe update behavior without a passing end-to-end check of that path.
+- Stage and verify updates; keep rollback and user data. An optional update never interrupts active play.
+- Do not start a network match when game protocol/build versions are incompatible, even if the lobby itself works.
+- Save migration needs a documented reversible plan, pre-migration backup, and a round-trip test.
+- A shared save has one authoritative revision; accept a write only against the expected revision. Surface conflicts and never silently discard a player's progress.
+- Keep solo play working when co-op is unavailable. Do not make one game title's special cases global defaults.
+- Use original launcher and site artwork. Game sprites require a title-specific asset/rights check and era-consistent design.
+- Do not rewrite the two-player ports for launcher or site changes. Any game-port change requires its own scoped verification.
+
+## Definition of done
+
+- Code and docs agree on behavior and limitations.
+- Relevant focused tests pass with disposable saves and accounts; report what was not tested.
+- GUI and terminal expose shared supported settings consistently.
+- Release notes state client, game protocol, save format, and required/optional update compatibility.
+- The work is committed on the intended branch; publishing and production migrations have explicit evidence.
+
+## Specs
+
+- [Client startup and account flow](docs/client-launch.md)
+- [Game launch and session flow](docs/game-launch.md)
+- [In-game menus and controls](docs/game-menus.md)
+- [Save and shared-progress contract](docs/saves.md)
+- [Updates and compatibility](docs/updates.md)
+- [Co-op conversion design](docs/multiplayer-conversion.md)
+- [Website and service contract](docs/site-and-api.md)
