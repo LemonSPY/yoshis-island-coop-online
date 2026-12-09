@@ -12,6 +12,27 @@ python sidekick/source/main.py
 
 Type `help` to see commands. Use `games` to verify each local installation.
 
+## Graphical library
+
+Install the GUI dependency once with
+`python -m pip install -r sidekick/requirements-gui.txt`. Double-click
+**Start Sidekick GUI.cmd** on Windows, or run
+`python sidekick/source/main.py --gui` from the checkout. Use **Start
+Sidekick.cmd** for the terminal. Both share the same data directory and
+commands. Open one interface at a time for a given library. To try a separate
+library, pass `--data "path to a test folder"` after `--gui`.
+
+The game library shows the scope of playtesting, plays and resumes saves,
+opens game setup, and hosts or joins native online rooms. Favorites and
+friend room shortcuts are local. Terminal commands include `favorite`,
+`friends`, `friend-add "Name" "Room"`, `delay 8`, `fps on`, and `settings`.
+The preferred delay may be overridden by the native lobby. Yoshi volume,
+mute, and keyboard remapping use the existing game bridge. The GUI is Python
+source and uses the same native Windows game builds as the terminal.
+
+The GitHub repository currently has no released runtime downloads. Connect
+an existing local installation and supply your own ROM.
+
 - **Yoshi's Island:** `use yoshi`, then `update` if the game is missing. The
   launcher reads the existing Sidekick installation, ROM, settings and saves.
   Use `import "path to old launcher folder"` for a pre-Sidekick installation or

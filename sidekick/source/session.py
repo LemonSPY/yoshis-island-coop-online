@@ -59,6 +59,9 @@ class Session:
         exe=current/GAMES[self.game]['exe']
         env=os.environ.copy()
         env.pop('SIDEKICK_EMBED',None)
+        delay=str(max(2,min(16,int(self.library.settings.get('delay_frames',8)))))
+        if self.library.settings.get('show_fps'):
+            env['SNESRECOMP_OSD_FPS']='1'
         if self.game=='yoshi':
             rom=self.library.rom(self.game)
             if not rom.exists(): raise ValueError('Add your ROM before playing.')
@@ -71,7 +74,7 @@ class Session:
             (current/'keybinds.ini').write_text(ini_text(preferences.get('bindings',DEFAULTS)),encoding='utf-8')
             (current/'update.ini').write_text('[Update]\nCheckOnStart=0\n')
             env.update(SIDEKICK_SESSION_DIR=str(self.folder),SIDEKICK_STATE_ABI=STATE_ABI,
-                       SNES_NET_MODE='delay',SNES_NET_DELAY='8')
+                       SNES_NET_MODE='delay',SNES_NET_DELAY=delay)
             args=[str(exe),'--launcher'] if sign_in else [str(exe),'--no-launcher','--rom',str(rom)]
             if room:
                 env.update(SIDEKICK_AUTO_ROLE=room['role'],SIDEKICK_AUTO_ROOM=room['name'])
@@ -85,7 +88,14 @@ class Session:
         else:
             args=[str(exe),'--launcher' if sign_in else '--no-launcher']
             if room:
-                env.update(SMW_NET_AUTO_ROLE=room['role'],SMW_NET_AUTO_LOBBY=room['name'])
+                from mario_input import online_config
+                original=current/'config.ini'
+                config,seat=online_config(original.read_text(encoding='utf-8-sig') if original.exists() else '',self.library.settings.get('device','Xbox controller'))
+                config_path=self.folder/'online.ini'
+                config_path.write_text(config,encoding='utf-8')
+                args.extend(['--config',str(config_path)])
+                env.update(SMW_NET_AUTO_ROLE=room['role'],SMW_NET_AUTO_LOBBY=room['name'],
+                           SNES_NET_INPUT_PLAYER=str(seat),SNES_NET_MODE='delay',SNES_NET_DELAY=delay)
         log=self.folder/'game.log'
         with log.open('a',encoding='utf-8') as out:
             self.process=subprocess.Popen(args,cwd=current,env=env,stdout=out,stderr=out)

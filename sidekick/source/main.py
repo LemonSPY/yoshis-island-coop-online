@@ -1,6 +1,7 @@
 """Sidekick's dependency-free terminal launcher."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import msvcrt
 import os
 from pathlib import Path
@@ -21,13 +22,18 @@ HELP = r"""games | use yoshi/mario | mario-path "C:\path\SuperMarioWorldSNESReco
 play | sign-in | rooms | host "Room name" | join "Room name"
 save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
+favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
+delay 2-16 | fps on/off | auto-update on/off | live-update on/off | settings
 update | launcher-update | status | help | quit"""
 
 
 class Terminal:
-    def __init__(self, library):
+    def __init__(self, library, report=print):
         self.library = library
-        self.game = 'yoshi'
+        self.report = report
+        self.game = library.settings.get('selected_game','yoshi')
+        if self.game not in GAMES:
+            self.game = 'yoshi'
         self.session = Session.adopt(library)
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.update = None
@@ -49,7 +55,7 @@ class Terminal:
             current = self.library.current('yoshi')
             if current and not newer(manifest['version'], current.name):
                 return None
-            return manifest, self.library.stage(manifest, print)
+            return manifest, self.library.stage(manifest, self.report)
         self.update = self.pool.submit(prepare)
 
     def tick(self):
@@ -63,16 +69,16 @@ class Terminal:
         if self.update and self.update.done():
             future, self.update = self.update, None
             self.staged = future.result()
-            print('Yoshi update ready.' if self.staged else 'Yoshi is up to date.')
+            self.report('Yoshi update ready.' if self.staged else 'Yoshi is up to date.')
         if self.session:
             session = self.session
             try:
                 result = session.command_result()
             except ValueError as error:
-                print(error)
+                self.report(error)
                 result = None
             if result:
-                print({
+                self.report({
                     'states-open': 'Choose Save or Load in the game window.',
                     'host-only': 'The host manages shared online save slots.',
                     'saved-exit': 'Checkpoint saved.',
@@ -87,17 +93,17 @@ class Terminal:
             status = session.poll()
             if status.get('phase') == 'stopped':
                 self.session = None
-                print(f"Game closed ({status['exit_code']}).")
+                self.report(f"Game closed ({status['exit_code']}).")
             elif status.get('phase') == 'reconnecting':
-                print(status['message'])
+                self.report(status['message'])
             elif self.staged and self.library.settings.get('live_updates', True):
                 if session.offer(*self.staged):
                     self.staged = None
-                    print('Waiting for both players to finish preparing the update.')
+                    self.report('Waiting for both players to finish preparing the update.')
         if self.staged and not self.session:
             current = self.library.activate(*self.staged)
             self.staged = None
-            print('Installed Yoshi', current.name)
+            self.report('Installed Yoshi', current.name)
 
     def launch(self, **options):
         self.idle()
@@ -108,11 +114,11 @@ class Terminal:
         session.launch(**options)
         self.session = session
         self.last_log = session.folder/'game.log'
-        print('Game started. Use status or log for connection progress.')
+        self.report('Game started. Use status or log for connection progress.')
 
     def rooms(self):
         if self.room_check:
-            print('Room lookup is already running.')
+            self.report('Room lookup is already running.')
             return
         current = self.library.current(self.game)
         if not current:
@@ -122,35 +128,84 @@ class Terminal:
             identity = mario_identity(current/GAMES['mario']['exe'])
             options = dict(install=current, title=identity[0], version=identity[1])
         self.room_check = self.pool.submit(run_diagnostics, self.library.game_root('yoshi'), **options)
-        print('Checking the game service…')
+        self.report('Checking the game service…')
 
-    @staticmethod
-    def show_rooms(result):
+    def show_rooms(self, result):
         if not result.get('welcomed'):
             raise ValueError(result.get('error') or 'Unable to connect to the lobby service.')
         rooms = [room for room in result['rooms'] if room['compatible']]
         for room in rooms:
-            print(f"{room['name']}  ({room['players']}/{room['capacity']})")
+            self.report(f"{room['name']}  ({room['players']}/{room['capacity']})")
         if not rooms:
-            print('No compatible rooms. Host one, or check that both players use the same build.')
+            self.report('No compatible rooms. Host one, or check that both players use the same build.')
 
     def command(self, line):
         parts = shlex.split(line.replace('\\', '\\\\'))
         if not parts:
             return True
         cmd, *args = parts
+        return self.execute(cmd,args)
+
+    def execute(self,cmd,args=()):
         value = ' '.join(args)
         if cmd == 'quit':
             self.idle()
             return False
         if cmd == 'help':
-            print(HELP)
+            self.report(HELP)
         elif cmd == 'games':
             for key, game in GAMES.items():
                 current = self.library.current(key)
-                print(f"{key}: {game['title']}  [{current or 'setup needed'}]")
+                self.report(f"{key}: {game['title']}  [{current or 'setup needed'}]")
         elif cmd == 'use' and value in GAMES:
             self.game = value
+            self.setting('selected_game',value)
+        elif cmd == 'favorite' and (not value or value in GAMES):
+            game = value or self.game
+            favorites = set(self.library.settings.get('favorites',[]))
+            if game in favorites:
+                favorites.remove(game)
+                self.report(f'{GAMES[game]["title"]} removed from favorites.')
+            else:
+                favorites.add(game)
+                self.report(f'{GAMES[game]["title"]} added to favorites.')
+            self.setting('favorites',sorted(favorites))
+        elif cmd == 'favorites':
+            titles = [GAMES[key]['title'] for key in self.library.settings.get('favorites',[]) if key in GAMES]
+            self.report(', '.join(titles) if titles else 'No favorites yet.')
+        elif cmd == 'friends':
+            friends = self.library.settings.get('friend_rooms',{})
+            for name,room in friends.items():
+                self.report(f'{name}: {room}')
+            if not friends:
+                self.report('No saved friends yet.')
+        elif cmd == 'friend-add' and len(args)==2:
+            name,room = (argument.strip() for argument in args)
+            if not name or len(name)>40 or not room or len(room.encode('utf-8'))>20:
+                raise ValueError('Enter a friend name and a room name of up to 20 bytes.')
+            friends = dict(self.library.settings.get('friend_rooms',{}))
+            friends[name] = room
+            self.setting('friend_rooms',friends)
+            self.report(f'Saved room for {name}.')
+        elif cmd in ('friend-remove','friend-join') and value:
+            friends = dict(self.library.settings.get('friend_rooms',{}))
+            if value not in friends:
+                raise ValueError('Friend is not in your list.')
+            if cmd == 'friend-join':
+                return self.execute('join',[friends[value]])
+            del friends[value]
+            self.setting('friend_rooms',friends)
+        elif cmd == 'delay' and value:
+            frames = int(value)
+            if not 2 <= frames <= 16:
+                raise ValueError('Choose between 2 and 16 delay frames.')
+            self.setting('delay_frames',frames)
+        elif cmd in ('fps','auto-update','live-update') and value in ('on','off'):
+            key = {'fps':'show_fps','auto-update':'auto_updates','live-update':'live_updates'}[cmd]
+            self.setting(key,value=='on')
+        elif cmd == 'settings':
+            settings = self.library.settings
+            self.report(f"Delay {settings.get('delay_frames',8)} frames · FPS {'on' if settings.get('show_fps') else 'off'} · {settings.get('device','Xbox controller')} · Volume {settings.get('game_volume',100)}%")
         elif cmd == 'mario-path':
             self.idle()
             file = Path(value).resolve()
@@ -163,7 +218,7 @@ class Terminal:
             self.library.import_rom('yoshi', value)
         elif cmd == 'import' and value:
             self.idle()
-            print('Imported.' if self.library.import_legacy(value) else 'No idle legacy installation found.')
+            self.report('Imported.' if self.library.import_legacy(value) else 'No idle legacy installation found.')
         elif cmd == 'device' and value in ('keyboard', 'xbox'):
             self.setting('device', 'Keyboard' if value == 'keyboard' else 'Xbox controller')
         elif cmd == 'bind' and len(args) >= 2:
@@ -200,9 +255,9 @@ class Terminal:
             self.launch(local_resume=path)
         elif cmd in ('save', 'exit-game') and self.session:
             if self.session.game == 'mario' and cmd == 'exit-game':
-                print('Close the Mario window to exit normally.')
+                self.report('Close the Mario window to exit normally.')
             elif self.session.game == 'mario':
-                print('Use Mario’s native save-state menu in the game window.')
+                self.report('Use Mario’s native save-state menu in the game window.')
             else:
                 self.session.command('states' if cmd == 'save' else 'exit')
         elif cmd in ('volume', 'mute', 'unmute'):
@@ -219,13 +274,13 @@ class Terminal:
         elif cmd == 'saves':
             current = self.library.current(self.game)
             if current:
-                print(current/'saves')
-            print(self.library.game_root(self.game)/'checkpoints')
+                self.report(current/'saves')
+            self.report(self.library.game_root(self.game)/'checkpoints')
         elif cmd == 'log' and self.last_log:
-            print(self.last_log)
+            self.report(self.last_log)
         elif cmd == 'update':
             if self.game == 'mario':
-                print('Mario is installed locally. No Mario update is published on this channel.')
+                self.report('Mario is installed locally. No Mario update is published on this channel.')
             else:
                 self.update_game()
         elif cmd == 'launcher-update':
@@ -240,7 +295,7 @@ class Terminal:
             self.restart = True
             return False
         elif cmd == 'status':
-            print(self.session.last_status.get('phase', 'starting') if self.session else 'Idle')
+            self.report(self.session.last_status.get('phase', 'starting') if self.session else 'Idle')
         else:
             raise ValueError('Unknown or incomplete command. Type help.')
         return True
@@ -259,17 +314,34 @@ def mario_identity(exe):
     return GAMES['mario']['lobby'], identity.group().decode('ascii')
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--data', type=Path, default=DATA_DIR)
-    args = parser.parse_args()
-    library = Library(args.data)
+@contextmanager
+def library_lock(library):
     with (library.root/'terminal.lock').open('a+b') as lock:
         lock.seek(0)
         try:
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError:
-            parser.exit(1, 'Sidekick terminal is already running.\n')
+        except OSError as error:
+            raise RuntimeError('Close the other Sidekick window before opening this library.') from error
+        yield
+
+
+def main():
+    import sys
+    if sys.argv[1:2]==['--gui']:
+        sys.argv.pop(1)
+        try:
+            from gui import main as launch_gui
+        except ModuleNotFoundError as error:
+            if error.name!='PySide6':
+                raise
+            print('Install the GUI dependency with: python -m pip install -r sidekick/requirements-gui.txt')
+            return 1
+        return launch_gui()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data', type=Path, default=DATA_DIR)
+    args = parser.parse_args()
+    library = Library(args.data)
+    with library_lock(library):
         terminal = Terminal(library)
         commands = Queue()
         read_next = Event()
@@ -305,7 +377,6 @@ def main():
         finally:
             terminal.pool.shutdown(cancel_futures=True)
     if terminal.restart:
-        import sys
         return subprocess.call([sys.executable, __file__, '--data', str(args.data)])
     return 0
 
