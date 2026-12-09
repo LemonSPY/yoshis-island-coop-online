@@ -7,6 +7,7 @@ lobbies but cannot launch that game until they update.
 
 | Version | Date | Required | Plays with | Notes |
 |---|---|---|---|---|
+| 0.3.0-preview.5 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.5 | Patch. SplitSync account sign-in is required to play (offline up to 30 days after signing in). Mario World co-op setup check. Visible name is SplitSync. |
 | 0.3.0-preview.4 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.4 | Patch. |
 | 0.3.0-preview.3 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.3 | Patch. |
 | 0.3.0-preview.2 | 2026-12-09 | no | 0.3.0-preview.1, 0.3.0-preview.2 | SplitSync startup splash; automatic save backups (app data + Documents) with restore; custom cover/background art per game; compatibility gate; in-app launcher updates. |
