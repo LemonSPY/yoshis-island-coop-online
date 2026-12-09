@@ -399,9 +399,9 @@ class Terminal:
                 raise ValueError('Wait for the game update to finish.')
             checkout = Path(__file__).resolve().parents[2]
             branch = subprocess.check_output(['git', '-C', str(checkout), 'branch', '--show-current'], text=True).strip()
-            if branch != 'sidekick-terminal':
-                raise ValueError('Launcher updates require the sidekick-terminal branch.')
-            subprocess.run(['git', '-C', str(checkout), 'pull', '--ff-only', 'origin', 'sidekick-terminal'], check=True)
+            if branch not in ('main', 'sidekick-terminal'):     # sidekick-terminal: clones from before the rename
+                raise ValueError('Launcher updates require the main branch.')
+            subprocess.run(['git', '-C', str(checkout), 'pull', '--ff-only', 'origin', 'main'], check=True)
             self.restart = True
             return False
         elif cmd == 'version':
