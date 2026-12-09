@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "launcher": {
+    "latest": "0.3.0-preview.1",
+    "minimum": "0.3.0-preview.1",
+    "releases": [
+      {
+        "version": "0.3.0-preview.1",
+        "date": "2026-12-09",
+        "required": true,
+        "compatible_with": ["0.3.0-preview.1"],
+        "summary": "First packaged launcher: installers for Windows, macOS and Linux."
+      }
+    ]
+  },
+  "games": {
+    "yoshi": {"state_abi": "yi-native-v2-exec1", "live_update_protocol": 1, "launcher_minimum": "0.3.0-preview.1"},
+    "mario": {"launcher_minimum": "0.3.0-preview.1"}
+  }
+}

@@ -12,6 +12,8 @@ import math
 from pathlib import Path
 import subprocess
 import sys
+import threading
+import time
 import webbrowser
 
 from PySide6.QtCore import (
@@ -1109,10 +1111,190 @@ class Toast(QWidget):
                    QFontMetricsF(p.font()).elidedText(self.text, Qt.ElideRight, rect.width()-60))
 
 
+class UpdatePanel(QWidget):
+    """Full-window overlay for launcher updates: prompt → countdown → progress → done/error."""
+    def __init__(self, window):
+        super().__init__(window)
+        self.window_ = window
+        self.mode = None
+        self.count = 0
+        self.done = 0
+        self.total = 0
+        self.message = ''
+        self.amount = 0.0
+        self.card = QWidget(self)
+        self.card.setObjectName('updateCard')
+        self.card.setAttribute(Qt.WA_StyledBackground, True)
+        box = QVBoxLayout(self.card)
+        box.setContentsMargins(30, 26, 30, 24)
+        box.setSpacing(10)
+        self.title = QLabel()
+        self.title.setObjectName('drawerTitle')
+        self.versions = QLabel()
+        self.versions.setObjectName('value')
+        self.body = QLabel()
+        self.body.setObjectName('description')
+        self.body.setWordWrap(True)
+        self.counter = QLabel()
+        self.counter.setObjectName('muted')
+        for widget in (self.title, self.versions, self.body, self.counter):
+            box.addWidget(widget)
+        box.addSpacing(8)
+        row = QHBoxLayout()
+        self.primary = Button('Update now', 'cloud', 'accent', 42)
+        self.secondary = Button('Not now', None, 'glass', 42)
+        row.addWidget(self.primary)
+        row.addWidget(self.secondary)
+        row.addStretch()
+        box.addLayout(row)
+        self.card.setFixedWidth(460)
+        self.cancel = Button('Cancel', 'close', 'chip', 30)
+        self.cancel.setParent(self)
+        self.tick_timer = QTimer(self)
+        self.tick_timer.timeout.connect(self._count_down)
+        self.hide()
+
+    def layout_children(self):
+        self.setGeometry(self.window_.rect())
+        self.card.adjustSize()
+        shell = self.window_.shell_rect()
+        self.card.move(int(shell.center().x()-self.card.width()/2), int(shell.center().y()-self.card.height()/2))
+        self.cancel.adjustSize()
+        self.cancel.move(int(shell.right()-self.cancel.width()-30), int(shell.bottom()-62))
+
+    def resizeEvent(self, event):
+        self.layout_children()
+
+    def show_prompt(self, policy, countdown=True):
+        from library import APP_VERSION
+        required = policy.required
+        self.mode = 'prompt'
+        self.title.setText('UPDATE REQUIRED' if required else 'UPDATE AVAILABLE')
+        self.versions.setText(f'{APP_VERSION}  →  {policy.latest}')
+        summary = policy.release().get('summary', '')
+        why = ('Other players have moved to a newer, incompatible version. You can keep using the lobby, '
+               'but games stay locked until you update.') if required else 'Your saves and settings are kept.'
+        self.body.setText(f'{summary}\n\n{why}'.strip())
+        self.secondary.setText('Lobby only' if required else 'Not now')
+        self._wire(self.primary, self.window_.start_update)
+        self._wire(self.secondary, lambda: self.window_.dismiss_update(required))
+        self.card.show()
+        self.cancel.hide()
+        self.count = 5 if countdown else 0
+        self._update_counter()
+        if countdown:
+            self.tick_timer.start(1000)
+        self._appear()
+
+    def show_progress(self, version):
+        self.tick_timer.stop()
+        self.mode = 'progress'
+        self.message = f'Updating SplitSync to {version}'
+        self.done = self.total = 0
+        self.card.hide()
+        self._wire(self.cancel, self.window_.cancel_update)
+        self.cancel.show()
+        self._appear()
+        self.update()
+
+    def show_error(self, text, required):
+        self.mode = 'prompt'
+        self.title.setText('UPDATE PAUSED')
+        self.versions.setText('')
+        self.body.setText(f'{text}\n\nYour current version is untouched.')
+        self.counter.setText('')
+        self.primary.setText('Retry')
+        self.secondary.setText('Lobby only' if required else 'Skip for now')
+        self._wire(self.primary, self.window_.start_update)
+        self._wire(self.secondary, lambda: self.window_.dismiss_update(required))
+        self.cancel.hide()
+        self.card.show()
+        self._appear()
+
+    def progress(self, done, total):
+        self.done, self.total = done, total
+        self.update()
+
+    def _wire(self, button, action):
+        # One permanent connection per button; only the target action changes.
+        actions = self.__dict__.setdefault('_actions', {})
+        if button not in actions:
+            button.clicked.connect(lambda checked=False, button=button: self._actions[button]())
+        actions[button] = action
+
+    def _count_down(self):
+        self.count -= 1
+        self._update_counter()
+        if self.count <= 0:
+            self.tick_timer.stop()
+            self.window_.start_update()
+
+    def _update_counter(self):
+        self.primary.setText('Update now')
+        self.counter.setText(f'Starting in {self.count}…' if self.count > 0 else '')
+
+    def _appear(self):
+        self.layout_children()
+        self.show()
+        self.raise_()
+        if self.amount < 1:
+            tween(self, self.amount, 1.0, 320, self._set_amount)
+
+    def _set_amount(self, value):
+        self.amount = value
+        self.update()
+
+    def close_panel(self):
+        self.tick_timer.stop()
+        self.mode = None
+        tween(self, self.amount, 0.0, 240, self._set_amount, done=self.hide)
+
+    def keyPressEvent(self, event):
+        if key_value(event.key()) == key_value(Qt.Key_Escape) and self.mode == 'prompt':
+            self.secondary.click()
+
+    def mousePressEvent(self, event):
+        event.accept()            # the launcher underneath is paused while this is open
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        shell = self.window_.shell_rect()
+        clip = QPainterPath()
+        clip.addRoundedRect(shell, self.window_.radius(), self.window_.radius())
+        p.setClipPath(clip)
+        p.fillRect(shell, alpha('#05050c', (235 if self.mode == 'progress' else 200)*self.amount))
+        if self.mode == 'progress':
+            p.setOpacity(self.amount)
+            p.setPen(QColor('#ffffff'))
+            p.setFont(font(30, display=True, spacing=1))
+            p.drawText(QRectF(shell.left(), shell.center().y()-60, shell.width(), 44), Qt.AlignCenter, self.message.upper())
+            p.setFont(font(13, QFont.Normal))
+            p.setPen(QColor('#a9a6c2'))
+            p.drawText(QRectF(shell.left(), shell.center().y()-8, shell.width(), 22), Qt.AlignCenter,
+                       'Keep SplitSync open. Your saves and settings are not touched.')
+            bar = QRectF(shell.left(), shell.bottom()-8, shell.width(), 8)
+            p.fillRect(bar, alpha('#ffffff', 26))
+            share = self.done/self.total if self.total else 0
+            accent = QColor(theme()['accent'])
+            grad = QLinearGradient(bar.topLeft(), bar.topRight())
+            grad.setColorAt(0, mix(accent, '#ffffff', .3))
+            grad.setColorAt(1, accent)
+            p.fillRect(QRectF(bar.left(), bar.top(), bar.width()*share, bar.height()), grad)
+            mb = 1024*1024
+            label = (f'{self.done/mb:.1f} MB / {self.total/mb:.1f} MB' if self.total
+                     else f'{self.done/mb:.1f} MB')
+            p.setPen(QColor('#e9e6f8'))
+            p.setFont(font(13, QFont.Bold))
+            p.drawText(QRectF(shell.left()+30, shell.bottom()-62, 400, 30), Qt.AlignVCenter | Qt.AlignLeft, label)
+
+
 # ── window ───────────────────────────────────────────────────────────────────
 
 class Window(QWidget):
     reported = Signal(str)
+    update_progress = Signal(int, int)
+    update_finished = Signal(str, str)   # (installer path or '', error or '')
     MARGIN = 14
 
     def __init__(self, library):
@@ -1162,6 +1344,10 @@ class Window(QWidget):
     def radius(self):
         return 0 if self.isMaximized() else 20
 
+    def shell_rect(self):
+        margin = 0 if self.isMaximized() else self.MARGIN
+        return QRectF(self.rect()).adjusted(margin, margin, -margin, -margin)
+
     def build(self):
         root = QHBoxLayout(self)
         root.setContentsMargins(*[self.MARGIN]*4)
@@ -1193,7 +1379,8 @@ class Window(QWidget):
         top = QHBoxLayout()
         top.setSpacing(12)
         self.rooms_pill = Pill('users', self.open_lobby)
-        self.status_pill = Pill('cloud', self.open_setup)
+        self.status_pill = Pill('cloud', lambda: self.offer_update('manual')
+                                if self.controller.policy.update_available else self.open_setup())
         self.avatar = Avatar(getpass.getuser() or 'Player', '', self.open_settings)
         left, middle, right = QHBoxLayout(), QHBoxLayout(), QHBoxLayout()
         left.addWidget(self.rooms_pill); left.addStretch()
@@ -1246,6 +1433,18 @@ class Window(QWidget):
         self.drawer = Drawer(self.content)
         self.drawer.closed.connect(self.refresh)
         self.toast = Toast(self.content)
+        self.updater = UpdatePanel(self)
+        self.update_progress.connect(self.updater.progress)
+        self.update_finished.connect(self.finish_update)
+        self.update_cancel = False
+        self.update_running = False
+        self.prompted = None
+        self.last_input = time.monotonic()
+        QApplication.instance().installEventFilter(self)
+        self.idle_timer = QTimer(self)
+        self.idle_timer.timeout.connect(self.check_idle_update)
+        self.idle_timer.start(5000)
+        self.opened_at = time.monotonic()
         self.content.game_key = lambda: self.controller.game
 
     def build_home(self):
@@ -1344,6 +1543,8 @@ class Window(QWidget):
         self.window_controls.raise_()
         if self.drawer.isVisible():
             self.drawer.setGeometry(self.content.rect())
+        if self.updater.isVisible():
+            self.updater.layout_children()
         self.fit_title()
         super().resizeEvent(event)
 
@@ -1469,6 +1670,7 @@ class Window(QWidget):
         QLabel#rowSub {{color:#8f8ca8;font-size:11px;}}
         QLabel#value {{color:{theme['accent']};font-size:12px;font-weight:700;}}
         QWidget#drawerPage, QScrollArea, QScrollArea > QWidget > QWidget {{background:transparent;}}
+        QWidget#updateCard {{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 rgba(32,31,54,250),stop:1 rgba(14,15,27,252));border:1px solid rgba(255,255,255,30);border-radius:18px;}}
         QWidget#card {{background:rgba(255,255,255,9);border:1px solid rgba(255,255,255,15);border-radius:14px;}}
         QWidget#card:hover {{background:rgba(255,255,255,13);}}
         QLineEdit {{background:rgba(0,0,0,70);border:1px solid rgba(255,255,255,26);border-radius:10px;padding:9px 12px;selection-background-color:{theme['deep']};}}
@@ -1643,6 +1845,10 @@ class Window(QWidget):
             self.status_pill.set_text('Checking for updates', 'Preview channel', True)
         elif self.controller.room_check:
             self.status_pill.set_text('Finding rooms', GAMES[game]['lobby'], True)
+        elif self.controller.policy.required:
+            self.status_pill.set_text('Update required', f'{self.controller.policy.latest} · games locked')
+        elif self.controller.policy.update_available:
+            self.status_pill.set_text('Launcher update', f'{self.controller.policy.latest} available · click to install')
         elif self.controller.staged:
             self.status_pill.set_text('Update ready', 'Installs when the game closes')
         elif ready:
@@ -1661,8 +1867,10 @@ class Window(QWidget):
         self.favorite_button.icon_name = 'star-fill' if favorite else 'star'
         self.favorite_button.setToolTip('Remove from favorites' if favorite else 'Add to favorites')
         self.favorite_button.update()
-        self.play_button.setText('In game' if session else 'Play')
-        self.play_button.setEnabled(session is None)
+        blocked = self.controller.policy.launch_block(game)
+        self.play_button.setText('In game' if session else ('Locked' if blocked else 'Play'))
+        self.play_button.setEnabled(session is None and not blocked)
+        self.play_button.setToolTip(blocked or '')
         self.lobby_button.setEnabled(session is None)
         version = self.library.current(game).name if ready and game == 'yoshi' else ('Local build' if ready else 'Not installed')
         self.meta.setText(f'{version}   ·   Delay sync {settings.get("delay_frames", 8)}f   ·   {device}'
@@ -2087,11 +2295,117 @@ class Window(QWidget):
         self.drawer.show_page('activity', 'Activity', page)
         self.refresh()
 
+    # launcher updates ───────────────────────────────────────────────────
+    def eventFilter(self, watched, event):
+        if event.type() in (QEvent.MouseButtonPress, QEvent.KeyPress, QEvent.Wheel, QEvent.MouseMove):
+            self.last_input = time.monotonic()
+        return False
+
+    def idle(self):
+        return (self.controller.session is None and not self.drawer.isVisible() and not self.update_running
+                and time.monotonic() - self.last_input > 60)
+
+    def offer_update(self, reason='launch'):
+        policy = self.controller.policy
+        if not policy.update_available or self.update_running or self.updater.mode:
+            return
+        if not policy.required and self.library.settings.get('skipped_update') == policy.latest and reason != 'manual':
+            return
+        if reason == 'idle':
+            # Come to the front so the countdown is seen.
+            self.showNormal()
+            self.raise_()
+            self.activateWindow()
+        self.prompted = policy.latest
+        self.updater.show_prompt(policy, countdown=reason != 'manual')
+
+    def check_idle_update(self):
+        policy = self.controller.policy
+        if not policy.update_available or self.prompted == policy.latest:
+            return
+        if time.monotonic() - self.opened_at < 120 and self.controller.session is None and not self.update_running:
+            self.offer_update('launch')        # the fresh policy arrived just after opening
+        elif self.idle():
+            self.offer_update('idle')
+
+    def start_update(self):
+        from updater import RELEASE_URL, apply, asset_name, download, expected_digest, packaged
+        policy = self.controller.policy
+        if not packaged():
+            self.updater.close_panel()
+            self.report('This copy runs from source. Download the new installer from the releases page.')
+            webbrowser.open(f'{PROJECT_URL}/releases/tag/sidekick-v{policy.latest}')
+            return
+        if self.controller.session:
+            self.report('Close the game before updating.')
+            return
+        version = policy.latest
+        name = asset_name(version)
+        target = self.library.root/'downloads'/'launcher'/name
+        self.update_cancel = False
+        self.update_running = True
+        self.updater.show_progress(version)
+
+        def work():
+            try:
+                digest = expected_digest(version, name)
+                download(RELEASE_URL.format(version=version, name=name), target, digest,
+                         lambda done, total: self.update_progress.emit(done, total),
+                         lambda: self.update_cancel)
+                self.update_finished.emit(str(target), '')
+            except InterruptedError:
+                self.update_finished.emit('', 'cancelled')
+            except Exception as error:   # network drops, HTTP errors, checksum failures
+                self.update_finished.emit('', str(error) or error.__class__.__name__)
+        threading.Thread(target=work, daemon=True).start()
+
+    def cancel_update(self):
+        self.update_cancel = True
+
+    def finish_update(self, path, error):
+        from updater import apply
+        self.update_running = False
+        policy = self.controller.policy
+        if error == 'cancelled':
+            self.updater.show_error('The download was cancelled.', policy.required)
+            return
+        if error:
+            self.updater.show_error(f'The update could not finish: {error}', policy.required)
+            return
+        try:
+            self.vault_snapshot_all('pre-update')
+            apply(path)
+        except OSError as failure:
+            self.updater.show_error(f'Installing failed: {failure}', policy.required)
+            return
+        self.report('Installing the update. SplitSync will reopen.')
+        self.controller.pool.shutdown(cancel_futures=True)
+        QTimer.singleShot(400, QApplication.instance().quit)
+
+    def vault_snapshot_all(self, reason):
+        for key in GAMES:
+            try:
+                if self.library.current(key):
+                    self.controller.vault.snapshot(key, reason)
+            except (OSError, ValueError):
+                pass
+
+    def dismiss_update(self, required):
+        policy = self.controller.policy
+        if not required:
+            self.library.settings['skipped_update'] = policy.latest
+            self.library.save_settings()
+            self.report(f'Update {policy.latest} skipped. Use the status pill to install it later.')
+        else:
+            self.report('Lobby-only mode: update to start games.')
+        self.updater.close_panel()
+
     # lifecycle ───────────────────────────────────────────────────────────
     def showEvent(self, event):
         super().showEvent(event)
         if not getattr(self, '_intro_done', False):
             self._intro_done = True
+            QTimer.singleShot(1500, lambda: self.offer_update('launch'))
             self.setWindowOpacity(0.0)
             tween(self, 0.0, 1.0, 380, self.setWindowOpacity)
             fx(self.hero_fx)(0.0)

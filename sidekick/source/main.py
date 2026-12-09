@@ -14,6 +14,7 @@ from diagnostics import run_diagnostics
 from library import GAMES, Library, newer
 from paths import DATA_DIR
 from saves import SaveVault
+from updater import fetch_policy, load_policy
 from session import Session
 from update_core import read_json
 
@@ -26,7 +27,7 @@ rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | s
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 backup | backups | restore <backup id>
-update | launcher-update | status | help | quit"""
+update | launcher-update | version | status | help | quit"""
 
 
 class Terminal:
@@ -45,6 +46,9 @@ class Terminal:
         self.restart = False
         self.last_log = self.session.folder / 'game.log' if self.session else None
         self.vault = SaveVault(library, report)
+        self.policy = load_policy(library.root)       # last known; works offline
+        self.policy_check = self.pool.submit(fetch_policy, library.root)
+        self.next_policy = time.monotonic() + 600
 
     def idle(self):
         if self.session:
@@ -65,6 +69,15 @@ class Terminal:
         self.update = self.pool.submit(prepare)
 
     def tick(self):
+        if self.policy_check and self.policy_check.done():
+            future, self.policy_check = self.policy_check, None
+            try:
+                self.policy = future.result()
+            except (OSError, ValueError):
+                pass                       # offline: keep the cached policy
+        if time.monotonic() >= self.next_policy and not self.policy_check:
+            self.next_policy = time.monotonic() + 600
+            self.policy_check = self.pool.submit(fetch_policy, self.library.root)
         try:
             self.vault.tick([key for key in GAMES if self.library.current(key)])
         except (OSError, ValueError) as error:
@@ -118,6 +131,9 @@ class Terminal:
 
     def launch(self, **options):
         self.idle()
+        blocked = self.policy.launch_block(self.game)
+        if blocked:
+            raise ValueError(blocked)
         current = self.library.current(self.game)
         if not current or not self.library.executable(self.game).is_file():
             raise ValueError('Run update to install Yoshi, or mario-path to add your existing Mario co-op build.')
@@ -325,6 +341,11 @@ class Terminal:
             subprocess.run(['git', '-C', str(checkout), 'pull', '--ff-only', 'origin', 'sidekick-terminal'], check=True)
             self.restart = True
             return False
+        elif cmd == 'version':
+            from library import APP_VERSION
+            policy = self.policy
+            state = 'required' if policy.required else ('available' if policy.update_available else 'up to date')
+            self.report(f'Launcher {APP_VERSION} · latest {policy.latest} · minimum {policy.minimum} · update {state}')
         elif cmd == 'status':
             self.report(self.session.last_status.get('phase', 'starting') if self.session else 'Idle')
         else:

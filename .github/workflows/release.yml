@@ -108,6 +108,15 @@ jobs:
         run: |
           version=$(python3 -c "import re;print(re.search(r\"APP_VERSION = '([^']+)'\",open('sidekick/source/library.py').read())[1])")
           test "sidekick-v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match APP_VERSION $version"; exit 1; }
+          python3 - "$version" <<'PY'
+          import json, sys
+          version = sys.argv[1]
+          policy = json.load(open('sidekick/compatibility.json'))['launcher']
+          assert policy['latest'] == version, f"compatibility.json latest is {policy['latest']}, expected {version}"
+          assert any(r['version'] == version for r in policy['releases']), 'compatibility.json has no entry for this release'
+          assert f'| {version} |' in open('CHANGELOG.md').read(), 'CHANGELOG.md has no row for this release'
+          PY
+          cp sidekick/compatibility.json out/
           cd out && sha256sum * > SHA256SUMS.txt && cd ..
           gh release create "$GITHUB_REF_NAME" out/* --prerelease \
             --title "Sidekick $version" --notes-file packaging/RELEASE_NOTES.md

@@ -19,6 +19,59 @@ Status: planning only. This file records the requested product behavior; it does
 - Keep current game settings and save controls reachable in both GUI and terminal. Add mappings, volume, latency/FPS options, and host preferences through shared state where supported by the game ports. Label unsupported controls honestly.
 - Add local save change detection, portable saves, Documents-folder backups, restore/list actions, and corruption handling. Preserve actual save data during updates. Cloud sync and friend sharing wait for the site API contract.
 
+## Claude progress (branch `docs/splitsync-backlog`, 2026-12-09)
+
+Evidence: `python -m unittest discover -s sidekick/source -p "test_*.py"` (19 tests) and
+`python sidekick/source/main.py --gui --smoke-test` pass on Windows. Packaged release
+`sidekick-v0.3.0-preview.1` (Windows installer, macOS DMG, Linux AppImage, portable builds)
+was built, smoke-tested in CI and published from tag `sidekick-v0.3.0-preview.1`.
+
+**Note on direction:** the user explicitly asked for standalone packaged builds with
+installers per OS, which supersedes the "no packaged EXE" line above. Source start scripts
+still work alongside the installers.
+
+Done:
+- **Startup flow** (`splash.py`): SplitSync card with placeholder logo, credits and loading
+  ring (minimum 3 s and until the launcher is built), fade to black, "By LemonSPY" scroll
+  with the lemon logo (`art/lemonspy.png`), fade into the client. Skippable once ready;
+  **Reduce motion** setting (`motion on`) shortens it and stops the background drift.
+  Startup errors (library lock, bad data) show immediately, not behind the animation.
+- **Save backups** (`saves.py`, tests in `test_saves.py`): watches each game's saves, snapshots a
+  change once it holds still for 4 s, writes verified copies to `<data>/backups` and
+  `Documents/SplitSync/Backups`, keeps 40 per game, snapshots before game updates, launcher
+  updates and restores, refuses to capture a save that turned empty, restores from whichever
+  copy passes its SHA-256 check. GUI: Game setup → Save backups. Terminal: `backup`, `backups`, `restore <id>`.
+  `saves/netplay` is never copied.
+- **Compatibility manifest** (`sidekick/compatibility.json`, `CHANGELOG.md`): launcher `latest`,
+  `minimum`, per-release `required`/`compatible_with`, per-game `launcher_minimum` and Yoshi
+  `state_abi`. Fetched from the default branch every 10 min and cached for offline use.
+  Clients below a minimum keep lobby browsing but **Play/Host/Join are blocked** with the reason.
+  Release CI refuses a tag whose version, manifest and changelog disagree, and attaches the manifest.
+- **Launcher updates** (`updater.py`, tests in `test_updater.py`): checks at launch and on idle (60 s
+  no input, no game, no open panel → window comes to the front). Prompt shows versions and summary
+  with a 5-4-3-2-1 countdown; optional updates can be skipped per version, required ones offer
+  "Lobby only". Download shows a full-width bar with `x MB / y MB`, verifies against the
+  release's `SHA256SUMS.txt`, and supports cancel / retry / skip. Nothing is replaced until the
+  download verifies. Apply: Windows runs the Inno installer silently (it relaunches the app and
+  rolls back on failure); macOS swaps the `.app` with `.old` rollback; Linux swaps the AppImage
+  keeping `.previous`.
+
+Still to do (client):
+- **Verify the self-update on real installs.** The apply paths need a second published release
+  (e.g. 0.3.1) to test end to end on each OS, including a pulled network cable and a damaged download.
+- Packaged builds always relaunch after an update (the binary changes). "No relaunch unless
+  loading files change" only applies to source checkouts; a hot-reloadable module split is backlog.
+- Settings parity: terminal has `motion`, `backup(s)`, `restore`, `version`; host preferences
+  beyond room name/delay are not exposed by the game ports yet.
+- macOS Intel build (CI builds Apple silicon only) and code signing / notarisation for Windows
+  and macOS, so first-run warnings disappear.
+
+Blocked on decisions (see "Decisions needed" below):
+- First-run login/signup, cloud save backup and friend save sharing need the site API contract,
+  auth method and offline policy. Not started, to avoid shipping mock authentication.
+- Progress-from-save calculation needs per-game save-field research; tracked in the multiplayer
+  conversion docs Codex owns.
+
 ## Do now: repository and site work for Codex
 
 - Rename the GitHub repository and client/documentation references to **SplitSync** with a clear description of portable co-op play for supported games. Preserve redirects and working launch paths where possible. Do not ship old binary releases or ROMs.

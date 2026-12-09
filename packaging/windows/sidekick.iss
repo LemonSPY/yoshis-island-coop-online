@@ -46,3 +46,5 @@ Name: "{autodesktop}\Sidekick"; Filename: "{app}\Sidekick.exe"; Tasks: desktopic
 
 [Run]
 Filename: "{app}\Sidekick.exe"; Description: "Launch Sidekick"; Flags: nowait postinstall skipifsilent
+; In-app updates run the installer silently; reopen the launcher afterwards.
+Filename: "{app}\Sidekick.exe"; Flags: nowait skipifnotsilent

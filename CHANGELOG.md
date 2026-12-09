@@ -1,0 +1,18 @@
+# Changelog
+
+Every launcher release lists whether it can play with older clients. The
+machine-readable source of truth is [`sidekick/compatibility.json`](sidekick/compatibility.json):
+clients below `launcher.minimum` (or a game's `launcher_minimum`) may still open
+lobbies but cannot launch that game until they update.
+
+| Version | Date | Required | Plays with | Notes |
+|---|---|---|---|---|
+| 0.3.0-preview.1 | 2026-12-09 | yes | 0.3.0-preview.1 | First packaged launcher (Windows installer, macOS DMG, Linux AppImage); redesigned interface. |
+
+## Releasing
+
+1. Bump `APP_VERSION` in `sidekick/source/library.py`.
+2. Add a `launcher.releases` entry to `sidekick/compatibility.json`, set `latest`,
+   and raise `minimum` if older clients must not launch games any more.
+3. Add a row above. Mark **Required** when `minimum` moves.
+4. Push tag `sidekick-v<version>`. CI refuses the release if these disagree.
