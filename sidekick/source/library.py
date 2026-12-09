@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 import shutil
 import tempfile
+import sys
 import urllib.request
 import urllib.error
 import time
@@ -37,10 +38,32 @@ class Library:
     def game_root(self, game): return self.root/'games'/game
     def installer(self, game='yoshi'): return Installer(self.game_root(game)/'installed')
     def current(self, game):
+        custom = self.custom_executable(game)
+        if custom:
+            return custom.parent if custom.is_file() else None
         if game == 'mario':
             value = self.settings.get('mario_exe')
             return Path(value).parent if value and Path(value).is_file() else None
         return self.installer(game).current()
+
+    def custom_executable(self, game):
+        value = self.settings.get('native_paths',{}).get(sys.platform,{}).get(game)
+        return Path(value) if value else None
+
+    def executable(self, game):
+        custom = self.custom_executable(game)
+        return custom or self.current(game)/GAMES[game]['exe']
+
+    def register_executable(self, game, path):
+        file = Path(path).resolve(strict=True)
+        if not file.is_file() or not os.access(file,os.X_OK):
+            raise ValueError('Choose an executable game build.')
+        expected = GAMES[game]['exe']
+        expected = expected if os.name=='nt' else expected.removesuffix('.exe')
+        if file.name.casefold()!=expected.casefold():
+            raise ValueError(f'Choose {expected} from your installed native co-op build.')
+        self.settings.setdefault('native_paths',{}).setdefault(sys.platform,{})[game] = str(file)
+        self.save_settings()
     def rom(self, game): return self.game_root(game)/'userdata'/'game.sfc'
     def import_rom(self, game, path):
         data = Path(path).read_bytes()
@@ -117,6 +140,9 @@ def fingerprint(version):
     return int.from_bytes(hashlib.sha256(version.encode()).digest()[:4], 'big') & 0x0fffffff
 
 def process_matches(pid,expected):
+    if sys.platform.startswith('linux'):
+        try:return Path(f'/proc/{int(pid)}/exe').resolve(strict=True)==Path(expected).resolve()
+        except (OSError,ValueError):return False
     if os.name!='nt':return False
     import ctypes
     from ctypes import wintypes

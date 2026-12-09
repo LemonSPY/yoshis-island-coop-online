@@ -14,21 +14,38 @@ Type `help` to see commands. Use `games` to verify each local installation.
 
 ## Graphical library
 
-Install the GUI dependency once with
-`python -m pip install -r sidekick/requirements-gui.txt`. Double-click
-**Start Sidekick GUI.cmd** on Windows, or run
-`python sidekick/source/main.py --gui` from the checkout. Use **Start
-Sidekick.cmd** for the terminal. Both share the same data directory and
-commands. Open one interface at a time for a given library. To try a separate
-library, pass `--data "path to a test folder"` after `--gui`.
+Download and extract the repository ZIP. On Windows, double-click
+**Start Sidekick GUI.cmd** for the GUI or **Start Sidekick.cmd** for the
+terminal. If Python is missing, the script uses WinGet to install Python
+for your account. If WinGet is unavailable, install Python from python.org
+first. The GUI starter installs Qt into a private environment beside the
+launcher when needed.
+
+On Debian, open a terminal in the extracted folder and run:
+
+```sh
+bash start-sidekick.sh
+bash start-sidekick.sh --terminal  # terminal interface
+```
+
+The first Debian run uses APT to install missing Python and desktop
+dependencies. Approve the APT prompt and enter your sudo password if asked.
+The GUI requires a desktop session. For other Linux distributions, install
+Python 3.10 or later, venv support and Qt's system libraries first.
+
+Both interfaces share their data folder and commands. Open one interface at
+a time for each library. Pass `--data "path to a test folder"` to try a separate
+library.
 
 The game library shows the scope of playtesting, plays and resumes saves,
 opens game setup, and hosts or joins native online rooms. Favorites and
 friend room shortcuts are local. Terminal commands include `favorite`,
 `friends`, `friend-add "Name" "Room"`, `delay 8`, `fps on`, and `settings`.
 The preferred delay may be overridden by the native lobby. Yoshi volume,
-mute, and keyboard remapping use the existing game bridge. The GUI is Python
-source and uses the same native Windows game builds as the terminal.
+mute, and keyboard remapping use the existing game bridge. On Linux, use
+**Game setup → Choose native game build** or the terminal's `game-path`
+command. Linux gameplay requires matching native Linux ports supplied
+separately. Browse rooms from the native lobby on Linux.
 
 The GitHub repository currently has no released runtime downloads. Connect
 an existing local installation and supply your own ROM.

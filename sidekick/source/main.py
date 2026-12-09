@@ -2,7 +2,6 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-import msvcrt
 import os
 from pathlib import Path
 from queue import Empty, Queue
@@ -19,6 +18,7 @@ from update_core import read_json
 
 
 HELP = r"""games | use yoshi/mario | mario-path "C:\path\SuperMarioWorldSNESRecomp.exe"
+game-path "path to the selected game's native executable"
 play | sign-in | rooms | host "Room name" | join "Room name"
 save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
@@ -48,6 +48,9 @@ class Terminal:
             raise ValueError('Close the running game first.')
 
     def update_game(self):
+        if os.name!='nt':
+            self.report('Runtime downloads are for Windows. Use game-path to select a native Linux build.')
+            return
         if self.update or self.staged or (self.session and self.session.pending):
             return
         def prepare():
@@ -64,7 +67,7 @@ class Terminal:
             self.show_rooms(future.result()[0])
         if time.monotonic() >= self.next_check:
             self.next_check = time.monotonic() + 60
-            if self.library.settings.get('auto_updates', True):
+            if os.name=='nt' and self.library.settings.get('auto_updates', True):
                 self.update_game()
         if self.update and self.update.done():
             future, self.update = self.update, None
@@ -108,7 +111,7 @@ class Terminal:
     def launch(self, **options):
         self.idle()
         current = self.library.current(self.game)
-        if not current or not (current/GAMES[self.game]['exe']).is_file():
+        if not current or not self.library.executable(self.game).is_file():
             raise ValueError('Run update to install Yoshi, or mario-path to add your existing Mario co-op build.')
         session = Session(self.library, self.game)
         session.launch(**options)
@@ -117,6 +120,8 @@ class Terminal:
         self.report('Game started. Use status or log for connection progress.')
 
     def rooms(self):
+        if os.name!='nt':
+            raise ValueError('Open Game sign-in to browse rooms in your native port. The standalone room checker is for Windows.')
         if self.room_check:
             self.report('Room lookup is already running.')
             return
@@ -213,6 +218,10 @@ class Terminal:
                 raise ValueError('Choose SuperMarioWorldSNESRecomp.exe from your existing co-op folder.')
             mario_identity(file)
             self.setting('mario_exe', str(file))
+        elif cmd == 'game-path' and value:
+            self.idle()
+            self.library.register_executable(self.game,value)
+            self.report(f"Added {GAMES[self.game]['title']}.")
         elif cmd == 'rom' and value:
             self.idle()
             self.library.import_rom('yoshi', value)
@@ -242,7 +251,7 @@ class Terminal:
                 current = self.library.current('mario')
                 if not current:
                     raise ValueError('Add your Mario co-op build first.')
-                mario_identity(current/GAMES['mario']['exe'])
+                mario_identity(self.library.executable('mario'))
             self.launch(room=dict(role='host' if cmd == 'host' else 'guest', name=value))
         elif cmd == 'rooms':
             self.rooms()
@@ -319,7 +328,12 @@ def library_lock(library):
     with (library.root/'terminal.lock').open('a+b') as lock:
         lock.seek(0)
         try:
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            if os.name=='nt':
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError as error:
             raise RuntimeError('Close the other Sidekick window before opening this library.') from error
         yield

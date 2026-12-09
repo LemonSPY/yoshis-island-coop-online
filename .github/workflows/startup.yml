@@ -1,0 +1,49 @@
+name: Sidekick startup
+on:
+  push:
+    branches: [sidekick-terminal]
+    paths:
+      - start-sidekick.sh
+      - sidekick/**
+      - .github/workflows/startup.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  debian:
+    runs-on: ubuntu-24.04
+    container: debian:13-slim
+    steps:
+      - name: Prepare checkout tools
+        run: apt-get update && apt-get install -y git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Bootstrap a stock Debian environment
+        shell: bash
+        env:
+          SIDEKICK_ACCEPT_PACKAGES: 1
+        run: |
+          bash start-sidekick.sh --help
+          printf 'games\nquit\n' | bash start-sidekick.sh --terminal --data /tmp/sidekick-test
+      - name: Start the Qt library offscreen
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: sidekick/source
+        run: |
+          .sidekick-env/linux-$(uname -m)/bin/python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from PySide6.QtWidgets import QApplication
+          from gui import Window, STYLE
+          from library import Library
+
+          app = QApplication([])
+          app.setStyleSheet(STYLE)
+          with TemporaryDirectory() as root:
+              window = Window(Library(Path(root)))
+              window.show()
+              app.processEvents()
+              assert not window.hero.art.isNull()
+              assert not window.grab().isNull()
+              window.close()
+          PY

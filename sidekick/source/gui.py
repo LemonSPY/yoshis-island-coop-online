@@ -28,25 +28,31 @@ PLAYTEST = {
 }
 STYLE = """
 QWidget {color:#eaf5f1;font-family:'Segoe UI',sans-serif;font-size:14px;}
-QWidget#window, QDialog {background:#101819;}
-QFrame#header {background:#172122;border:1px solid #2c3939;border-radius:17px;}
-QFrame#rail {background:#162122;border:1px solid #2e3f3d;border-radius:20px;}
-QFrame#footer {background:#162122;border:1px solid #2e3f3d;border-radius:12px;}
+QDialog {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #263b3c,stop:1 #121b27);}
+QFrame#header,QFrame#rail,QFrame#footer {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 rgba(125,164,169,102),stop:0.36 rgba(57,87,99,155),stop:1 rgba(15,25,39,214));
+    border:1px solid rgba(206,243,250,104);border-top-color:rgba(236,255,255,160);border-radius:18px;
+}
+QFrame#rail {border-radius:22px;}
+QFrame#footer {border-radius:14px;}
 QLabel#brand {font-size:21px;font-weight:750;}
 QLabel#section {color:#f0f8f4;font-size:18px;font-weight:700;}
 QLabel#eyebrow {color:#a9f0cb;font-size:12px;font-weight:700;}
 QLabel#heroTitle {font-size:50px;font-weight:750;color:#fffaf1;}
 QLabel#description {font-size:16px;color:#d4e1dc;}
 QLabel#muted {color:#a3b9b2;}
-QPushButton {background:#283735;border:1px solid #4c625b;border-radius:12px;padding:9px 14px;font-weight:600;}
-QPushButton:hover {background:#3c5148;border-color:#7eb39b;}
+QPushButton {
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 rgba(231,252,255,42),stop:1 rgba(88,122,136,39));
+    border:1px solid rgba(208,241,249,77);border-top-color:rgba(234,252,255,111);border-radius:12px;padding:9px 14px;font-weight:600;
+}
+QPushButton:hover {background:rgba(142,210,210,83);border-color:#9fd5cf;}
 QPushButton:focus {border:2px solid #b7f6d7;}
 QPushButton:disabled {color:#82928b;background:#202a28;border-color:#34443e;}
-QPushButton#primary {color:#12251d;background:#a9efc8;border-color:#a9efc8;font-weight:750;padding:12px 23px;}
+QPushButton#primary {color:#12251d;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #e3fff6,stop:1 #94ddc1);border-color:#c9f6e7;font-weight:750;padding:12px 23px;}
 QPushButton#primary:hover {background:#cbffe2;}
-QPushButton#game {text-align:left;padding:15px 14px;font-size:16px;background:#22302f;}
-QPushButton#game:checked {background:#354c44;border:1px solid #9cdbbb;color:#e6fff1;}
-QComboBox,QListWidget,QPlainTextEdit {background:#1a2525;border:1px solid #42564e;border-radius:8px;padding:8px;}
+QPushButton#game {text-align:left;padding:15px 14px;font-size:16px;background:rgba(14,27,40,102);}
+QPushButton#game:checked {background:rgba(126,202,190,84);border:1px solid #a9e3d4;color:#effff8;}
+QComboBox,QListWidget,QPlainTextEdit {background:rgba(12,24,36,142);border:1px solid rgba(202,238,241,75);border-radius:8px;padding:8px;}
 QSlider::groove:horizontal {background:#34433d;height:7px;border-radius:3px;}
 QSlider::sub-page:horizontal {background:#79c69c;border-radius:3px;}
 QSlider::handle:horizontal {background:#c0f3d5;width:16px;margin:-5px 0;border-radius:8px;}
@@ -96,6 +102,10 @@ class Window(QWidget):
         self.resize(1210,760)
         self.setMinimumSize(920,660)
         self.setObjectName('window')
+        # Downsample and scale with interpolation to make the washed-out
+        # backdrop behind the translucent panels.
+        self.frost = QPixmap(str(ART/'island-gateway.png')).scaled(44,26,Qt.IgnoreAspectRatio,Qt.SmoothTransformation)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(22,19,22,18)
         outer.setSpacing(13)
@@ -152,6 +162,18 @@ class Window(QWidget):
         self.reported.connect(self.report)
         self.timer = QTimer(self);self.timer.timeout.connect(self.tick);self.timer.start(350)
         self.refresh()
+
+    def paintEvent(self,event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        painter.fillRect(self.rect(),QColor('#152329'))
+        if not self.frost.isNull():
+            painter.drawPixmap(self.rect(),self.frost)
+        shade = QLinearGradient(0,0,self.width(),self.height())
+        shade.setColorAt(0,QColor(7,32,45,155))
+        shade.setColorAt(.55,QColor(9,22,38,186))
+        shade.setColorAt(1,QColor(20,15,45,202))
+        painter.fillRect(self.rect(),shade)
 
     @staticmethod
     def label(text,role):
@@ -268,7 +290,7 @@ class Window(QWidget):
             if value:
                 self.run(command,value)
                 dialog.accept()
-        layout.addWidget(self.button('Find Super Mario World build',lambda:path('mario-path','Choose the Mario co-op game executable')))
+        layout.addWidget(self.button('Choose native game build',lambda:path('game-path','Choose the selected game’s native executable')))
         layout.addWidget(self.button('Add Yoshi ROM',lambda:path('rom','Choose your USA 1.0 Yoshi ROM')))
         layout.addWidget(self.button('Import legacy launcher folder',lambda:path('import','Choose the old launcher folder',True)))
         layout.addWidget(self.button('Game service sign-in',lambda:(self.run('sign-in'),dialog.accept())))

@@ -24,7 +24,7 @@ class Session:
         pending=None
         if self.pending:pending={'manifest':self.pending[0],'archive':str(self.pending[1])}
         atomic_json(self.library.root/'active-session.json',{'folder':str(self.folder),'game':self.game,
-            'pid':self.process.pid,'exe':str(current/GAMES[self.game]['exe']),'pending':pending,'resume_attempts':self.resume_attempts,'awaiting_resume':self.awaiting_resume})
+            'pid':self.process.pid,'exe':str(self.library.executable(self.game)),'pending':pending,'resume_attempts':self.resume_attempts,'awaiting_resume':self.awaiting_resume})
 
     @classmethod
     def adopt(cls,library):
@@ -33,7 +33,7 @@ class Session:
         folder=Path(state['folder']).resolve();sessions=(library.root/'sessions').resolve()
         if folder.parent!=sessions or state.get('game') not in GAMES:return None
         current=library.current(state['game'])
-        if not current or Path(state['exe']).resolve()!=(current/GAMES[state['game']]['exe']).resolve():return None
+        if not current or Path(state['exe']).resolve()!=library.executable(state['game']).resolve():return None
         session=cls.__new__(cls);session.library=library;session.game=state['game'];session.folder=folder
         session.started=time.monotonic();session.last_status={};session.resume_attempts=state.get('resume_attempts',0);session.pending=None
         session.awaiting_resume=state.get('awaiting_resume',False)
@@ -56,7 +56,7 @@ class Session:
         atomic_json(self.folder/'status.json',{'phase':'starting','protocol':0})
         current=self.library.current(self.game)
         if not current: raise ValueError('Install this game first.')
-        exe=current/GAMES[self.game]['exe']
+        exe=self.library.executable(self.game)
         env=os.environ.copy()
         env.pop('SIDEKICK_EMBED',None)
         delay=str(max(2,min(16,int(self.library.settings.get('delay_frames',8)))))
@@ -65,7 +65,6 @@ class Session:
         if self.game=='yoshi':
             rom=self.library.rom(self.game)
             if not rom.exists(): raise ValueError('Add your ROM before playing.')
-            (current/'rom.cfg').write_text(str(rom),encoding='utf-8')
             preferences=read_json(self.library.game_root('yoshi')/'userdata'/'controls.json',{})
             device=self.library.settings.get('device', preferences.get('device','Xbox controller'))
             volume=0 if self.library.settings.get('game_muted',False) else max(0,min(100,int(self.library.settings.get('game_volume',100))))
@@ -75,7 +74,7 @@ class Session:
             (current/'update.ini').write_text('[Update]\nCheckOnStart=0\n')
             env.update(SIDEKICK_SESSION_DIR=str(self.folder),SIDEKICK_STATE_ABI=STATE_ABI,
                        SNES_NET_MODE='delay',SNES_NET_DELAY=delay)
-            args=[str(exe),'--launcher'] if sign_in else [str(exe),'--no-launcher','--rom',str(rom)]
+            args=[str(exe),'--launcher' if sign_in else '--no-launcher','--rom',str(rom)]
             if room:
                 env.update(SIDEKICK_AUTO_ROLE=room['role'],SIDEKICK_AUTO_ROOM=room['name'])
             if local_resume:
