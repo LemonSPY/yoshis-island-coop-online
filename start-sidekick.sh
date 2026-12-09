@@ -52,16 +52,19 @@ if ! command -v apt-get >/dev/null && ! python3 -c 'import venv' >/dev/null 2>&1
 fi
 
 env_dir="$root/.sidekick-env/linux-$(uname -m)"
+if command -v apt-get >/dev/null; then
+    packages=()
+    python3 -c 'import ensurepip' >/dev/null 2>&1 || packages+=(python3-venv)
+    glib=libglib2.0-0
+    if apt-cache show libglib2.0-0t64 >/dev/null 2>&1; then glib=libglib2.0-0t64; fi
+    for package in "$glib" libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 \
+                   libxcb-xinerama0 libxcb-image0 libgl1 libegl1 libdbus-1-3 libfontconfig1 \
+                   libfreetype6 libsm6 fonts-dejavu-core; do
+        dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed || packages+=("$package")
+    done
+    if (( ${#packages[@]} )); then apt_install "${packages[@]}"; fi
+fi
 if [[ ! -x "$env_dir/bin/python" ]]; then
-    if command -v apt-get >/dev/null; then
-        packages=()
-        python3 -c 'import ensurepip' >/dev/null 2>&1 || packages+=(python3-venv)
-        for package in libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 \
-                       libxcb-xinerama0 libxcb-image0 libgl1 libegl1 libdbus-1-3 fonts-dejavu-core; do
-            dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed || packages+=("$package")
-        done
-        if (( ${#packages[@]} )); then apt_install "${packages[@]}"; fi
-    fi
     printf 'Creating Sidekick’s private Python environment...\n'
     python3 -m venv "$env_dir"
 fi
