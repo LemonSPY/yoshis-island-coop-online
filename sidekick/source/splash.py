@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QWidget
 MIN_LOADING = 3.0
 BLACK_FADE = 0.45
 LEMON_HOLD = 3.3
+SHOW_LEMON = False      # LemonSPY card turned off for now; flip to bring it back
 OUT_FADE = 0.45
 
 CREDITS = ('SplitSync by LemonSPY  ·  Native co-op built on community recompilation projects  ·  '
@@ -34,28 +35,8 @@ def ease(t):
 
 
 def draw_splitsync_logo(p, rect, phase=0.0):
-    """Placeholder mark: two halves of a ring, offset, with sync arrowheads."""
-    p.save()
-    size = min(rect.width(), rect.height())
-    center = rect.center()
-    ring = QRectF(center.x()-size*.36, center.y()-size*.36, size*.72, size*.72)
-    width = size*.13
-    spin = phase*20
-    for start, color, shift in ((90+spin, '#7be0a0', -1), (270+spin, '#ff8a7a', 1)):
-        pen = QPen(QColor(color), width, Qt.SolidLine, Qt.RoundCap)
-        p.setPen(pen)
-        p.drawArc(ring.translated(shift*size*.035, 0), int((start+14)*16), int(152*16))
-        angle = math.radians(start+14+152)
-        tip = QPointF(ring.center().x()+shift*size*.035 + math.cos(angle)*ring.width()/2,
-                      ring.center().y() - math.sin(angle)*ring.height()/2)
-        head = QPainterPath()
-        heading = angle + math.pi/2
-        for spread in (-.55, .55):
-            head.moveTo(tip)
-            head.lineTo(tip.x() - math.cos(heading+spread)*width*1.2, tip.y() + math.sin(heading+spread)*width*1.2)
-        p.setPen(QPen(QColor(color), width*.6, Qt.SolidLine, Qt.RoundCap))
-        p.drawPath(head)
-    p.restore()
+    from brand import draw_mark
+    draw_mark(p, rect, phase)
 
 
 class Splash(QWidget):
@@ -106,7 +87,11 @@ class Splash(QWidget):
         now = time.monotonic()
         if self.phase == 'loading':
             if self.ready_at is not None and (now - self.started >= MIN_LOADING or self.skip):
-                self.enter('black')
+                if SHOW_LEMON:
+                    self.enter('black')
+                else:
+                    self.enter('out')
+                    self.finished.emit()
         elif self.phase == 'black':
             if self.elapsed() >= (0.2 if self.skip else BLACK_FADE):
                 self.enter('lemon')
@@ -168,7 +153,9 @@ class Splash(QWidget):
         p.setOpacity(show)
         center = shell.center()
         logo = QRectF(center.x()-58, center.y()-150+rise, 116, 116)
-        draw_splitsync_logo(p, logo, 0 if self.reduced else math.sin(t*1.4)*.4)
+        from brand import loader_sync
+        # The logo is the loading indicator: its halves pull apart and lock back in sync.
+        draw_splitsync_logo(p, logo, 0 if (self.reduced or self.ready_at is not None) else loader_sync(t))
         title = font(58, display=True, spacing=6)
         p.setFont(title)
         p.setPen(QColor('#ffffff'))
@@ -177,12 +164,7 @@ class Splash(QWidget):
         p.setPen(QColor('#a9a6c2'))
         p.drawText(QRectF(shell.left(), logo.bottom()+82, shell.width(), 22), Qt.AlignCenter,
                    'CO-OP FOR CLASSIC GAMES')
-        ring = QRectF(center.x()-15, logo.bottom()+138, 30, 30)
-        p.setPen(QPen(alpha('#ffffff', 34), 3))
-        p.setBrush(Qt.NoBrush)
-        p.drawEllipse(ring)
-        p.setPen(QPen(QColor('#7be0a0'), 3, Qt.SolidLine, Qt.RoundCap))
-        p.drawArc(ring, int(-t*420*16) % (360*16), 110*16)
+        ring = QRectF(center.x()-15, logo.bottom()+100, 30, 30)
         p.setFont(font(12, QFont.Normal))
         p.setPen(QColor('#8f8ca8'))
         status = 'Ready' if self.ready_at is not None else self.status

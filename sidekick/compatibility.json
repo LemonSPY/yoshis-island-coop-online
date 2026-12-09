@@ -1,9 +1,23 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.5",
+    "latest": "0.3.0-preview.6",
     "minimum": "0.3.0-preview.1",
     "releases": [
+      {
+        "version": "0.3.0-preview.6",
+        "date": "2026-12-09",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2",
+          "0.3.0-preview.3",
+          "0.3.0-preview.4",
+          "0.3.0-preview.5",
+          "0.3.0-preview.6"
+        ],
+        "summary": "Patch: new SplitSync logo and app icon, shorter startup."
+      },
       {
         "version": "0.3.0-preview.5",
         "date": "2026-12-09",

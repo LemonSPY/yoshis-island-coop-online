@@ -20,6 +20,9 @@ from updater import fetch_policy, load_policy
 from session import Session
 from update_core import read_json
 
+# Testing period: check for launcher updates every 30 s (was 600). Raise again once releases settle.
+POLICY_SECONDS = 30
+
 
 HELP = r"""games | use yoshi/mario | mario-path "C:\path\SuperMarioWorldSNESRecomp.exe" | mario-rom "path" | mario-coop on/off | mario-check
 game-path "path to the selected game's native executable"
@@ -53,7 +56,7 @@ class Terminal:
         self.last_update_error = None
         self.policy = load_policy(library.root)       # last known; works offline
         self.policy_check = self.pool.submit(fetch_policy, library.root)
-        self.next_policy = time.monotonic() + 600
+        self.next_policy = time.monotonic() + POLICY_SECONDS
         self.account = Account(library)
         self.account_check = self.pool.submit(self.account.verify) if self.account.signed_in else None
 
@@ -91,7 +94,7 @@ class Terminal:
             except (OSError, ValueError):
                 pass                       # offline: keep the cached policy
         if time.monotonic() >= self.next_policy and not self.policy_check:
-            self.next_policy = time.monotonic() + 600
+            self.next_policy = time.monotonic() + POLICY_SECONDS
             self.policy_check = self.pool.submit(fetch_policy, self.library.root)
         try:
             self.vault.tick([key for key in GAMES if self.library.current(key)])

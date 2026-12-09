@@ -919,9 +919,8 @@ class Rail(QWidget):
         glow.setColorAt(1, alpha(self.accent, 0))
         p.setBrush(glow)
         p.drawEllipse(logo.adjusted(-14, -14, 14, 14))
-        p.setPen(self.accent)
-        p.setFont(font(30, display=True))
-        p.drawText(logo, Qt.AlignCenter, 'S')
+        from brand import draw_mark
+        draw_mark(p, logo.adjusted(-3, -3, 3, 3))
 
     @staticmethod
     def group(widgets):

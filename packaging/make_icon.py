@@ -1,8 +1,9 @@
-"""Render Sidekick's app icon (art/icon.png, packaging/icon.ico, packaging/icon.png).
+"""Render the SplitSync app icon (art/icon.png, packaging/icon.ico, packaging/icon.png).
 
 Run: python packaging/make_icon.py   (needs PySide6 and Pillow)
 """
 from pathlib import Path
+import sys
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QRadialGradient
 from PySide6.QtWidgets import QApplication
@@ -31,18 +32,9 @@ def render():
     p.fillPath(shape, glow)
     p.setPen(QColor(255, 255, 255, 40))
     p.drawPath(shape)
-    letter = QFont()
-    letter.setFamilies(['Segoe UI Black', 'Arial Black'])
-    letter.setWeight(QFont.Black)
-    letter.setPixelSize(640)
-    text = QPainterPath()
-    text.addText(0, 0, letter, 'S')
-    bounds = text.boundingRect()
-    text.translate(box.center().x()-bounds.center().x(), box.center().y()-bounds.center().y())
-    fill = QLinearGradient(box.topLeft(), box.bottomLeft())
-    fill.setColorAt(0, QColor('#b4f5cb'))
-    fill.setColorAt(1, QColor('#4fc47e'))
-    p.fillPath(text, fill)
+    sys.path.insert(0, str(ROOT/'sidekick'/'source'))
+    from brand import draw_mark
+    draw_mark(p, box.adjusted(110, 110, -110, -110))
     p.end()
     return image
 

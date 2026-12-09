@@ -17,6 +17,7 @@ import platform
 import shlex
 import subprocess
 import sys
+import time
 import urllib.request
 
 from library import APP_VERSION, REPO, STATE_ABI, newer
@@ -71,7 +72,7 @@ def load_policy(root):
 
 
 def fetch_policy(root, timeout=10):
-    request = urllib.request.Request(POLICY_URL, headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
+    request = urllib.request.Request(f'{POLICY_URL}?t={int(time.time())//30}', headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         data = json.loads(response.read(262144).decode('utf-8-sig'))
     if data.get('schema') != 1 or 'launcher' not in data:
