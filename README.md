@@ -11,7 +11,7 @@ Development rules and feature contracts start at [AGENTS.md](AGENTS.md). Planned
 Get the installer for your system from the newest `sidekick-v…` release on the [Releases page](https://github.com/LemonSPY/yoshis-island-coop-online/releases):
 
 - **Windows:** setup `.exe`
-- **macOS (Apple silicon):** `.dmg`
+- **macOS:** `.dmg` (`arm64` for Apple silicon, `x86_64` for Intel)
 - **Linux:** `.AppImage`
 
 Portable Windows and Linux builds are included too, and none of them need Python. Installer files still carry the old *Sidekick* name. See [packaging/RELEASE_NOTES.md](packaging/RELEASE_NOTES.md) for first-run steps.
