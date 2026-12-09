@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 
 const COOKIE = "splitsync_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 7;
+export const PASSWORD_ITERATIONS = 100_000;
 const encoder = new TextEncoder();
 
 export type User = { id: string; email: string };
@@ -42,9 +43,12 @@ export function randomSalt(): string {
   return hex(crypto.getRandomValues(new Uint8Array(16)));
 }
 
-export async function hashPassword(password: string, salt: string): Promise<string> {
+export async function hashPassword(password: string, salt: string, iterations = PASSWORD_ITERATIONS): Promise<string> {
+  if (!Number.isInteger(iterations) || iterations < 1 || iterations > PASSWORD_ITERATIONS) {
+    throw new Error("Unsupported password hash iteration count");
+  }
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: 310_000 }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations }, key, 256);
   return hex(new Uint8Array(bits));
 }
 
@@ -62,6 +66,15 @@ export function sameOrigin(request: Request): boolean {
 
 export function json(data: object, status = 200): Response {
   return Response.json(data, { status, headers: { "cache-control": "no-store" } });
+}
+
+export async function apiRoute(run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch (error) {
+    console.error("SplitSync API failure", error);
+    return json({ error: "internal_error" }, 500);
+  }
 }
 
 export async function readJson(request: Request): Promise<Record<string, unknown> | null> {

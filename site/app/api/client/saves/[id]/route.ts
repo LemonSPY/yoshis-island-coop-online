@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { clientUser, cloudSavesEnabled, database, json } from "@/lib/auth";
+import { apiRoute, clientUser, cloudSavesEnabled, database, json } from "@/lib/auth";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 type Save = { id: string; owner_id: string; game_id: string; label: string; revision: number; updated_at: number };
@@ -43,6 +43,7 @@ async function checksum(data: Uint8Array): Promise<string> {
 }
 
 export async function GET(request: Request, context: Context) {
+  return apiRoute(async () => {
   if (!cloudSavesEnabled()) return json({ error: "cloud_saves_not_ready" }, 503);
   const user = await clientUser(request);
   if (!user) return json({ error: "unauthorized" }, 401);
@@ -62,9 +63,11 @@ export async function GET(request: Request, context: Context) {
   const bytes = new Uint8Array(await object.arrayBuffer());
   if (bytes.length !== revision.size || await checksum(bytes) !== revision.checksum) return json({ error: "damaged_backup" }, 503);
   return new Response(bytes, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-save-revision": String(revision.revision), "x-sha256": revision.checksum } });
+  });
 }
 
 export async function PUT(request: Request, context: Context) {
+  return apiRoute(async () => {
   if (!cloudSavesEnabled()) return json({ error: "cloud_saves_not_ready" }, 503);
   const user = await clientUser(request);
   if (!user) return json({ error: "unauthorized" }, 401);
@@ -102,4 +105,5 @@ export async function PUT(request: Request, context: Context) {
     return json({ error: "save_write_failed" }, 503);
   }
   return json({ saveId: id, revision, checksum: actual, size: data.length, updatedAt: now });
+  });
 }

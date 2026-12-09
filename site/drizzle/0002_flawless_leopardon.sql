@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `password_iterations` integer DEFAULT 310000 NOT NULL;

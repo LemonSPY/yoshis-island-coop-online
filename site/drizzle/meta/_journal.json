@@ -15,6 +15,13 @@
       "when": 1796802026696,
       "tag": "0001_many_thunderbolt_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796804468055,
+      "tag": "0002_flawless_leopardon",
+      "breakpoints": true
     }
   ]
 }

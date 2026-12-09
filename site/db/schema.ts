@@ -5,6 +5,7 @@ export const users = sqliteTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   salt: text("salt").notNull(),
+  passwordIterations: integer("password_iterations").notNull().default(310000),
   createdAt: integer("created_at").notNull(),
 });
 
