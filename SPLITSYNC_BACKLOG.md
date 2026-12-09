@@ -201,6 +201,10 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
 
 ## Blocked, revisit later
 
+- **Sending files to friends**: the client is built (`files.py`, docs/file-sharing.md). It waits on the
+  web agent's `/api/client/files` routes (for-web issue). Then test two accounts on two PCs,
+  a file near 100 MB, an interrupted transfer and expiry before release notes call it working.
+
 - **Mods end to end** (#12): waits on the owner confirming their account with the web agent, so the owner key upload unlocks; then press *Send saved keys* and install the test package.
 - **"Forgot password?" link** (#2): waits on the web agent's password reset, which needs the user to choose an email domain/provider.
 - **Yoshi game delivery for new players** and **code signing**: user decisions.

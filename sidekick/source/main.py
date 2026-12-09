@@ -12,6 +12,7 @@ import time
 
 from account import Account, AccountError, SIGNUP_URL
 from diagnostics import run_diagnostics
+from files import FileDrops, FileError, FileShelf, SharingUnavailable, default_export_folder, describe_size, is_program
 from expansions import ExpansionError, Expansions, NeedsPackages, is_owner, pack, upload_keys
 from library import GAMES, Library, newer
 import mario_setup
@@ -30,7 +31,10 @@ game-path "path to the selected game's native executable"
 play | sign-in | rooms | host "Room name" | join "Room name"
 save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
-favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
+favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" ["email"] | friend-remove "Name" | friend-join "Name"
+friend-email "Name" "their SplitSync email"  (needed to send them files)
+files | file-add "path" | file-rename <id> "name" | file-remove <id> | file-export <id> ["folder"] | files-folder
+file-send <id> "Friend or email" | inbox | file-accept <id> | file-decline <id>  (files from friends)
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 login (opens your browser) | login-password [email] | logout | account (SplitSync account; required to play)
 whats-new | send-logs [file.zip] | mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
@@ -65,6 +69,11 @@ class Terminal:
         self.expansions = Expansions(library, self.account)
         self.catalog_check = self.pool.submit(self.expansions.refresh, True)
         self.next_catalog = time.monotonic() + 60
+        self.shelf = FileShelf(library)
+        self.drops = FileDrops(self.shelf, self.account)
+        self.inbox_check = None
+        self.next_inbox = time.monotonic() + 20
+        self.inbox_seen = set()
         self.install_inline = True        # the GUI turns this off and installs with progress itself
 
     def require_account(self):
@@ -106,6 +115,22 @@ class Terminal:
                 future.result()
             except (ExpansionError, OSError):
                 pass                       # offline: keep the last package list
+        if self.inbox_check and self.inbox_check.done():
+            future, self.inbox_check = self.inbox_check, None
+            try:
+                waiting = future.result()
+            except SharingUnavailable:
+                self.next_inbox = time.monotonic() + 1800     # not live yet: look again much later
+            except (FileError, AccountError, OSError):
+                pass                                         # offline: try again next minute
+            else:
+                new = [drop for drop in waiting if drop['id'] not in self.inbox_seen]
+                self.inbox_seen.update(drop['id'] for drop in waiting)
+                if new:
+                    self.report(f'{len(new)} new file(s) from friends are waiting. Type inbox.')
+        if time.monotonic() >= self.next_inbox and not self.inbox_check and self.account.signed_in:
+            self.next_inbox = time.monotonic() + 60
+            self.inbox_check = self.pool.submit(self.drops.inbox)
         if time.monotonic() >= self.next_catalog and not self.catalog_check:
             self.next_catalog = time.monotonic() + 60
             self.catalog_check = self.pool.submit(self.expansions.refresh, True)
@@ -284,14 +309,30 @@ class Terminal:
                 self.report(f'{name}: {room}')
             if not friends:
                 self.report('No saved friends yet.')
-        elif cmd == 'friend-add' and len(args)==2:
-            name,room = (argument.strip() for argument in args)
+        elif cmd == 'friend-add' and len(args) in (2, 3):
+            name,room = (argument.strip() for argument in args[:2])
             if not name or len(name)>40 or not room or len(room.encode('utf-8'))>20:
                 raise ValueError('Enter a friend name and a room name of up to 20 bytes.')
             friends = dict(self.library.settings.get('friend_rooms',{}))
             friends[name] = room
             self.setting('friend_rooms',friends)
+            if len(args) == 3 and args[2].strip():
+                self.execute('friend-email', [name, args[2]])
             self.report(f'Saved room for {name}.')
+        elif cmd == 'friend-email' and len(args) in (1, 2):
+            name = args[0].strip()
+            if name not in self.library.settings.get('friend_rooms', {}):
+                raise ValueError('Friend is not in your list.')
+            accounts = dict(self.library.settings.get('friend_accounts', {}))
+            email = args[1].strip() if len(args) == 2 else ''
+            if email:
+                from files import EMAIL
+                if not EMAIL.match(email):
+                    raise ValueError('Enter your friend\'s SplitSync account email.')
+                accounts[name] = email
+            else:
+                accounts.pop(name, None)
+            self.setting('friend_accounts', accounts)
         elif cmd in ('friend-remove','friend-join') and value:
             friends = dict(self.library.settings.get('friend_rooms',{}))
             if value not in friends:
@@ -300,6 +341,9 @@ class Terminal:
                 return self.execute('join',[friends[value]])
             del friends[value]
             self.setting('friend_rooms',friends)
+            accounts = dict(self.library.settings.get('friend_accounts', {}))
+            if accounts.pop(value, None) is not None:
+                self.setting('friend_accounts', accounts)
         elif cmd == 'delay' and value:
             frames = int(value)
             if not 2 <= frames <= 16:
@@ -405,6 +449,12 @@ class Terminal:
             self.report(f'{len(sent)} key(s) sent to SplitSync.' + (f' {len(pending)} waiting: {message}' if pending else ''))
         elif cmd == 'rooms':
             self.rooms()
+        elif cmd in ('files', 'files-folder', 'file-add', 'file-rename', 'file-remove', 'file-export',
+                     'file-send', 'inbox', 'file-accept', 'file-decline'):
+            try:
+                self.file_command(cmd, args, value)
+            except AccountError as error:
+                raise ValueError(str(error)) from None
         elif cmd == 'resume':
             if self.game != 'yoshi':
                 raise ValueError('Use Mario’s native save slots.')
@@ -554,6 +604,55 @@ class Terminal:
         self.report(f"Encrypted {entry['name']} {entry['version']} into {repo}. Commit catalog.json and objects/.")
         sent, pending, message = upload_keys(repo, self.account)
         self.report('Key sent to SplitSync.' if not pending else f'Key kept in keys.local.json: {message}')
+
+    def file_command(self, cmd, args, value):
+        shelf, drops = self.shelf, self.drops
+        if cmd == 'files':
+            entries = shelf.entries()
+            for entry in entries:
+                origin = f" · from {entry['from']}" if entry.get('from') else ''
+                self.report(f"{entry['id']}  {entry['name']}  ({describe_size(entry['size'])}{origin})")
+            if not entries:
+                self.report('Your file manager is empty. Add any file with: file-add "path"')
+        elif cmd == 'files-folder':
+            self.report(shelf.store)
+        elif cmd == 'file-add' and value:
+            entry = shelf.add(value)
+            self.report(f"Added {entry['name']} ({describe_size(entry['size'])}) as {entry['id']}.")
+        elif cmd == 'file-rename' and len(args) >= 2:
+            self.report('Renamed to ' + shelf.rename(args[0], ' '.join(args[1:])) + '.')
+        elif cmd == 'file-remove' and value:
+            self.report(f"Removed {shelf.remove(value)['name']} from the file manager.")
+        elif cmd == 'file-export' and args:
+            target = shelf.export(args[0], ' '.join(args[1:]) or default_export_folder())
+            self.report(f'Saved a copy to {target}')
+        elif cmd == 'file-send' and len(args) >= 2:
+            entry = shelf.get(args[0])
+            marks = set()
+
+            def progress(done, total):
+                step = done * 4 // max(total, 1)
+                if 0 < step < 4 and step not in marks:
+                    marks.add(step)
+                    self.report(f'Sending {entry["name"]}: {step * 25}%')
+            sent = drops.send(args[0], ' '.join(args[1:]), progress)
+            self.report(f"Sent {sent['name']} to {sent['to']}. They can accept it from their inbox.")
+        elif cmd == 'inbox':
+            waiting = drops.inbox()
+            self.inbox_seen.update(drop['id'] for drop in waiting)
+            for drop in waiting:
+                warn = '  (a program: only open it if you trust the sender)' if is_program(drop['name']) else ''
+                self.report(f"{drop['id']}  {drop['name']}  ({describe_size(drop['size'])}) from {drop['from']}{warn}")
+            if not waiting:
+                self.report('No files waiting from friends.')
+        elif cmd == 'file-accept' and value:
+            entry = drops.accept(value)
+            self.report(f"Added {entry['name']} from {entry['from']} to your file manager ({entry['id']}). "
+                        'It was checked but not opened.')
+        elif cmd == 'file-decline' and value:
+            self.report(f"Declined {drops.decline(value)['name']}.")
+        else:
+            raise ValueError('Unknown or incomplete command. Type help.')
 
     def mario_report(self):
         ready, problems = mario_setup.check(self.library.executable('mario'))
