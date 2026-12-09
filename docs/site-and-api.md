@@ -32,3 +32,15 @@ On 2026-12-09, the deployed Worker rejected the original 310,000-iteration PBKDF
 ## Pending operational choices
 
 Hosting is the public Sites deployment with D1 accounts and an R2 binding reserved for future save objects. The [privacy note](https://splitsync-lemonspy.devinmarr.chatgpt.site/privacy) discloses current account storage. Select email delivery, retention/quota, account deletion/export, and device-token recovery before calling the account service stable. The current launcher permits offline play for up to 30 days after sign-in. A site account is not a save backup until an upload and restore round trip passes.
+
+## Encrypted expansion delivery (site version 6)
+
+The public [expansion repository](https://github.com/devinmarrazzo-dot/cybersecurityctf) holds `catalog.json`, encrypted objects named by the ciphertext SHA-256, a Node packer, and a package verification test. The catalog is currently empty. The supplied `expansion.sfc` is the unchanged Yoshi's Island ROM, not a mod; do not publish it. A modified file or BPS patch is needed for a real Yoshi package.
+
+The site reads the repository catalog. `GET /api/client/expansions?gameId=yoshis-island` returns `{schemaVersion:1,packages:[...]}` with validated IDs, version, relative target, install kind (`copy` or `bps-patch`), optional clean-ROM `baseSha256`, launch kind (`managed` or `standalone`), sizes, encrypted and plaintext SHA-256 hashes, AES-GCM nonce/tag, and a GitHub object download URL. Cache lifetime is 60 seconds. The site does not proxy binary downloads.
+
+`POST /api/client/expansions/key` requires a bearer token and `{cipherSha256}`. It returns `{cipherSha256,algorithm:"AES-256-GCM",keyHex}` only if the package is in the live catalog and a matching key has been provisioned in the site's private `expansion_keys` D1 table. Missing keys return `503 key_unavailable`; no key is committed to the public repository. Any signed-in user can access a published key, so this is controlled delivery and integrity, not DRM.
+
+Launcher work is assigned to [issue #11](https://github.com/LemonSPY/yoshis-island-coop-online/issues/11). The client must verify the encrypted hash and size, authenticate AES-GCM, verify the plaintext hash and size, enforce path containment, and install atomically with rollback. BPS patches apply to a player's own ROM only after verifying its base hash. GUI and terminal flows need the same package options. No client source was changed by the site work.
+
+Site version 6 was deployed on 2026-12-09 from source commit `ae36cd41924bc71924a454622a16a45849b9eea2`. Local checks passed catalog 200, unauthenticated key 401, signed-in unknown package 404, type checking, and build. The live site returned an empty catalog with 200 and unauthenticated key 401; the live D1 database contains `expansion_keys`. No package install is possible until a real patch or mod and its key are published.
