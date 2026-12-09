@@ -9,6 +9,18 @@ all bosses/forms/doors, rollback state coverage, reconnects and a real two-PC
 internet session still need validation. See tests/ for measured startup results.
 The local co-op build has targeted movement, egg, recovery and save tests.
 
+## Download Sidekick
+
+Get the installer for your system from the newest `sidekick-v…` release on the
+[Releases page](https://github.com/LemonSPY/yoshis-island-coop-online/releases):
+Windows setup (`.exe`), macOS disk image (`.dmg`, Apple silicon) or Linux
+`.AppImage`. Portable Windows/Linux builds are included too. No Python needed.
+See [packaging/RELEASE_NOTES.md](packaging/RELEASE_NOTES.md) for first-run steps.
+
+Maintainers: bump `APP_VERSION` in `sidekick/source/library.py`, then push a
+tag `sidekick-v<APP_VERSION>`. `.github/workflows/release.yml` builds, smoke
+tests and publishes every platform.
+
 ## Sidekick Terminal
 
 Run `python sidekick/source/main.py` on Windows. Both existing native co-op

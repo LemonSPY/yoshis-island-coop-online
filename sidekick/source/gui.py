@@ -19,7 +19,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor, QFont, QFontMetricsF, QImage, QKeySequence, QLinearGradient,
-    QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QShortcut,
+    QIcon, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QShortcut,
 )
 from PySide6.QtWidgets import (
     QAbstractButton, QApplication, QFileDialog, QGraphicsOpacityEffect,
@@ -27,11 +27,12 @@ from PySide6.QtWidgets import (
     QSlider, QStackedLayout, QVBoxLayout, QWidget,
 )
 
-from library import GAMES, REPO, Library
+from library import APP_VERSION, GAMES, REPO, Library
 from main import Terminal, library_lock
 from paths import DATA_DIR
 
-ART = Path(__file__).resolve().parents[1]/'art'
+# Packaged builds unpack data beside the code in sys._MEIPASS.
+ART = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))/'art'
 PROJECT_URL = f'https://github.com/{REPO}'
 
 DESCRIPTIONS = {
@@ -1118,7 +1119,7 @@ class Window(QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Window)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMouseTracking(True)
-        self.setWindowTitle('Sidekick · Co-op Launcher')
+        self.setWindowTitle(f'Sidekick {APP_VERSION}')
         self.library = library
         self.controller = Terminal(library, lambda *parts: self.reported.emit(' '.join(map(str, parts))))
         self.entries = []
@@ -2061,15 +2062,28 @@ class Window(QWidget):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=DATA_DIR)
+    parser.add_argument('--smoke-test', action='store_true', help='open, render every panel, then quit (CI)')
     args = parser.parse_args()
     app = QApplication(sys.argv[:1])
     app.setApplicationName('Sidekick')
     app.setFont(font(13, QFont.Normal))
+    app.setWindowIcon(QIcon(str(ART/'icon.png')))
     try:
         library = Library(args.data)
         with library_lock(library):
             window = Window(library)
             window.show()
+            if args.smoke_test:
+                def check():
+                    for panel in (window.open_lobby, window.open_settings, window.open_setup, window.open_activity):
+                        panel()
+                        app.processEvents()
+                    if window.art.isNull() or window.grab().isNull():
+                        raise SystemExit('smoke test: rendering failed')
+                    print(f'Sidekick {APP_VERSION} smoke test passed', flush=True)
+                    window.controller.pool.shutdown(cancel_futures=True)
+                    app.exit(0)
+                QTimer.singleShot(1200, check)
             return app.exec()
     except (OSError, ValueError, RuntimeError) as error:
         QMessageBox.warning(None, 'Sidekick', str(error))

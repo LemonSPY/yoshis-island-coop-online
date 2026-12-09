@@ -1,0 +1,48 @@
+; Inno Setup script: one-click, per-user Sidekick installer (no admin prompt).
+; Build: set SIDEKICK_VERSION / SIDEKICK_NUMERIC, then ISCC packaging\windows\sidekick.iss
+#define AppVersion GetEnv("SIDEKICK_VERSION")
+#define AppNumeric GetEnv("SIDEKICK_NUMERIC")
+
+[Setup]
+AppId={{8C2F1E6B-5D4A-4B7E-9C31-2A6F0E4D7B19}
+AppName=Sidekick
+AppVersion={#AppVersion}
+AppVerName=Sidekick {#AppVersion}
+VersionInfoVersion={#AppNumeric}
+AppPublisher=LemonSPY
+AppPublisherURL=https://github.com/LemonSPY/yoshis-island-coop-online
+DefaultDirName={localappdata}\Programs\Sidekick
+DefaultGroupName=Sidekick
+DisableProgramGroupPage=yes
+DisableDirPage=yes
+DisableReadyPage=yes
+DisableWelcomePage=no
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\..\dist
+OutputBaseFilename=Sidekick-Setup-{#AppVersion}-windows-x64
+SetupIconFile=..\icon.ico
+UninstallDisplayIcon={app}\Sidekick.exe
+UninstallDisplayName=Sidekick
+WizardStyle=modern
+Compression=lzma2/max
+SolidCompression=yes
+CloseApplications=yes
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"
+
+[InstallDelete]
+; Upgrades replace the bundled runtime cleanly. User data lives in %LOCALAPPDATA%\Sidekick and is untouched.
+Type: filesandordirs; Name: "{app}\_internal"
+
+[Files]
+Source: "..\..\dist\Sidekick\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{autoprograms}\Sidekick"; Filename: "{app}\Sidekick.exe"
+Name: "{autodesktop}\Sidekick"; Filename: "{app}\Sidekick.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Sidekick.exe"; Description: "Launch Sidekick"; Flags: nowait postinstall skipifsilent

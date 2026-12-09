@@ -7,3 +7,5 @@ __pycache__/
 installed/
 userdata/
 .sidekick-env/
+build/
+dist/
