@@ -26,10 +26,32 @@ SplitSync is a portable launcher and service for supported co-op game conversion
 - Use original launcher and site artwork. Game sprites require a title-specific asset/rights check and era-consistent design.
 - Do not rewrite the two-player ports for launcher or site changes. Any game-port change requires its own scoped verification.
 
+## Working in parallel (several agents and developers)
+
+Several agents (Claude, Codex) and people work on this repo at once. These rules keep them from overwriting each other. Details and setup commands are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+1. **One task, one branch, one checkout.** Never let two agents work in the same folder. Locally, create a separate worktree per task with `tools/new-worktree.sh <owner> <topic>`. Name branches `<owner>/<topic>`: `claude/…`, `codex/…`, or a person's GitHub name.
+2. **Start from the latest `main`, merge through a pull request.** Nobody pushes to `main` directly. Before opening or updating a PR, run `git fetch origin main` and merge or rebase it into your own branch. Never rewrite someone else's branch.
+3. **Claim before you start.** Every task has a GitHub issue. Assign it or comment on it with your branch name before working. If an open PR already covers the area, coordinate there instead of starting a parallel version.
+4. **Stay in your lane.** Keep each PR to one area and small enough to review. The areas are:
+   | Area | Paths |
+   |---|---|
+   | Client (launcher GUI + terminal) | `sidekick/`, `start-sidekick.sh`, `Start Sidekick*.cmd`, `packaging/` |
+   | Legacy client | `source/` |
+   | Game ports | `native/`, `tools/yi_online_diagnostics.c` (scoped verification required, see above) |
+   | Site and service | `site/` (mirror of the Sites deployment repo; sync deliberately) |
+   | Specs and process | `docs/`, `AGENTS.md`, `CONTRIBUTING.md`, `.github/` |
+   A change that crosses areas, such as an API contract between client and site, lands the contract in `docs/` first, in its own PR.
+5. **Release files change only in a release PR.** `APP_VERSION` in `sidekick/source/library.py`, `sidekick/compatibility.json`, the `CHANGELOG.md` table and `packaging/RELEASE_NOTES.md` change only when a release is cut. Feature PRs describe their compatibility impact in the PR description; the release PR collects those notes.
+6. **Do not append progress logs to shared files.** Record status, evidence and what was not tested in the PR description and the issue. Change `SPLITSYNC_BACKLOG.md` only to add or settle a decision or dependency, in short edits.
+7. **Run `tools/check.sh` before every push.** CI runs the same checks on every PR, and a PR merges only when they pass.
+8. **Never commit local agent or tool state:** `.claude/settings.local.json`, `.codex/`, `.env*`, worktrees, build output, ROMs or saves.
+
 ## Definition of done
 
 - Code and docs agree on behavior and limitations.
 - Relevant focused tests pass with disposable saves and accounts; report what was not tested.
+- `tools/check.sh` passes and the PR's CI is green.
 - GUI and terminal expose shared supported settings consistently.
 - Release notes state client, game protocol, save format, and required/optional update compatibility.
 - The work is committed on the intended branch; publishing and production migrations have explicit evidence.

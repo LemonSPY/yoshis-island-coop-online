@@ -1,0 +1,23 @@
+# Normalize line endings so Windows and Linux/macOS contributors produce clean diffs.
+* text=auto eol=lf
+
+# Windows scripts need CRLF in the working tree.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.iss text eol=crlf
+
+# Shell scripts must stay LF.
+*.sh  text eol=lf
+
+# Binary assets
+*.png binary
+*.ico binary
+*.jpg binary
+*.gif binary
+*.sfc binary
+*.smc binary
+*.zip binary
+
+# Keep lockfile diffs out of reviews and merge noise.
+site/package-lock.json linguist-generated=true -diff

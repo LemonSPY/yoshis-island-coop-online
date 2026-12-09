@@ -9,3 +9,13 @@ userdata/
 .sidekick-env/
 build/
 dist/
+
+# Local agent and tool state (never commit)
+.claude/settings.local.json
+.claude/worktrees/
+.codex/
+.env
+.env.*
+node_modules/
+.wrangler/
+.DS_Store

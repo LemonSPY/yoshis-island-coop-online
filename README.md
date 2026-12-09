@@ -10,7 +10,8 @@ The current downloadable client still carries the **Sidekick** name. Client
 renaming and account integration are assigned to the client branch; see
 [the backlog](SPLITSYNC_BACKLOG.md). The development rules and feature
 contracts begin at [AGENTS.md](AGENTS.md), and the reviewable site source is
-in [site/](site/README.md).
+in [site/](site/README.md). To contribute (people or AI agents), follow
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Current game-port status
 

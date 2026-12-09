@@ -6,6 +6,11 @@ on:
       - start-sidekick.sh
       - sidekick/**
       - .github/workflows/startup.yml
+  pull_request:
+    paths:
+      - start-sidekick.sh
+      - sidekick/**
+      - .github/workflows/startup.yml
   workflow_dispatch:
 permissions:
   contents: read

@@ -2,6 +2,8 @@
 
 Status: site/account foundation shipped; all remaining client work is deferred to Claude. Use the current handoff at the end of this file. Earlier sections preserve the original product brief and Claude's progress record.
 
+> **How work is tracked from now on:** each task is a GitHub issue, worked on its own `<owner>/<topic>` branch and merged into `main` through a reviewed PR with passing CI (see [CONTRIBUTING.md](CONTRIBUTING.md)). Branches are no longer merged into each other directly. Progress and evidence go in the PR, not in this file. This file keeps product decisions and blocked dependencies.
+
 ## Ownership and order
 
 1. **Claude, separate branch/worktree:** commit current client changes, then implement client and game-facing items below. Keep existing two-player game ports and working saves intact.

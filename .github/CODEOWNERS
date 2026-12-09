@@ -1,0 +1,13 @@
+# Reviews requested automatically. With "Require review from Code Owners"
+# turned on in the main ruleset, these paths need an owner's approval.
+# Add teammates here as they join, e.g. "/site/ @LemonSPY @teammate".
+
+*                               @LemonSPY
+
+# Highest risk: game ports, release policy, CI and the agent contract.
+/native/                        @LemonSPY
+/sidekick/compatibility.json    @LemonSPY
+/.github/                       @LemonSPY
+/AGENTS.md                      @LemonSPY
+/docs/saves.md                  @LemonSPY
+/docs/updates.md                @LemonSPY
