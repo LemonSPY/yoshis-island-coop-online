@@ -1,6 +1,6 @@
 # SplitSync backlog and handoff
 
-Status: mixed completed work and remaining tasks. Use the current handoff at the end of this file for what is ready, deferred, or assigned to Claude. Earlier sections preserve the original product brief and Claude's progress record.
+Status: site/account foundation shipped; all remaining client work is deferred to Claude. Use the current handoff at the end of this file. Earlier sections preserve the original product brief and Claude's progress record.
 
 ## Ownership and order
 
@@ -8,7 +8,7 @@ Status: mixed completed work and remaining tasks. Use the current handoff at the
 2. **Codex, after that commit:** pull the new base; write the durable development, launch, menu, save, update, compatibility, and multiplayer design documents; rename repository and product references to SplitSync; create original logo and site styling; build the site and account foundation. Coordinate API contracts before either side implements cloud saves or login integration.
 3. **Integration:** merge one side into the other, resolve conflicts, test with disposable data and two distinct accounts, then publish only after the integrated behavior is verified. A documentation entry is not evidence that a feature works.
 
-## Do now: client work for Claude
+## Original client brief (historical; remaining work is backlogged)
 
 - Keep one portable, cross-platform source client and terminal interface. Share settings and core operations between GUI and terminal. Keep the no-packaged-EXE direction and OS-specific start scripts.
 - Add an accessible startup flow: SplitSync name, original placeholder logo and credits, a loading indicator visible for at least three seconds, fade to black, then LemonSPY logo and “By LemonSPY” card with a Game Boy-inspired text reveal, then the client. Make animation skippable or reduced-motion aware after the required startup work completes. Do not delay an actionable error behind animation.
@@ -80,7 +80,7 @@ Blocked on decisions (see "Decisions needed" below):
 - Progress-from-save calculation needs per-game save-field research; tracked in the multiplayer
   conversion docs Codex owns.
 
-## Do now: repository and site work for Codex
+## Repository and site brief (historical)
 
 - Rename the GitHub repository and client/documentation references to **SplitSync** with a clear description of portable co-op play for supported games. Preserve redirects and working launch paths where possible. Do not ship old binary releases or ROMs.
 - Write a main development rules file that applies to manual prompts and development loops. Include scope checks, stop/rethink criteria before costly work, required evidence, preservation of game ports and saves, compatibility/version gates, and a definition of done. Add focused docs for client launch, game launch, in-game menus, saves, updates, online sessions, and game conversion design.
@@ -128,9 +128,9 @@ Blocked on decisions (see "Decisions needed" below):
 - Test mixed client and game protocol versions in one lobby: lobby entry works, incompatible game launch is blocked, compatible play starts.
 - Test two independent PCs or isolated hosts with realistic latency/jitter, including reconnect, pause, death, boss transition, save/resume, and solo continuation. Record measured results and unresolved failures.
 
-## Current handoff after Sidekick preview.2 and site version 2
+## Current handoff after Sidekick preview.3 and site version 2
 
-The public site is [SplitSync](https://splitsync-lemonspy.devinmarr.chatgpt.site). Browser signup/login and native-client token login/logout are deployed. The site source and API contract are in `site/` and `docs/site-and-api.md`. Claude's preview.2 already supplies the splash, local/Documents save backups, compatibility manifest, and launcher update flow. Those completed items above are historical scope, not new work requests.
+The public site is [SplitSync](https://splitsync-lemonspy.devinmarr.chatgpt.site). Browser signup/login and native-client token login/logout are deployed. The site source and API contract are in `site/` and `docs/site-and-api.md`. Claude's preview releases already supply the splash, local/Documents save backups, compatibility manifest, and launcher update flow. Those completed items above are historical scope, not new work requests. Do not start client work in the site/repo handoff; Claude owns the client backlog below.
 
 ### Claude: client work only
 
@@ -143,6 +143,7 @@ The public site is [SplitSync](https://splitsync-lemonspy.devinmarr.chatgpt.site
 
 ### Site and service work deferred
 
+- Rename the GitHub repository to `SplitSync` and set its description to portable online co-op play for supported games. The linked GitHub app does not expose repository administration, and authenticated Chrome was unavailable to this chat. After rename, update hard-coded repository URLs in the client and site, preserving the old redirect until clients migrate.
 - Resolve the production-style local preview stall on cloud-save download. `scripts/smoke-cloud-api.mjs` exercises upload, ownership, revision conflicts, and restore; keep `SPLITSYNC_CLOUD_ENABLED` unset until that test passes against a deployed Worker and a real client restore. Add retention, quota, interruption, and corruption tests before enabling it.
 - Shared saves and friend invites are explicitly deferred. Later: one authoritative timeline, invite/accept/revoke, expected-revision writes, solo continuation, and conflict UI. Require verified identities or a secure one-time invite flow.
 - Add email verification and password reset, self-service account export/deletion, stronger signup abuse limits, and token management/revocation UI before calling accounts stable.
