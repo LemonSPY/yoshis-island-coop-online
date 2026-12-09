@@ -13,6 +13,7 @@ import time
 from diagnostics import run_diagnostics
 from library import GAMES, Library, newer
 from paths import DATA_DIR
+from saves import SaveVault
 from session import Session
 from update_core import read_json
 
@@ -24,6 +25,7 @@ save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
 delay 2-16 | fps on/off | auto-update on/off | live-update on/off | settings
+backup | backups | restore <backup id>
 update | launcher-update | status | help | quit"""
 
 
@@ -42,6 +44,7 @@ class Terminal:
         self.next_check = time.monotonic() + 60
         self.restart = False
         self.last_log = self.session.folder / 'game.log' if self.session else None
+        self.vault = SaveVault(library, report)
 
     def idle(self):
         if self.session:
@@ -62,6 +65,10 @@ class Terminal:
         self.update = self.pool.submit(prepare)
 
     def tick(self):
+        try:
+            self.vault.tick([key for key in GAMES if self.library.current(key)])
+        except (OSError, ValueError) as error:
+            self.report(f'Save backup check failed: {error}')
         if self.room_check and self.room_check.done():
             future, self.room_check = self.room_check, None
             self.show_rooms(future.result()[0])
@@ -104,6 +111,7 @@ class Terminal:
                     self.staged = None
                     self.report('Waiting for both players to finish preparing the update.')
         if self.staged and not self.session:
+            self.vault.snapshot('yoshi', 'pre-update')
             current = self.library.activate(*self.staged)
             self.staged = None
             self.report('Installed Yoshi', current.name)
@@ -285,6 +293,20 @@ class Terminal:
             if current:
                 self.report(current/'saves')
             self.report(self.library.game_root(self.game)/'checkpoints')
+        elif cmd == 'backup':
+            self.vault.snapshot(value if value in GAMES else self.game, 'manual')
+        elif cmd == 'backups':
+            game = value if value in GAMES else self.game
+            entries = self.vault.listing(game)
+            for entry in entries:
+                self.report(self.vault.describe(entry))
+            if not entries:
+                self.report('No backups yet. They are made automatically whenever saves change.')
+            self.report(f'App copies: {self.vault.local_root/game}')
+            self.report(f'Documents copies: {self.vault.mirror_root/game}')
+        elif cmd == 'restore' and value:
+            self.idle()
+            self.vault.restore(self.game, value)
         elif cmd == 'log' and self.last_log:
             self.report(self.last_log)
         elif cmd == 'update':

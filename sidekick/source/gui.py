@@ -2014,6 +2014,10 @@ class Window(QWidget):
                                   lambda: pick('rom', 'Choose your USA 1.0 Yoshi ROM')))
         layout.addWidget(self.row('Import legacy launcher', 'Copy an older YoshiCoopClient install', None, 'exit',
                                   lambda: pick('import', 'Choose the old launcher folder', True)))
+        self.section(layout, 'Saves')
+        latest = self.controller.vault.latest(game)
+        layout.addWidget(self.row('Save backups', 'Last backup ' + self.when(latest) if latest else
+                                  'Made automatically whenever saves change', None, 'save', self.open_backups))
         self.section(layout, 'Online')
         layout.addWidget(self.row('Game service sign-in', 'Opens the port’s own sign-in screen', None, 'user',
                                   lambda: self.run('sign-in') and self.drawer.close_drawer()))
@@ -2022,6 +2026,52 @@ class Window(QWidget):
         layout.addStretch()
         self.drawer.show_page('setup', 'Game setup', page)
         self.refresh()
+
+    @staticmethod
+    def when(entry):
+        return datetime.fromisoformat(entry['created']).astimezone().strftime('%b %d, %H:%M')
+
+    def open_backups(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        game = self.controller.game
+        vault = self.controller.vault
+        page, layout = self.page_layout()
+        note = QLabel('Every change to your saves is copied here and to Documents/SplitSync. '
+                      'Restoring backs up your current saves first.')
+        note.setObjectName('muted')
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        actions = QHBoxLayout()
+        actions.addWidget(Button('Back up now', 'save', 'accent', 38,
+                                 lambda: (self.run('backup'), self.open_backups())))
+        actions.addWidget(Button('Open folder', 'folder', 'glass', 38, lambda: QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str((vault.mirror_root/game) if (vault.mirror_root/game).is_dir() else vault.mirror_root)))))
+        layout.addLayout(actions)
+        self.section(layout, f'{GAMES[game]["title"]} backups')
+        entries = vault.listing(game)
+        if not entries:
+            empty = QLabel('No backups yet.')
+            empty.setObjectName('muted')
+            layout.addWidget(empty)
+        labels = {'auto': 'Saved in game', 'manual': 'Backed up by you', 'pre-update': 'Before an update',
+                  'pre-restore': 'Before a restore'}
+        for entry in entries[:25]:
+            places = ' + '.join('Documents' if key == 'documents' else 'App' for key in sorted(entry['locations']))
+            restore = Button('Restore', 'resume', 'glass', 30,
+                             lambda snap=entry['id']: self.confirm_restore(snap))
+            restore.setEnabled(self.controller.session is None)
+            layout.addWidget(self.row(f"{self.when(entry)} · {labels.get(entry['reason'], entry['reason'])}",
+                                      f"{len(entry['files'])} files · {entry.get('game_version') or 'unknown build'} · {places}",
+                                      restore))
+        layout.addStretch()
+        self.drawer.show_page('setup', 'Save backups', page, back=self.open_setup)
+
+    def confirm_restore(self, snap):
+        answer = QMessageBox.question(self, 'Restore saves',
+                                      'Replace your current saves with this backup? Your current saves are backed up first.')
+        if answer == QMessageBox.Yes and self.run('restore', snap):
+            self.open_backups()
 
     def open_activity(self):
         page, layout = self.page_layout()
