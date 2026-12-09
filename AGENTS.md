@@ -16,6 +16,10 @@ SplitSync is a portable launcher and service for supported co-op game conversion
   API or contract involved, and how to verify it.
 - `site/` here is a reviewable mirror of the hosted site. Claude updates it on request from the
   web agent; the web agent never edits it directly.
+- **Every client change players can notice (look, behavior, flows, names, requirements; above all
+  larger features) gets a `for-web` issue when it ships.** It carries the patch notes and lists what
+  the site must change to match: screenshots and images, logo/branding assets, docs and help text,
+  download or account instructions. Attach or link any new assets in the repository.
 - The user can override any of this directly.
 
 ## Before implementing a request
