@@ -29,6 +29,9 @@ SplitSync is a portable launcher and service for supported co-op game conversion
 - **Say when it's live.** The web agent comments "shipped" with the deploy or commit, then swaps
   `web-working` for `web-shipped`. Claude then verifies the change against the live site, builds
   the client side, and closes the issue or comments with what's still missing.
+- **Don't stall on a blocked item.** If something can't be built yet because it waits on the web agent,
+  the user or a decision, note the blocker once in `SPLITSYNC_BACKLOG.md` ("Blocked, revisit later")
+  and move on to the next buildable item. Come back to it when the blocker clears.
 - Claude checks issues about every 20 minutes during working hours. A client release always ships
   with its `for-web` patch-notes issue. Claude never redoes or overrides web-agent work. If
   something on the site looks wrong, Claude says so in the issue.

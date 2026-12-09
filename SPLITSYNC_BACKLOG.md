@@ -198,3 +198,9 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
 6. Later: macOS Intel build, code signing (cost decision), progress-from-save, host 2x/4x speed
    (native netplay work).
 
+
+## Blocked, revisit later
+
+- **Mods end to end** (#12): waits on the owner confirming their account with the web agent, so the owner key upload unlocks; then press *Send saved keys* and install the test package.
+- **"Forgot password?" link** (#2): waits on the web agent's password reset, which needs the user to choose an email domain/provider.
+- **Yoshi game delivery for new players** and **code signing**: user decisions.
