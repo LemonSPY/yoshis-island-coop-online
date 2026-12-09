@@ -1,73 +1,101 @@
 # File manager and sending files to friends
 
-**Status:** the local file manager is built (GUI and terminal) and tested. Sending
-and receiving are built in the client against the service contract below and
-tested only against a local stand-in. **The SplitSync service does not offer
-these endpoints yet.** Until it does, the client says "Sending files to friends
-isn't live on the SplitSync service yet" and keeps working.
+**Status:** built in the launcher (GUI and terminal) and tested end to end across two simulated home
+routers (see Testing). It needs the small **mailbox** on the SplitSync site
+([issue #24](https://github.com/LemonSPY/yoshis-island-coop-online/issues/24)). Until that is live, sending
+says "isn't live on the SplitSync service yet" and the local file manager works normally.
 
 ## File manager (local)
 
-- Players add **any file from their PC** (GUI: *Files* in the left rail → *Add files*;
-  terminal: `file-add "path"`). SplitSync copies the file into `<data>/files/store/<id>/`.
-  The original is never moved or changed.
-- Each entry records name, size, SHA-256, date added and, for received files, the
-  sender's email. The index is `<data>/files/index.json`, written atomically.
-- Actions: rename, remove (deletes only SplitSync's copy), *Save a copy to…* (never
-  overwrites; adds ` (2)`), open folder. Export and send re-check the SHA-256 and
-  refuse a damaged copy.
-- File names are cleaned so they work on Windows, macOS and Linux. They cannot
-  contain path separators or reserved device names.
-- Limit: 4 GB per file in the file manager.
-- The file manager is separate from game saves, save backups and game installs.
-  It never writes into a game folder.
+- Players add **any file from their PC** (GUI: *Files* in the left rail → *Add files*; terminal:
+  `file-add "path"`). SplitSync copies it into `<data>/files/store/<id>/`; the original is never moved or changed.
+- Each entry records name, size, SHA-256, date added and, for received files, the sender's email
+  (`<data>/files/index.json`, written atomically).
+- Rename, remove (SplitSync's copy only), *Save a copy to…* (never overwrites; adds ` (2)`), open folder.
+  Export and send re-check the SHA-256 and refuse a damaged copy. Limit: 4 GB per file.
+- File names are cleaned to work on Windows, macOS and Linux. The file manager never writes into a game
+  folder and is separate from saves and backups.
 
-## Sending to friends
+## Sending to friends: peer to peer, no port forwarding
 
-- Friends are the saved friends in *Lobby → Friends*. Sending needs the friend's
-  **SplitSync account email** (new optional field; terminal `friend-email "Name" "email"`
-  or `friend-add "Name" "Room" "email"`). Players can also send to any account email.
-- GUI: the send button on a friend in *Lobby → Friends* (pick a stored file or add one
-  from the PC), or the send button on a file in *Files*. Terminal: `file-send <id> "Friend or email"`.
-- The recipient sees the file in *Files → From friends* (terminal `inbox`). Nothing downloads
-  until they choose *Accept* (`file-accept <id>`). They can decline it instead (`file-decline <id>`).
-  The launcher checks the inbox once a minute while signed in and says when new files arrive.
-- An accepted file is downloaded to `<data>/files/incoming`, checked against the announced
-  size and SHA-256, then moved into the file manager. A mismatch is thrown away and the
-  file stays in the inbox so it can be retried. SplitSync never opens or runs a received
-  file. Programs and scripts carry a warning, and accepting one asks for confirmation.
-- **Game ROM images cannot be sent.** This covers SNES ROM file types (`.sfc .smc .swc .fig
-  .sfx .bs`) and any file matching a supported game's clean ROM, with or without a
-  copier header, whatever its name. Each player supplies their own ROM. The service should
-  enforce the same check (`file_blocked`).
-- Limit: 100 MB per sent file. Files expire after 7 days if not accepted.
-- Sending does not touch saves, game builds or the co-op protocol. It is not a save-sharing
-  feature: shared saves follow [saves.md](saves.md) and remain deferred.
+- Friends are the saved friends in *Lobby → Friends*, with their **SplitSync account email** (optional field;
+  terminal `friend-email "Name" "email"` or `friend-add "Name" "Room" "email"`). Players can also send to
+  any account email.
+- GUI: the send button on a friend in *Lobby → Friends*, or on a file in *Files*. Terminal:
+  `file-send <id> "Friend or email"`. Progress and actions: *Files → Transfers*, terminal `transfers`,
+  `file-accept`, `file-decline`, `file-cancel`, `file-clear`.
 
-## Service contract (proposed; site work requested from the web agent)
+How it works:
 
-Bearer token from the client sign-in on every call. JSON errors use `{ "error": code }`.
+1. The sender's launcher reads the file into pieces (1 MB, larger for big files so there are at most 512),
+   and posts an **offer** to the friend's account mailbox: name, size, SHA-256 and the piece checksums.
+2. The friend sees it under *Transfers* and accepts or declines. Nothing downloads before they accept.
+3. To connect, each launcher asks a public STUN server (default `stun.l.google.com:19302`, free) how it
+   looks from the internet. They swap those addresses and a one-time X25519 key through the mailbox, then
+   both send to each other at once (ICE, via the `aioice` package). Ordinary home routers let that through
+   without any open or forwarded port.
+4. The file goes **directly** between the two PCs, encrypted with AES-256-GCM. The receiver checks every
+   piece against its checksum, then the whole file against its SHA-256, before it appears in *My files*.
+   Received files are never opened or run. Programs carry a warning and need confirmation.
+
+Interruptions:
+
+- Every verified piece is written to `<data>/files/transfers/in/<id>/data.partial`, and the list of done pieces
+  to `state.json`, before the next one. Lost Wi-Fi, a crash, or closing either launcher keeps all finished pieces.
+- When both launchers are open again, the receiver reconnects automatically (it retries every 20 s; once
+  it has failed 3 times in a row, every 60 s) and asks only for the missing pieces. The sender keeps its
+  outgoing list on disk and answers again after a restart.
+- Offers and unfinished transfers expire after 7 days. Declining or stopping deletes the partial file.
+
+Limits, said plainly:
+
+- Both launchers must be open at the same time for data to move. There is no relay and no server copy.
+- If **both** players are behind strict ("symmetric") NAT, which is common on some mobile, university and
+  carrier-shared connections, or UDP is blocked, no direct path exists. The transfer stays waiting and
+  says "Can't connect directly…". Most home connections work.
+- The STUN server can be changed with the `SPLITSYNC_STUN` environment variable (`host:port`, or `none`).
+
+## Blocked files: `sidekick/file-rules.json`
+
+One config file, shipped with the launcher:
+
+- `blocked_extensions`: file types that can't be sent (now the SNES ROM types `.sfc .smc .swc .fig .sfx .bs`).
+- `blocked_sha256`: whole-file SHA-256 checksums that can't be sent, with a label (now the clean Yoshi's Island
+  and Super Mario World ROMs). A file with a 512-byte copier header is checked with and without it.
+- `blocked_message`: what the player is told.
+- `warn_extensions`: programs and scripts that show a warning before accepting.
+
+To block more, add to the lists and ship the next launcher. Both sides check: the sender refuses to offer
+a blocked file, and the receiver automatically declines a blocked offer.
+
+## Mailbox contract (site; requested in issue #24)
+
+Small JSON messages between accounts; never file data. Bearer token on every call.
 
 | Call | Purpose |
 |---|---|
-| `POST /api/client/files` `{to, name, size, sha256}` | Create a drop for the account with email `to`. 201 `{id, expiresAt}`. Errors: `recipient_not_found` (404), `recipient_is_sender` (400), `file_too_large` (413, over 100 MB), `quota_exceeded` (429), `rate_limited` (429), `file_blocked` (422). |
-| `PUT /api/client/files/{id}/content` | Raw bytes (`application/octet-stream`, `Content-Length` = size). Sender only. The server verifies size and SHA-256 (`hash_mismatch`, 422). The drop appears in the recipient's inbox only after this succeeds. |
-| `GET /api/client/files/inbox` | `{files: [{id, name, size, sha256, from: {email}, sentAt, expiresAt}]}`: complete, unexpired drops for the caller. |
-| `GET /api/client/files/{id}/content` | Recipient only. The raw bytes. |
-| `DELETE /api/client/files/{id}` | Sender (cancel) or recipient (after accept, or decline). Deletes the object. `drop_not_found` (404) when gone. |
+| `POST /api/client/mailbox` `{to, kind, body, ttlSeconds}` | Leave a message for the account with email `to`. `body` is a JSON object of at most 64 KB; `ttlSeconds` at most 604800 (7 days). Errors: `recipient_not_found` 404, `rate_limited` 429. |
+| `GET /api/client/mailbox` | `{messages: [{id, from: {email}, kind, body}]}`: unexpired messages for the caller, oldest first. |
+| `POST /api/client/mailbox/ack` `{ids}` | Delete those messages (only the caller's own). |
 
-- While the feature is off, every route returns `503 {"error":"file_sharing_not_ready"}`. The
-  client treats that, or a plain 404 with no code, as "not live yet".
-- Storage: R2 object per drop, deleted on accept, decline, cancel or expiry (7 days). Count
-  pending drops against a per-sender quota. Account deletion removes the account's sent and
-  received drops (see issue #20).
-- The sender learns whether an email has an account (`recipient_not_found`). If that is not
-  acceptable, the service may instead accept silently and drop the file. The client handles both.
+While it is off, return `503 {"error":"mailbox_not_ready"}`; a bare 404 is treated the same. Message kinds used
+by the launcher: `file-offer`, `file-answer`, `file-cancel`, `file-done`, `p2p-connect`, `p2p-answer`.
 
-## Not tested
+Request volume: an open launcher checks the mailbox every 45 s. It checks every 10 s while a file it sent
+waits to be accepted or finished. Every 1.5–3 s while connecting or sending. A 24 MB test transfer moved
+under 100 KB through the mailbox.
 
-- Any real upload or download: the service routes do not exist yet. Tests use a local stand-in
-  (`sidekick/source/test_files.py`): round trip, corrupt download, decline, refusals
-  (self, unknown account, friend without email, ROM by extension and by hash, size), service not
-  live and offline.
-- Two real accounts on two PCs, large files near the limit, interrupted transfers, expiry.
+## Testing
+
+- `test_files.py` (15 tests, two real engines in one process over localhost, mailbox stand-in): file manager,
+  rules config (including adding a new rule), send → accept → verified file, receiver closes mid-transfer
+  and resumes, sender closes mid-transfer and resumes, decline, cancel, refusals (yourself, friend without
+  email, ROM, unknown account), receiver auto-declines a blocked offer, mailbox not live, terminal commands.
+- `test_nat.py` (opt-in: `SPLITSYNC_NAT_TEST=1`, Linux, root): two PCs behind two NAT routers that drop all
+  unsolicited inbound traffic, a 40 Mbit/s link with 15 ms delay and 0.3% loss, own STUN server. A 24 MB file
+  connected directly in about 2 s, then survived the receiver's network going down for 8 s, the receiver's
+  launcher being killed and reopened, and the sender's launcher being killed and reopened. The file matched;
+  the mailbox carried under 100 KB. With symmetric NAT on both routers it reports "Can't connect directly"
+  and keeps the transfer.
+- **Not tested:** real internet with the public STUN server, real routers and ISPs, Windows and macOS
+  networking, the live site mailbox (not deployed), files near 4 GB.

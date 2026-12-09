@@ -35,7 +35,7 @@ from library import APP_VERSION, GAMES, REPO, Library
 from main import Terminal, library_lock
 from expansions import GAME_IDS, ExpansionError, NeedsPackages, is_owner, pack, upload_keys
 from paths import DATA_DIR
-from files import MAX_SEND, FileError, SharingUnavailable, describe_size, is_program
+from files import FileError, describe_size, is_program
 
 # Packaged builds unpack data beside the code in sys._MEIPASS.
 ART = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))/'art'
@@ -2133,6 +2133,7 @@ class Window(QWidget):
         if not self.controller.account.signed_in and not self.signin.isVisible():
             self.signin.open('Your sign-in has ended. Sign in again to keep playing.'
                              if self.library.settings.get('last_account_email') else '')
+        self.refresh_transfers()
         self.refresh()
 
     def sign_out(self):
@@ -2462,36 +2463,27 @@ class Window(QWidget):
         elif self.drawer.isVisible() and self.drawer.kind == 'files':
             self.open_files(self.file_tab)
 
-    def progress_reporter(self, verb, name):
-        marks = set()
-
-        def progress(done, total):
-            step = done * 4 // max(total, 1)
-            if 0 < step < 4 and step not in marks:
-                marks.add(step)
-                self.reported.emit(f'{verb} {name}: {step * 25}%')
-        return progress
-
     def open_files(self, tab=None):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
-        tab = tab if tab in ('mine', 'inbox') else self.file_tab
+        tab = tab if tab in ('mine', 'transfers') else self.file_tab
         self.file_tab = tab
-        shelf, drops = self.controller.shelf, self.controller.drops
+        shelf, transfers = self.controller.shelf, self.controller.transfers
         page, layout = self.page_layout()
-        waiting = len(drops.waiting)
+        incoming, outgoing = transfers.incoming(), transfers.outgoing()
+        waiting = sum(1 for item in incoming if item['status'] == 'offered')
         tabs = Segmented([('mine', 'MY FILES', None),
-                          ('inbox', f'FROM FRIENDS ({waiting})' if waiting else 'FROM FRIENDS', None)], tab, 36)
+                          ('transfers', f'TRANSFERS ({waiting} NEW)' if waiting else 'TRANSFERS', None)], tab, 36)
         tabs.accent = QColor(THEMES[self.shown_game]['accent'])
         tabs.changed.connect(lambda key: (tabs.set_current(key), QTimer.singleShot(200, lambda: self.open_files(key))))
         layout.addWidget(tabs)
         if self.file_busy:
-            busy = QLabel('Working on a file… progress shows in Activity.')
+            busy = QLabel('Working on a file…')
             busy.setObjectName('muted')
             layout.addWidget(busy)
         if tab == 'mine':
             note = QLabel('Add any file from this PC. SplitSync keeps its own copy; your original stays where it is. '
-                          f'Send files up to {describe_size(MAX_SEND)} to friends from here or from Lobby → Friends.')
+                          'Send files straight to friends from here or from Lobby → Friends.')
             note.setObjectName('muted')
             note.setWordWrap(True)
             layout.addWidget(note)
@@ -2527,47 +2519,103 @@ class Window(QWidget):
                 layout.addWidget(self.row(entry['name'], f"{describe_size(entry['size'])} · {origin} {added}",
                                           trailing, 'file'))
         else:
-            head = QHBoxLayout()
-            label = QLabel('Files friends sent to your SplitSync account')
-            label.setObjectName('rowTitle')
-            label.setWordWrap(True)
-            head.addWidget(label, 1)
-            head.addWidget(Button('Refresh', 'refresh', 'chip', 30, self.refresh_inbox))
-            layout.addLayout(head)
-            note = QLabel('Nothing downloads until you accept it. Accepted files are checked and kept in My files; '
-                          'SplitSync never opens or runs them.')
+            note = QLabel('Files go straight between your PCs; no ports to open. Nothing downloads until you accept '
+                          'it, and an interrupted transfer carries on when both launchers are open again. '
+                          'SplitSync never opens or runs received files.')
             note.setObjectName('muted')
             note.setWordWrap(True)
             layout.addWidget(note)
-            if drops.unavailable:
-                empty = QLabel("Sending files to friends isn't live on the SplitSync service yet.")
-            elif not drops.waiting:
-                empty = QLabel('Nothing waiting. Refresh to check again.')
-            else:
-                empty = None
-            if empty:
+            if transfers.unavailable:
+                warn = QLabel("Sending files to friends isn't live on the SplitSync service yet.")
+                warn.setObjectName('muted')
+                warn.setWordWrap(True)
+                layout.addWidget(warn)
+            self.section(layout, 'From friends')
+            if not incoming:
+                empty = QLabel('Nothing yet.')
                 empty.setObjectName('muted')
-                empty.setWordWrap(True)
-                empty.setAlignment(Qt.AlignCenter)
-                empty.setMinimumHeight(60)
                 layout.addWidget(empty)
-            for drop in drops.waiting:
-                trailing = QWidget()
-                buttons = QHBoxLayout(trailing)
-                buttons.setContentsMargins(0, 0, 0, 0)
-                buttons.setSpacing(4)
-                accept = Button('Accept', None, 'accent', 30, lambda d=drop: self.accept_drop(d))
-                accept.setEnabled(not self.file_busy)
-                buttons.addWidget(accept)
-                decline = Button(icon='close', kind='ghost', height=30, action=lambda d=drop: self.decline_drop(d))
-                decline.setToolTip('Decline')
-                buttons.addWidget(decline)
-                warn = '  ·  a program: only open it if you trust the sender' if is_program(drop['name']) else ''
-                layout.addWidget(self.row(drop['name'], f"{describe_size(drop['size'])} from {drop['from']}{warn}",
-                                          trailing, 'inbox'))
+            for item in incoming:
+                layout.addWidget(self.transfer_row(item, incoming=True))
+            self.section(layout, 'Sent by you')
+            if not outgoing:
+                empty = QLabel('Nothing yet.')
+                empty.setObjectName('muted')
+                layout.addWidget(empty)
+            for item in outgoing:
+                layout.addWidget(self.transfer_row(item, incoming=False))
         layout.addStretch()
+        self.files_signature = self.transfer_signature()
         self.drawer.show_page('files', 'Files', page)
         self.refresh()
+
+    STATUS = {'offered': 'Waiting for you', 'accepted': 'Downloading', 'sending': 'Sending', 'preparing': 'Preparing',
+              'done': 'Done', 'declined': 'Declined', 'cancelled': 'Cancelled', 'expired': 'Expired',
+              'failed': 'Not sent'}
+
+    def transfer_row(self, item, incoming):
+        transfers = self.controller.transfers
+        who = transfers.friend_name(item['from'] if incoming else item['to'])
+        trailing = QWidget()
+        buttons = QHBoxLayout(trailing)
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(4)
+        status = item['status']
+        if incoming and status == 'offered':
+            buttons.addWidget(Button('Accept', None, 'accent', 30, lambda i=item: self.accept_transfer(i)))
+        active = status in (('offered', 'accepted') if incoming else ('preparing', 'offered', 'accepted', 'sending'))
+        close = Button(icon='close', kind='ghost', height=30, action=lambda i=item: self.stop_transfer(i, incoming))
+        close.setToolTip(('Decline' if status == 'offered' else 'Stop and delete the partial file') if incoming and active
+                         else 'Stop sending' if active else 'Remove from this list')
+        buttons.addWidget(close)
+        label = 'Offered' if status == 'offered' and not incoming else self.STATUS.get(status, status)
+        if status in ('accepted', 'sending') and item['size']:
+            label += f" {item.get('done', 0) * 100 // item['size']}%"
+        extra = f" · {item['note']}" if item.get('note') and status not in ('done',) else ''
+        warn = ' · a program: only open it if you trust the sender' if incoming and is_program(item['name']) else ''
+        direction = f'from {who}' if incoming else f'to {who}'
+        return self.row(item['name'], f"{describe_size(item['size'])} {direction} · {label}{extra}{warn}",
+                        trailing, 'inbox' if incoming else 'send')
+
+    def transfer_signature(self):
+        transfers = self.controller.transfers
+        return repr([(i['id'], i['status'], i.get('done', 0) * 50 // max(i['size'], 1), i.get('note'))
+                     for i in transfers.incoming() + transfers.outgoing()]) + repr(transfers.unavailable)
+
+    def refresh_transfers(self):
+        """Redraw the Transfers tab when something changed (called from tick)."""
+        if not (self.drawer.isVisible() and self.drawer.kind == 'files' and self.file_tab == 'transfers'):
+            return
+        if time.monotonic() - getattr(self, 'files_drawn', 0) < 1.0:
+            return
+        self.files_drawn = time.monotonic()
+        if self.transfer_signature() != getattr(self, 'files_signature', None):
+            scroll = self.drawer.scroll.verticalScrollBar().value()
+            self.open_files('transfers')
+            QTimer.singleShot(0, lambda: self.drawer.scroll.verticalScrollBar().setValue(scroll))
+
+    def accept_transfer(self, item):
+        if is_program(item['name']):
+            answer = QMessageBox.question(self, 'Accept a program', f'{item["name"]} is a program or script. '
+                                          'Only accept it if you trust the sender. Accept it?')
+            if answer != QMessageBox.Yes:
+                return
+        self.run('file-accept', item['id'])
+        self.open_files('transfers')
+
+    def stop_transfer(self, item, incoming):
+        status = item['status']
+        if incoming and status in ('offered', 'accepted'):
+            question = ('Decline {name}?' if status == 'offered'
+                        else 'Stop downloading {name}? The part already downloaded is deleted.').format(name=item['name'])
+            if QMessageBox.question(self, 'Files', question) == QMessageBox.Yes:
+                self.run('file-decline', item['id'])
+        elif not incoming and status in ('preparing', 'offered', 'accepted', 'sending'):
+            if QMessageBox.question(self, 'Files', f'Stop sending {item["name"]}?') == QMessageBox.Yes:
+                self.run('file-cancel', item['id'])
+        else:
+            self.run('file-clear', item['id'])
+        self.open_files('transfers')
 
     def add_files(self):
         paths = QFileDialog.getOpenFileNames(self, 'Add files to SplitSync', str(Path.home()), 'Any file (*)')[0]
@@ -2597,7 +2645,7 @@ class Window(QWidget):
             self.open_files('mine')
 
     def open_send(self, entry_id, friend=None):
-        """Choose who gets a file: a saved friend with an email, or any SplitSync email."""
+        """Choose who gets a file: a lobby friend with an email, or any SplitSync email."""
         try:
             entry = self.controller.shelf.get(entry_id)
         except FileError as error:
@@ -2607,12 +2655,7 @@ class Window(QWidget):
         emails = settings.get('friend_accounts', {})
         page, layout = self.page_layout()
         layout.addWidget(self.row(entry['name'], describe_size(entry['size']), None, 'file'))
-        if entry['size'] > MAX_SEND:
-            warn = QLabel(f'Friends can be sent files up to {describe_size(MAX_SEND)}.')
-            warn.setObjectName('muted')
-            warn.setWordWrap(True)
-            layout.addWidget(warn)
-        self.section(layout, 'Friends')
+        self.section(layout, 'Friends in your lobby')
         friends = [name for name in settings.get('friend_rooms', {}) if name in emails]
         if not friends:
             empty = QLabel('No friends with a SplitSync email yet. Add one in Lobby → Friends, or type an email below.')
@@ -2631,8 +2674,9 @@ class Window(QWidget):
         go = Button('Send', 'send', 'glass', 40, lambda: self.send_file(entry, mail.text().strip()))
         mail.returnPressed.connect(go.click)
         layout.addWidget(go)
-        note = QLabel('Your friend must accept the file. Files wait on SplitSync for up to 7 days, then expire. '
-                      'Game ROMs cannot be sent.')
+        note = QLabel('Sent directly to their PC, no ports to open. They accept it first, and it carries on after '
+                      'interruptions while both launchers are open. Offers expire after 7 days. Game ROMs '
+                      'cannot be sent.')
         note.setObjectName('muted')
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -2640,22 +2684,20 @@ class Window(QWidget):
         back = (lambda: self.open_lobby('friends')) if friend else (lambda: self.open_files('mine'))
         self.drawer.show_page('files', 'Send a file', page, back=back)
 
-    def send_file(self, entry, who):
+    def send_file(self, entry, who, after=None):
         if not who:
             return
-        drops = self.controller.drops
+        transfers = self.controller.transfers
         try:
-            drops.check_sendable(entry)
-            drops.recipient(who)
+            transfers.recipient(who)
         except FileError as error:
             self.report(str(error))
             return
-        progress = self.progress_reporter('Sending', entry['name'])
 
         def work():
-            sent = drops.send(entry['id'], who, progress)
-            return f"Sent {sent['name']} to {sent['to']}. They can accept it in Files → From friends."
-        self.file_job(work, lambda: self.open_files('mine'))
+            sent = transfers.send(entry['id'], who)     # checks the file, so off the UI thread
+            return f"Offering {sent['name']} to {transfers.friend_name(sent['to'])}. It sends once they accept."
+        self.file_job(work, after or (lambda: self.open_files('transfers')))
 
     def pick_file_for(self, friend):
         """Lobby → Friends → Send: make sure we know their account, then choose a file."""
@@ -2679,7 +2721,7 @@ class Window(QWidget):
             layout.addWidget(empty)
         for entry in entries:
             button = Button('Send', 'send', 'glass', 30, lambda e=entry: self.send_file(e, friend))
-            button.setEnabled(not self.file_busy and entry['size'] <= MAX_SEND)
+            button.setEnabled(not self.file_busy)
             layout.addWidget(self.row(entry['name'], describe_size(entry['size']), button, 'file'))
         layout.addStretch()
         self.drawer.show_page('lobby', f'Send to {friend}', page, back=lambda: self.open_lobby('friends'))
@@ -2688,43 +2730,13 @@ class Window(QWidget):
         path = QFileDialog.getOpenFileName(self, f'Send {friend} a file', str(Path.home()), 'Any file (*)')[0]
         if not path:
             return
-        drops = self.controller.drops
-        progress = self.progress_reporter('Sending', Path(path).name)
+        transfers = self.controller.transfers
 
         def work():
             entry = self.controller.shelf.add(path)
-            sent = drops.send(entry['id'], friend, progress)
-            return f"Sent {sent['name']} to {sent['to']}."
-        self.file_job(work, lambda: self.open_lobby('friends'))
-
-    def refresh_inbox(self):
-        def work():
-            try:
-                waiting = self.controller.drops.inbox()
-            except SharingUnavailable:
-                return 'Sending files to friends isn\'t live on the SplitSync service yet.'
-            self.controller.inbox_seen.update(drop['id'] for drop in waiting)
-            return f'{len(waiting)} file(s) waiting from friends.' if waiting else 'No files waiting from friends.'
-        self.file_job(work)
-
-    def accept_drop(self, drop):
-        if is_program(drop['name']):
-            answer = QMessageBox.question(self, 'Accept a program', f'{drop["name"]} is a program or script. '
-                                          'Only accept it if you trust the sender. Accept it?')
-            if answer != QMessageBox.Yes:
-                return
-        progress = self.progress_reporter('Receiving', drop['name'])
-
-        def work():
-            entry = self.controller.drops.accept(drop['id'], progress)
-            return f"Added {entry['name']} from {entry['from']} to My files."
-        self.file_job(work)
-
-    def decline_drop(self, drop):
-        answer = QMessageBox.question(self, 'Decline file', f'Decline {drop["name"]} from {drop["from"]}? '
-                                      'It is deleted from SplitSync.')
-        if answer == QMessageBox.Yes:
-            self.file_job(lambda: f"Declined {self.controller.drops.decline(drop['id'])['name']}.")
+            sent = transfers.send(entry['id'], friend)
+            return f"Offering {sent['name']} to {friend}. It sends once they accept."
+        self.file_job(work, lambda: self.open_files('transfers'))
 
     def send_keys(self):
         repo = self.library.settings.get('mods_repo')
@@ -3289,6 +3301,7 @@ class Window(QWidget):
             self.report('Wait for the network check to finish before quitting.')
             event.ignore()
             return
+        self.controller.transfers.stop()      # unfinished transfers resume next launch
         self.controller.pool.shutdown(cancel_futures=True)
         event.accept()
 
@@ -3344,7 +3357,7 @@ def main():
             if args.smoke_test:
                 def check():
                     for panel in (window.open_lobby, lambda: window.open_lobby('friends'), window.open_files,
-                                  lambda: window.open_files('inbox'), window.open_settings, window.open_setup,
+                                  lambda: window.open_files('transfers'), window.open_settings, window.open_setup,
                                   window.open_activity):
                         panel()
                         app.processEvents()

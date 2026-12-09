@@ -12,11 +12,13 @@ NUMERIC = re.match(r'\d+\.\d+\.\d+', VERSION)[0]
 a = Analysis(
     [str(SRC/'app.py')],
     pathex=[str(SRC)],
-    datas=[(str(ROOT/'sidekick'/'art'), 'art')],
+    datas=[(str(ROOT/'sidekick'/'art'), 'art'), (str(ROOT/'sidekick'/'file-rules.json'), '.')],
     hiddenimports=['gui', 'main', 'library', 'session', 'controls', 'diagnostics',
                    'update_core', 'mario_input', 'paths', 'expansions', 'account',
-                   'brand', 'mario_setup', 'logbundle', 'cryptography.hazmat.primitives.ciphers.aead'],
-    excludes=['tkinter', 'test_session', 'test_expansions', 'test_logbundle', 'test_whats_new'],
+                   'brand', 'mario_setup', 'logbundle', 'files', 'p2p', 'aioice',
+                   'cryptography.hazmat.primitives.ciphers.aead',
+                   'cryptography.hazmat.primitives.asymmetric.x25519', 'cryptography.hazmat.primitives.kdf.hkdf'],
+    excludes=['tkinter', 'test_session', 'test_expansions', 'test_logbundle', 'test_whats_new', 'test_files', 'test_nat'],
 )
 pyz = PYZ(a.pure)
 exe = EXE(

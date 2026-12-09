@@ -12,7 +12,7 @@ import time
 
 from account import Account, AccountError, SIGNUP_URL
 from diagnostics import run_diagnostics
-from files import FileDrops, FileError, FileShelf, SharingUnavailable, default_export_folder, describe_size, is_program
+from files import FileShelf, Transfers, default_export_folder, describe_size, is_program
 from expansions import ExpansionError, Expansions, NeedsPackages, is_owner, pack, upload_keys
 from library import GAMES, Library, newer
 import mario_setup
@@ -34,7 +34,7 @@ rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | s
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" ["email"] | friend-remove "Name" | friend-join "Name"
 friend-email "Name" "their SplitSync email"  (needed to send them files)
 files | file-add "path" | file-rename <id> "name" | file-remove <id> | file-export <id> ["folder"] | files-folder
-file-send <id> "Friend or email" | inbox | file-accept <id> | file-decline <id>  (files from friends)
+file-send <id> "Friend or email" | transfers | file-accept <id> | file-decline <id> | file-cancel <id> | file-clear <id>
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 login (opens your browser) | login-password [email] | logout | account (SplitSync account; required to play)
 whats-new | send-logs [file.zip] | mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
@@ -70,10 +70,9 @@ class Terminal:
         self.catalog_check = self.pool.submit(self.expansions.refresh, True)
         self.next_catalog = time.monotonic() + 60
         self.shelf = FileShelf(library)
-        self.drops = FileDrops(self.shelf, self.account)
-        self.inbox_check = None
-        self.next_inbox = time.monotonic() + 20
-        self.inbox_seen = set()
+        self.transfers = Transfers(self.shelf, self.account, report)
+        if self.account.signed_in:
+            self.transfers.start()       # resumes unfinished transfers; needs aioice
         self.install_inline = True        # the GUI turns this off and installs with progress itself
 
     def require_account(self):
@@ -115,22 +114,8 @@ class Terminal:
                 future.result()
             except (ExpansionError, OSError):
                 pass                       # offline: keep the last package list
-        if self.inbox_check and self.inbox_check.done():
-            future, self.inbox_check = self.inbox_check, None
-            try:
-                waiting = future.result()
-            except SharingUnavailable:
-                self.next_inbox = time.monotonic() + 1800     # not live yet: look again much later
-            except (FileError, AccountError, OSError):
-                pass                                         # offline: try again next minute
-            else:
-                new = [drop for drop in waiting if drop['id'] not in self.inbox_seen]
-                self.inbox_seen.update(drop['id'] for drop in waiting)
-                if new:
-                    self.report(f'{len(new)} new file(s) from friends are waiting. Type inbox.')
-        if time.monotonic() >= self.next_inbox and not self.inbox_check and self.account.signed_in:
-            self.next_inbox = time.monotonic() + 60
-            self.inbox_check = self.pool.submit(self.drops.inbox)
+        if self.account.signed_in and not self.transfers.thread:
+            self.transfers.start()
         if time.monotonic() >= self.next_catalog and not self.catalog_check:
             self.next_catalog = time.monotonic() + 60
             self.catalog_check = self.pool.submit(self.expansions.refresh, True)
@@ -450,7 +435,7 @@ class Terminal:
         elif cmd == 'rooms':
             self.rooms()
         elif cmd in ('files', 'files-folder', 'file-add', 'file-rename', 'file-remove', 'file-export',
-                     'file-send', 'inbox', 'file-accept', 'file-decline'):
+                     'file-send', 'transfers', 'inbox', 'file-accept', 'file-decline', 'file-cancel', 'file-clear'):
             try:
                 self.file_command(cmd, args, value)
             except AccountError as error:
@@ -606,7 +591,7 @@ class Terminal:
         self.report('Key sent to SplitSync.' if not pending else f'Key kept in keys.local.json: {message}')
 
     def file_command(self, cmd, args, value):
-        shelf, drops = self.shelf, self.drops
+        shelf, transfers = self.shelf, self.transfers
         if cmd == 'files':
             entries = shelf.entries()
             for entry in entries:
@@ -627,30 +612,36 @@ class Terminal:
             target = shelf.export(args[0], ' '.join(args[1:]) or default_export_folder())
             self.report(f'Saved a copy to {target}')
         elif cmd == 'file-send' and len(args) >= 2:
-            entry = shelf.get(args[0])
-            marks = set()
-
-            def progress(done, total):
-                step = done * 4 // max(total, 1)
-                if 0 < step < 4 and step not in marks:
-                    marks.add(step)
-                    self.report(f'Sending {entry["name"]}: {step * 25}%')
-            sent = drops.send(args[0], ' '.join(args[1:]), progress)
-            self.report(f"Sent {sent['name']} to {sent['to']}. They can accept it from their inbox.")
-        elif cmd == 'inbox':
-            waiting = drops.inbox()
-            self.inbox_seen.update(drop['id'] for drop in waiting)
-            for drop in waiting:
-                warn = '  (a program: only open it if you trust the sender)' if is_program(drop['name']) else ''
-                self.report(f"{drop['id']}  {drop['name']}  ({describe_size(drop['size'])}) from {drop['from']}{warn}")
-            if not waiting:
-                self.report('No files waiting from friends.')
+            sent = transfers.send(args[0], ' '.join(args[1:]))
+            self.report(f"Offering {sent['name']} to {transfers.friend_name(sent['to'])} (transfer {sent['id'][:8]}).")
+        elif cmd in ('transfers', 'inbox'):
+            lines = 0
+            for item in transfers.incoming():
+                done = f"{item.get('done', 0) * 100 // max(item['size'], 1)}%"
+                warn = '  (a program: only open it if you trust the sender)' if is_program(item['name']) else ''
+                self.report(f"{item['id'][:8]}  from {transfers.friend_name(item['from'])}: {item['name']} "
+                            f"({describe_size(item['size'])}) {item['status']} {done} {item['note']}{warn}")
+                lines += 1
+            for item in transfers.outgoing():
+                done = f"{item.get('done', 0) * 100 // max(item['size'], 1)}%" if item['status'] == 'sending' else ''
+                self.report(f"{item['id'][:8]}  to {transfers.friend_name(item['to'])}: {item['name']} "
+                            f"{item['status']} {done} {item['note']}")
+                lines += 1
+            if not lines:
+                self.report('No transfers.')
+            if transfers.unavailable:
+                self.report("Sending files to friends isn't live on the SplitSync service yet.")
         elif cmd == 'file-accept' and value:
-            entry = drops.accept(value)
-            self.report(f"Added {entry['name']} from {entry['from']} to your file manager ({entry['id']}). "
-                        'It was checked but not opened.')
+            item = transfers.accept(value)
+            self.report(f"Accepted {item['name']}. It downloads directly from {transfers.friend_name(item['from'])} "
+                        'and continues after interruptions.')
         elif cmd == 'file-decline' and value:
-            self.report(f"Declined {drops.decline(value)['name']}.")
+            self.report(f"Declined {transfers.decline(value)['name']}.")
+        elif cmd == 'file-cancel' and value:
+            self.report(f"Stopped sending {transfers.cancel(value)['name']}.")
+        elif cmd == 'file-clear' and value:
+            transfers.forget(value)
+            self.report('Removed from the transfer list.')
         else:
             raise ValueError('Unknown or incomplete command. Type help.')
 
@@ -745,6 +736,7 @@ def main():
                     print(error)
                 read_next.set()
         finally:
+            terminal.transfers.stop()        # progress is already on disk; this just ends cleanly
             terminal.pool.shutdown(cancel_futures=True)
     if terminal.restart:
         return subprocess.call([sys.executable, __file__, '--data', str(args.data)])
