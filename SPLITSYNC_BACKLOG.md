@@ -194,7 +194,7 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
    Windows installer AppId, data folder and updater compatibility with existing installs.
    Optionally rename the GitHub repository to SplitSync (GitHub redirects the old URLs).
 4. **"Forgot password?"** link in the sign-in screen once #2 ships.
-5. **Verify the self-update end to end** on a real install moving to the next release.
+5. **Done 2026-12-09 — Verify the self-update end to end** (installed preview.10 updated itself to preview.11 in ~15 s, then relaunched; preview.12 removes the 0.2.x launcher's duplicate uninstall entry and leftovers) on a real install moving to the next release.
 6. Later: macOS Intel build, code signing (cost decision), progress-from-save, host 2x/4x speed
    (native netplay work).
 

@@ -1,9 +1,29 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.11",
+    "latest": "0.3.0-preview.12",
     "minimum": "0.3.0-preview.1",
     "releases": [
+      {
+        "version": "0.3.0-preview.12",
+        "date": "2026-12-09",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2",
+          "0.3.0-preview.3",
+          "0.3.0-preview.4",
+          "0.3.0-preview.5",
+          "0.3.0-preview.6",
+          "0.3.0-preview.7",
+          "0.3.0-preview.8",
+          "0.3.0-preview.9",
+          "0.3.0-preview.10",
+          "0.3.0-preview.11",
+          "0.3.0-preview.12"
+        ],
+        "summary": "Patch: Windows installer tidies up after the old launcher (one SplitSync entry in Apps)."
+      },
       {
         "version": "0.3.0-preview.11",
         "date": "2026-12-09",
