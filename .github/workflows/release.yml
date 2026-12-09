@@ -46,7 +46,11 @@ jobs:
             dist/*.zip
 
   macos:
-    runs-on: macos-latest
+    # Apple silicon and Intel; the DMG name carries the arch (uname -m) the updater looks for.
+    strategy:
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,7 +64,7 @@ jobs:
         run: ./dist/Sidekick.app/Contents/MacOS/Sidekick --smoke-test --data "$RUNNER_TEMP/smoke" | tee smoke.txt && grep -q 'smoke test passed' smoke.txt
       - run: bash packaging/macos/build_dmg.sh "$VERSION"
       - uses: actions/upload-artifact@v4
-        with: {name: macos, path: dist/*.dmg}
+        with: {name: 'macos-${{ matrix.runner }}', path: dist/*.dmg}
 
   linux:
     runs-on: ubuntu-24.04
