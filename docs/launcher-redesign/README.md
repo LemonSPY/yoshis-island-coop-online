@@ -1,111 +1,75 @@
-# Launcher redesign concept: glass shell
+# Launcher redesign concept: clean glass, game first
 
-**Status:** design proposal for discussion. Nothing here is implemented. Friends, parties, host settings sync,
-host migration and shared saves need the site/API work in [site-and-api.md](../site-and-api.md) and the save
-contract in [saves.md](../saves.md) before any of them can ship. Screens use placeholder game names and the
-original `island-gateway.png` art.
+**Status:** design proposal, round 2. Nothing here is implemented. Friends, invites, presence, shared saves and
+auto-detect need the site/API work in [site-and-api.md](../site-and-api.md) and the save contract in
+[saves.md](../saves.md) first. Game names are placeholders and all art is the original `island-gateway.png`.
+
+Round 1 (`v1-boxed/`) put everything on screen at once in glass boxes. Feedback: too cluttered and too many boxes.
+This round keeps the clean look of the current launcher and fixes what was wrong with it: button placement,
+menus that don't match each other, and no real home or library page.
 
 | Screen | File |
 | --- | --- |
-| Home | `1-home.png` |
-| Lobby (guest view, right after a host change) | `2-lobby.png` |
-| Saves (shared-save conflict) | `3-saves.png` |
-| Controls (overlay on the lobby) | `4-controls.png` |
+| Home: new co-op additions and supported systems | `1-home.png` |
+| My Games: auto-detected library with cards and search | `2-games.png` |
+| Game page: click a title | `3-game.png` |
+| Host co-op: one-tap friend invites | `4-host.png` |
 
-## Visual direction
+## Principles
 
-- **Glass over the game.** The backdrop is the selected game's art, heavily blurred and tinted by two or three
-  color blobs. Each game themes the whole app without new chrome. Panels are frosted (`blur 26px`,
-  `saturate 170%`), with a 1 px light border and a top-edge highlight. There are three levels: panel → card → inset well.
-- **One accent does the work.** Mint is reserved for go actions (Play, Ready, Join, Add) and good status. Coral is
-  for leaving and conflicts. Amber is for "something changed / waiting". Everything else is neutral glass.
-- **Big targets, few of them.** One primary button per area. Everything is usable with a controller: the
-  top nav, dock and party bar form three focus rows, and LB/RB switch tabs.
-- In Qt this maps to a blurred `QGraphicsScene` backdrop (already used for the splash) plus semi-transparent
-  painted panels. True per-panel backdrop blur needs a render-to-texture pass or a pre-blurred backdrop sampled
-  under each panel. Prototype that first, because it decides how "glassy" the app can get.
+- **Art is the card.** Game covers and hero art carry the page. No bordered panels around content. Sections are
+  separated by space and a heading, and a hairline only where a list needs it.
+- **Glass only where something floats:** the sidebar and slide-in sheets (Host, Join, Controls, Settings).
+  Everything else sits on the game's blurred art.
+- **One menu system.** A sidebar with four places (Home, My Games, Friends, Saves). Every secondary action
+  opens the same right-hand sheet. There are no drawers, popups or tab rows that each look different.
+- **Same buttons, same places.** The primary action is always mint, always first, always bottom-left of the hero or
+  bottom of a sheet. Secondary actions are plain glass. Rare actions are text links at the far right.
 
-## Layout: three things that never move
+## Flow
 
-```
-┌ Top bar: logo · Home Library Lobby● Saves · search (Ctrl K) · 🎮 🔔 ⚙ · you ┐
-├──────────────────────────── main ─────────────────────────┬── Friends dock ┤
-│  changes with the tab                                     │  always there  │
-├──────────────────────────── Party bar ───────────────────────────────────── ┤
-│ game · your party / room slots · readiness checks · primary action          │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+1. **Home** shows what's new: a featured new co-op conversion, *Recently added co-op* with a status for each
+   (Playable / In testing / Coming soon), and *Supported systems*. Tabs: Featured · New co-op · Coming soon.
+2. **My Games** works like a store library. Cover cards in a grid, search, filter chips (All, Co-op ready, Solo only,
+   Needs setup) and sort. A strip at the top reports games **found on this PC** with *Add both / Review*.
+   Detection only checks known file fingerprints locally and uploads nothing. Hovering a card shows **Host** and
+   **Solo** directly. Cards say what to do next: "Pick the game file", "Co-op in testing".
+3. **Click a title** to open its page: full-bleed art, three facts (your save, build, controller), and three
+   buttons: **Host co-op**, **Play solo**, **Join a friend**. Controls, Saves and Mods are quiet links at the far right.
+   - **Play solo** starts immediately with your own save. No room, no sync.
+4. **Host co-op** slides in a sheet. The room is already open. Player slots sit at the top, then friends
+   with **one-tap Invite** (friends who share this save are sorted first, and offline friends get a notification).
+   Under that are three room options: which save, who can join, and whether to sync the save afterwards. Then **Start**.
+   The button names what it's waiting for ("Start when Jordan joins").
 
-1. **Friends dock (right, always visible, collapsible to an avatar strip).** Friends drive everything: co-op, save
-   sharing, joining. Grouped as *Playing now → Online → Offline → Requests*, each row with one contextual action
-   (Join their room / Invite to yours / accept). Add by friend code at the top. Your own code is pinned at the bottom.
-2. **Party bar (bottom, always visible).** Who you're about to play with, from any screen. It shows the game, player
-   slots with seat (P1/P2) and device, and the three gating checks (**same build + protocol**, **same save
-   revision**, **latency**). The primary action changes with state: *Play together* → *I'm ready* → *Start* (host,
-   all ready) → *Rejoin*. When the checks fail, the button explains why instead of starting (e.g. "Jordan needs build 0.3.1").
-3. **Top bar.** Four destinations only. Settings, notifications and the controller test are icons. Search finds games,
-   friends and rooms.
+## Where things live
 
-## What's up front and what hides
-
-| Up front (one click, always visible) | One level down | Tucked into Settings ⚙ |
+| Visible at once | One click | In Settings (⚙ next to your name) |
 | --- | --- | --- |
-| Play together / Play solo / Host | Library management (add build, covers, packages) | Account, sign-out, export/delete |
-| Friends + presence + Join/Invite | Full save history and restore | Updates channel, What's new history |
-| Party / room slots and readiness | Room browser (public rooms) | Diagnostics, save logs for bug report |
-| Shared-save status (synced / pull / conflict) | Per-game controls (F1 / 🎮 / in-game) | Default input delay, network/region |
-| Who is host, what the host changed | Audio, display, latency per game | Storage paths, backups location |
-| Update notice (idle only, never in a match) |  | Package owner tools (owner only) |
+| Sidebar: 4 places, online friends, your code | Game page: Host / Solo / Join | Account, updates, What's new |
+| Home: featured + new co-op | Host sheet: invite, save, privacy, sync | Default input delay, network |
+| My Games: covers, search, filters, found games | Controls, Saves, Mods links on the game page | Library folders for auto-detect |
+|  | Friends page: add by code, requests | Diagnostics, bug-report logs, owner tools |
 
-Rule of thumb: if it changes **who you play with** or **whether you can start**, it is up front. If it changes **how
-the game feels for you**, it is one click away from anywhere (including in-game). If you set it once, it lives in Settings.
+Host settings that every player sees (delay, pause rules, drop handling, host hand-off) appear inside the Host
+sheet under **More room options**, collapsed by default. Guests see the same sheet read-only. A change shows
+as one line ("Mia changed delay 8 → 6") and clears Ready. If the host leaves, host passes to the next player and
+the settings carry over.
 
-## Lobby and host settings
+## Implementation notes
 
-- **Room settings are one shared card.** Everyone sees the same values live. Only the host can edit, and guests see a
-  lock and a short reason. Proposed settings: game and build (required match), which save to play (host picks
-  shared revision / fresh / host's own), input delay, who can pause, privacy (friends / invite / public),
-  spectators, drop handling (pause and wait N s), and host-leaves behavior.
-- **Changes are announced.** A changed setting glows amber for a few seconds with "Changed by Mia · 8 → 6", and a
-  line appears in the room feed. Any change to delay, save or build **clears everyone's Ready**, so nobody
-  starts on terms they didn't see.
-- **Host migration.** When the host leaves, host passes to the next player in join order. Settings carry over,
-  a banner says who the host is now, and Ready resets. If the only remaining player is a guest, they become host
-  of the same room. Mid-match, the match pauses (drop handling) instead of migrating. That needs a
-  game-port decision first and is out of scope until the port supports it.
-- **"Your seat"** is the per-player strip under the host card: input device, volume, edit bindings. These never need the host.
-
-## Saves
-
-- A **shared save** has members (friends), one authoritative revision, and a timeline. Writes are accepted only on
-  top of the expected revision (see [saves.md](../saves.md)).
-- Offline play on a shared save creates a branch. On reconnect, the conflict card shows **both** versions with
-  progress summaries. The player picks which continues, and the other stays as a named backup. Never auto-discard.
-- Home shows the two most relevant shared saves with one status pill each (*Synced*, *Pull*, *Conflict*).
-- Local backups (already shipped) appear as the "Only you" group and are unaffected.
-
-## Controls
-
-- Opens over whatever you're doing (F1, the 🎮 top-bar button, or the in-game overlay) and returns you there.
-- Per game, per player seat, per device. It has a live controller diagram (press a button to see it light up), a binding
-  table with primary and alt, listen state for rebinding, and conflict detection with a plain-language fix.
-- It always keeps a way back: the overlay binding and confirm/back cannot both be unbound.
-
-## Suggested build order
-
-1. Glass shell + top bar + Settings re-home (no new features, all current screens moved in).
-2. Party bar driven by the existing room flow (build/protocol checks already exist in the client).
-3. Controls overlay (shared with the in-game menu spec in [game-menus.md](../game-menus.md)).
-4. Friends dock, once the site has friend invite/accept/revoke and presence.
-5. Shared saves UI, once cloud saves and compare-and-swap revisions pass an end-to-end check.
+- The sidebar replaces today's icon rail plus the bottom game switcher. The Library page replaces the selected-card row.
+- In Qt the backdrop is the existing blurred art scene. Sidebar and sheet glass can sample a pre-blurred copy of
+  it, so no live per-widget blur is needed.
+- Build order: sidebar + Home/My Games/game page on today's features → Host sheet on the current room flow →
+  auto-detect → friends and invites (needs site API) → shared-save options (needs cloud saves).
 
 ## Open questions
 
-- Does the dock collapse automatically on smaller windows (< 1280 px) or only by the user?
-- Is public room browsing needed at launch, or are friends/invite-only rooms enough?
-- Couch co-op: should a second local controller appear as a party slot ("Couch player 2")? The concept assumes yes.
-- Does the host's chosen save always win, or must every member approve playing a save they share?
+- Which folders should auto-detect scan by default, and should it ask before the first scan?
+- Should Home's featured item rotate, or always show the newest co-op addition?
+- Does "Join a friend" open the Friends page filtered to people hosting, or a list of rooms you've been invited to?
 
 ## Regenerating
 
-`python source/build.py` writes the HTML into `source/`. Then run `node source/shoot.js <this folder> 2` (requires Playwright).
+From `source/`: `python v2.py` writes the HTML, then `node shoot2.js .. 2` renders the PNGs (requires Playwright).
