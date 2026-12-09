@@ -34,9 +34,11 @@ SERVICE = 'SplitSync'
 class AccountError(Exception):
     """A sign-in problem with a message the player can act on."""
 
-    def __init__(self, message, kind):
+    def __init__(self, message, kind, code=None, status=None):
         super().__init__(message)
         self.kind = kind          # credentials | rate_limited | offline | service | expired
+        self.code = code          # the site's JSON error code, e.g. key_unavailable
+        self.status = status      # HTTP status, when the site answered
 
 
 # protected storage ────────────────────────────────────────────────────────
@@ -143,7 +145,8 @@ def _request(method, path, body=None, token=None, timeout=15):
             minutes = max(1, round(int(detail.get('retryAfterSeconds') or 900) / 60))
             raise AccountError(f'Too many sign-in attempts. Try again in {minutes} min.', 'rate_limited') from None
         raise AccountError(f'The SplitSync service has a problem right now (error {error.code}). '
-                           'Try again in a few minutes.', 'service') from None
+                           'Try again in a few minutes.', 'service',
+                           detail.get('error') or detail.get('code'), error.code) from None
     except (urllib.error.URLError, TimeoutError, OSError):
         raise AccountError("Can't reach SplitSync. Check your internet connection.", 'offline') from None
 

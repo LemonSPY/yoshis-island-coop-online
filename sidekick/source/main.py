@@ -12,6 +12,7 @@ import time
 
 from account import Account, AccountError, SIGNUP_URL
 from diagnostics import run_diagnostics
+from expansions import ExpansionError, Expansions, NeedsPackages, is_owner, pack, upload_keys
 from library import GAMES, Library, newer
 import mario_setup
 from paths import DATA_DIR
@@ -32,6 +33,8 @@ rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | s
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 login | logout | account (SplitSync account; required to play)
+mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
+mod-pack "file" | mod-keys  (package owner only: encrypt a mod into the package repo)
 backup | backups | restore <backup id>
 update | launcher-update | version | status | help | quit"""
 
@@ -59,6 +62,10 @@ class Terminal:
         self.next_policy = time.monotonic() + POLICY_SECONDS
         self.account = Account(library)
         self.account_check = self.pool.submit(self.account.verify) if self.account.signed_in else None
+        self.expansions = Expansions(library, self.account)
+        self.catalog_check = self.pool.submit(self.expansions.refresh, True)
+        self.next_catalog = time.monotonic() + 60
+        self.install_inline = True        # the GUI turns this off and installs with progress itself
 
     def require_account(self):
         if not self.account.signed_in:
@@ -93,6 +100,15 @@ class Terminal:
                 self.policy = future.result()
             except (OSError, ValueError):
                 pass                       # offline: keep the cached policy
+        if self.catalog_check and self.catalog_check.done():
+            future, self.catalog_check = self.catalog_check, None
+            try:
+                future.result()
+            except (ExpansionError, OSError):
+                pass                       # offline: keep the last package list
+        if time.monotonic() >= self.next_catalog and not self.catalog_check:
+            self.next_catalog = time.monotonic() + 60
+            self.catalog_check = self.pool.submit(self.expansions.refresh, True)
         if time.monotonic() >= self.next_policy and not self.policy_check:
             self.next_policy = time.monotonic() + POLICY_SECONDS
             self.policy_check = self.pool.submit(fetch_policy, self.library.root)
@@ -173,6 +189,9 @@ class Terminal:
             ready, problems = mario_setup.check(self.library.executable('mario'))
             if not ready:
                 raise ValueError(problems[0])
+        needed = self.expansions.needed(self.game, refresh=False)
+        if needed:
+            raise NeedsPackages(self.game, needed)
         session = Session(self.library, self.game)
         session.launch(**options)
         self.session = session
@@ -331,7 +350,7 @@ class Terminal:
             from update_core import atomic_json
             atomic_json(path, {**data, 'bindings': bindings})
         elif cmd in ('play', 'sign-in'):
-            self.launch(sign_in=cmd == 'sign-in')
+            self.launch_with_packages(sign_in=cmd == 'sign-in')
         elif cmd in ('host', 'join') and value:
             self.idle()
             if len(value.encode('utf-8')) > 20:
@@ -341,7 +360,31 @@ class Terminal:
                 if not current:
                     raise ValueError('Add your Mario co-op build first.')
                 mario_identity(self.library.executable('mario'))
-            self.launch(room=dict(role='host' if cmd == 'host' else 'guest', name=value))
+            self.launch_with_packages(room=dict(role='host' if cmd == 'host' else 'guest', name=value))
+        elif cmd == 'mods':
+            self.list_mods()
+        elif cmd in ('mod-install', 'mod-remove') and value:
+            self.idle()
+            self.require_account()
+            try:
+                if cmd == 'mod-remove':
+                    self.expansions.uninstall(self.game, value)
+                    self.report('Removed.')
+                else:
+                    package = next((p for p in self.expansions.available(self.game) if p['packageId'] == value), None)
+                    if not package:
+                        raise ValueError('No package with that id for this game. Type mods.')
+                    self.install_package(package)
+            except ExpansionError as error:
+                raise ValueError(str(error)) from None
+        elif cmd == 'mod-pack' and value:
+            self.pack_mod(value)
+        elif cmd == 'mod-keys':
+            if not is_owner(self.account):
+                raise ValueError('Only the package owner can do that.')
+            repo = self.library.settings.get('mods_repo') or input('Package repository folder: ').strip()
+            sent, pending, message = upload_keys(repo, self.account)
+            self.report(f'{len(sent)} key(s) sent to SplitSync.' + (f' {len(pending)} waiting: {message}' if pending else ''))
         elif cmd == 'rooms':
             self.rooms()
         elif cmd == 'resume':
@@ -417,6 +460,82 @@ class Terminal:
         else:
             raise ValueError('Unknown or incomplete command. Type help.')
         return True
+
+    def launch_with_packages(self, **options):
+        try:
+            self.launch(**options)
+        except NeedsPackages as needed:
+            if not self.install_inline:
+                raise
+            self.report(str(needed))
+            for package in needed.packages:
+                self.install_package(package)
+            self.launch(**options)
+
+    def install_package(self, package):
+        last = [0]
+
+        def progress(done, total):
+            percent = done * 100 // max(total, 1)
+            if percent >= last[0] + 10:
+                last[0] = percent
+                self.report(f'{percent}%')
+        try:
+            self.expansions.install(self.game, package, progress, status=self.report)
+        except ExpansionError as error:
+            raise ValueError(str(error)) from None
+
+    def list_mods(self):
+        try:
+            self.expansions.refresh()
+        except ExpansionError as error:
+            self.report(f'{error} Showing the last list.')
+        packages = self.expansions.available(self.game, refresh=False)
+        labels = {'installed': 'installed', 'update': 'update available', 'missing': 'not installed'}
+        for p in packages:
+            tag = 'required' if p['required'] else 'optional'
+            self.report(f"{p['packageId']}  {p['name']} {p['version']}  [{tag}, "
+                        f"{labels[self.expansions.status(self.game, p)]}]  {p['description']}")
+        if not packages:
+            self.report(f"No downloads for {GAMES[self.game]['title']} yet.")
+
+    def pack_mod(self, source):
+        """Owner only: encrypt a file into a local copy of the package repository."""
+        if not is_owner(self.account):
+            raise ValueError('Only the package owner can encrypt packages.')
+        from expansions import GAME_IDS
+
+        def ask(prompt, default=''):
+            answer = input(f'{prompt}' + (f' [{default}]' if default else '') + ': ').strip()
+            return answer or default
+        repo = ask('Package repository folder', self.library.settings.get('mods_repo', ''))
+        game = ask('Game (yoshi/mario)', self.game)
+        if game not in GAME_IDS:
+            raise ValueError('Choose yoshi or mario.')
+        is_zip = source.lower().endswith('.zip')
+        package_id = ask('Package id (lowercase-with-hyphens)')
+        options = dict(version=ask('Version', '1.0.0'), name=ask('Name', package_id),
+                       description=ask('What it does'),
+                       install_root=ask('Install into (expansions/game)', 'expansions'),
+                       target=ask('Folder to unpack into (blank = install root)' if is_zip
+                                  else 'Path inside the install root, e.g. mods/my-mod.dat'),
+                       required=ask('Required download? (y/n)', 'n').lower().startswith('y'),
+                       audience='owner' if ask('Only visible to you while testing? (y/n)', 'n').lower().startswith('y')
+                       else 'everyone')
+        if is_zip:
+            options.update(strip_root=ask('Drop the zip\'s single top folder? (y/n)', 'y').lower().startswith('y'),
+                           overwrite=ask('Existing files (replace/keep)', 'replace'))
+        if source.lower().endswith('.bps'):
+            clean = GAMES['yoshi']['rom_hash'] if game == 'yoshi' else mario_setup.CLEAN_ROM_SHA256
+            options['base_sha256'] = ask('SHA-256 of the clean ROM it patches', clean)
+        try:
+            entry, _ = pack(repo, source, GAME_IDS[game], package_id, **options)
+        except (ExpansionError, ValueError) as error:
+            raise ValueError(str(error)) from None
+        self.setting('mods_repo', repo)
+        self.report(f"Encrypted {entry['name']} {entry['version']} into {repo}. Commit catalog.json and objects/.")
+        sent, pending, message = upload_keys(repo, self.account)
+        self.report('Key sent to SplitSync.' if not pending else f'Key kept in keys.local.json: {message}')
 
     def mario_report(self):
         ready, problems = mario_setup.check(self.library.executable('mario'))

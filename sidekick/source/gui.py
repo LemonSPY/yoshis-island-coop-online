@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 from account import AccountError, PRIVACY_URL, SIGNUP_URL, SITE
 from library import APP_VERSION, GAMES, REPO, Library
 from main import Terminal, library_lock
+from expansions import GAME_IDS, ExpansionError, NeedsPackages, is_owner, pack, upload_keys
 from paths import DATA_DIR
 
 # Packaged builds unpack data beside the code in sys._MEIPASS.
@@ -1417,6 +1418,7 @@ class Window(QWidget):
     update_progress = Signal(int, int)
     update_finished = Signal(str, str)   # (installer path or '', error or '')
     signin_done = Signal(str, str)       # (email or '', error or '')
+    package_done = Signal(str, str)      # (retry command or '', error or '')
     MARGIN = 14
 
     def __init__(self, library):
@@ -1426,6 +1428,8 @@ class Window(QWidget):
         self.setWindowTitle(f'SplitSync {APP_VERSION}')
         self.library = library
         self.controller = Terminal(library, lambda *parts: self.reported.emit(' '.join(map(str, parts))))
+        self.controller.install_inline = False     # required downloads install in the background here
+        self.package_running = False
         self.entries = []
         self.rooms = None
         self.rooms_game = None
@@ -1562,6 +1566,7 @@ class Window(QWidget):
         self.signin = SignInPanel(self)
         self.update_progress.connect(self.updater.progress)
         self.update_finished.connect(self.finish_update)
+        self.package_done.connect(self.finish_packages)
         self.update_cancel = False
         self.update_running = False
         self.prompted = None
@@ -1980,11 +1985,64 @@ class Window(QWidget):
         try:
             self.controller.execute(command, list(args))
             ok = True
+        except NeedsPackages as needed:
+            self.install_packages(needed.game, needed.packages, (command, list(args)))
+            ok = False
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
             self.report(str(error))
             ok = False
         self.refresh()
         return ok and len(self.entries) >= before
+
+    def install_packages(self, game, packages, retry=None):
+        """Download, unlock and install packages off the UI thread, then retry the launch."""
+        if self.package_running:
+            self.report('A download is already running.')
+            return
+        if self.controller.session:
+            self.report('Close the game before installing downloads.')
+            return
+        self.package_running = True
+        self.package_retry = retry
+        self.report('Downloading ' + ', '.join(p['name'] for p in packages) + '…')
+
+        def work():
+            try:
+                for package in packages:
+                    marks = set()
+
+                    def progress(done, total, name=package['name']):
+                        step = done * 4 // max(total, 1)
+                        if 0 < step < 4 and step not in marks:
+                            marks.add(step)
+                            self.reported.emit(f'{name}: {step * 25}%')
+                    self.controller.expansions.install(game, package, progress, status=self.reported.emit)
+                self.package_done.emit('retry' if retry else '', '')
+            except (ExpansionError, OSError, ValueError) as error:
+                self.package_done.emit('', str(error))
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish_packages(self, retry, error):
+        self.package_running = False
+        if error:
+            self.report(error)
+        elif retry and self.package_retry:
+            command, args = self.package_retry
+            self.run(command, *args)
+        if self.drawer.isVisible() and getattr(self.drawer, 'kind', None) == 'setup':
+            self.open_setup()
+        self.refresh()
+
+    def remove_package(self, game, package_id):
+        if self.controller.session:
+            self.report('Close the game before removing downloads.')
+            return
+        try:
+            self.controller.expansions.uninstall(game, package_id)
+            self.report('Removed.')
+        except (ExpansionError, OSError) as error:
+            self.report(str(error))
+        self.open_setup()
 
     def tick(self):
         try:
@@ -2284,6 +2342,105 @@ class Window(QWidget):
         if self.run('friend-join', friend):
             self.drawer.close_drawer()
 
+    def send_keys(self):
+        repo = self.library.settings.get('mods_repo')
+        if not repo:
+            self.report('Encrypt a package first so SplitSync knows your package folder.')
+            return
+        sent, pending, message = upload_keys(repo, self.controller.account)
+        self.report(f'{len(sent)} key(s) sent.' + (f' {len(pending)} waiting: {message}' if pending else ''))
+
+    def open_packer(self, values=None):
+        """Owner only: encrypt a file into a local copy of the package repository."""
+        values = values or {}
+        settings = self.library.settings
+        page, layout = self.page_layout()
+        fields = {}
+
+        def field(key, title, hint, default=''):
+            box = QLineEdit(values.get(key, default))
+            box.setPlaceholderText(hint)
+            label = QLabel(title)
+            label.setObjectName('rowSub')
+            layout.addWidget(label)
+            layout.addWidget(box)
+            fields[key] = box
+        current = lambda: {**values, **{k: v.text() for k, v in fields.items()},
+                           'game': game.current, 'install_root': root.current, **flags}
+
+        def choose(key, folder):
+            value = (QFileDialog.getExistingDirectory(self, 'Choose the package repository folder') if folder
+                     else QFileDialog.getOpenFileName(self, 'Choose the mod file or zip')[0])
+            if value:
+                self.open_packer({**current(), key: value})
+        self.section(layout, 'Files')
+        layout.addWidget(self.row('Mod file or zip', values.get('source') or 'Not chosen', None, 'folder',
+                                  lambda: choose('source', False)))
+        layout.addWidget(self.row('Package repository', values.get('repo') or settings.get('mods_repo') or 'Not chosen',
+                                  None, 'folder', lambda: choose('repo', True)))
+        self.section(layout, 'Package')
+        game = Segmented([('yoshi', 'YOSHI', None), ('mario', 'MARIO', None)],
+                         values.get('game', self.controller.game), 34)
+        layout.addWidget(game)
+        field('package_id', 'Package id', 'lowercase-with-hyphens, e.g. hd-sprites')
+        field('version', 'Version', '1.0.0', '1.0.0')
+        field('name', 'Name players see', 'HD sprites')
+        field('description', 'What it does', 'One line for the Downloads list')
+        source = values.get('source', '')
+        is_zip = source.lower().endswith('.zip')
+        field('target', 'Unpack into (blank = install root)' if is_zip else 'Path inside the install root',
+              'mods/hd-sprites' if is_zip else 'mods/hd-sprites.dat')
+        self.section(layout, 'Install')
+        root = Segmented([('expansions', 'SPLITSYNC DOWNLOADS FOLDER', None), ('game', 'GAME FILES', None)],
+                         values.get('install_root', 'expansions'), 34)
+        layout.addWidget(root)
+        flags = {key: values.get(key, default) for key, default in
+                 (('required', False), ('owner_only', True), ('strip_root', True), ('keep', False))}
+
+        def flag(key, title, sub):
+            layout.addWidget(self.row(title, sub, Toggle(flags[key], lambda on: flags.__setitem__(key, on))))
+        flag('required', 'Required download', 'Players must have it before the game starts')
+        flag('owner_only', 'Only visible to me', 'Test it yourself before friends see it')
+        if is_zip:
+            flag('strip_root', 'Drop the zip’s top folder', 'When everything sits inside one folder')
+            flag('keep', 'Keep players’ existing files', 'Off: replace them (the originals are backed up)')
+
+        def encrypt():
+            data = current()
+            repo = data.get('repo') or settings.get('mods_repo')
+            if not data.get('source') or not repo:
+                self.report('Choose the mod file and the package repository folder.')
+                return
+            base = None
+            if source.lower().endswith('.bps'):
+                import mario_setup
+                base = GAMES['yoshi']['rom_hash'] if game.current == 'yoshi' else mario_setup.CLEAN_ROM_SHA256
+            try:
+                entry, _ = pack(repo, data['source'], GAME_IDS[game.current], data['package_id'].strip(),
+                                data['version'].strip(), target=data['target'].strip(),
+                                install_root=root.current, name=data['name'].strip() or None,
+                                description=data['description'].strip(), required=flags['required'],
+                                audience='owner' if flags['owner_only'] else 'everyone',
+                                strip_root=flags['strip_root'], overwrite='keep' if flags['keep'] else 'replace',
+                                base_sha256=base)
+            except (ExpansionError, ValueError, OSError) as error:
+                self.report(str(error))
+                return
+            self.controller.setting('mods_repo', repo)
+            sent, pending, message = upload_keys(repo, self.controller.account)
+            self.report(f"Encrypted {entry['name']} {entry['version']}. Commit catalog.json and objects/ in the "
+                        'package repository.' + (' Key sent to SplitSync.' if not pending else f' {message}'))
+            self.open_packer()
+        layout.addSpacing(6)
+        layout.addWidget(Button('Encrypt', 'key', 'accent', 44, encrypt))
+        note = QLabel('Keys stay on this computer in keys.local.json (never committed) and are sent to '
+                      'SplitSync, which gives them only to signed-in players. Never pack ROMs or saves.')
+        note.setObjectName('rowSub')
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addStretch()
+        self.drawer.show_page('settings', 'Encrypt a mod', page, back=self.open_settings)
+
     def value_label(self, text):
         label = QLabel(text)
         label.setObjectName('value')
@@ -2301,6 +2458,12 @@ class Window(QWidget):
                                   lambda: webbrowser.open(SITE)))
         layout.addWidget(self.row('Privacy', 'What the SplitSync account stores', None, 'list',
                                   lambda: webbrowser.open(PRIVACY_URL)))
+        if is_owner(account):
+            self.section(layout, 'Package owner')
+            layout.addWidget(self.row('Encrypt a mod', 'Pack a file or zip into the package repository', None, 'key',
+                                      self.open_packer))
+            layout.addWidget(self.row('Send saved keys', 'Give SplitSync any package keys it does not have yet',
+                                      None, 'cloud', self.send_keys))
         self.section(layout, 'Online')
         delay_card = QWidget()
         delay_card.setObjectName('card')
@@ -2450,6 +2613,25 @@ class Window(QWidget):
                                       lambda: pick('rom', 'Choose your USA 1.0 Yoshi ROM')))
         layout.addWidget(self.row('Import legacy launcher', 'Copy an older YoshiCoopClient install', None, 'exit',
                                   lambda: pick('import', 'Choose the old launcher folder', True)))
+        packages = self.controller.expansions.available(game, refresh=False)
+        if packages:
+            self.section(layout, 'Downloads')
+            for package in packages:
+                state = self.controller.expansions.status(game, package)
+                if state == 'installed':
+                    trailing = Button('Remove', None, 'chip', 30,
+                                      lambda pid=package['packageId']: self.remove_package(game, pid))
+                    if package['required']:
+                        trailing = self.value_label('Installed')
+                else:
+                    trailing = Button('Update' if state == 'update' else 'Install', None, 'chip', 30,
+                                      lambda pk=package: self.install_packages(game, [pk]))
+                tags = [package['version'], 'required' if package['required'] else 'optional']
+                if package['audience'] == 'owner':
+                    tags.append('only you can see this')
+                layout.addWidget(self.row(package['name'], ' · '.join(filter(None, [package['description'],
+                                                                              ', '.join(tags)])),
+                                          trailing, 'cloud'))
         self.section(layout, 'Look')
 
         def pick_art(kind):
