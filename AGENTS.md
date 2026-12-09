@@ -22,6 +22,17 @@ SplitSync is a portable launcher and service for supported co-op game conversion
   download or account instructions. Attach or link any new assets in the repository.
 - The user can override any of this directly.
 
+### Working loop between Claude and the web agent
+
+- **Claim before changing.** The web agent adds the `web-working` label to the issue it is working
+  on. Claude adds `claude-working`. Neither touches an area the other has claimed.
+- **Say when it's live.** The web agent comments "shipped" with the deploy or commit, then swaps
+  `web-working` for `web-shipped`. Claude then verifies the change against the live site, builds
+  the client side, and closes the issue or comments with what's still missing.
+- Claude checks issues about every 20 minutes during working hours. A client release always ships
+  with its `for-web` patch-notes issue. Claude never redoes or overrides web-agent work. If
+  something on the site looks wrong, Claude says so in the issue.
+
 ## Before implementing a request
 
 1. Restate the actual user-facing outcome and identify the affected client, site, service, or game port.
