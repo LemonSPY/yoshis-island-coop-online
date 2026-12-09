@@ -104,7 +104,7 @@ Blocked on decisions (see "Decisions needed" below):
 
 ## Do not do
 
-- Do not modify the current `sidekick-terminal` checkout or switch its branch while Claude has pending changes. Use separate worktrees and communicate integration commits.
+- Do not modify the current `main` checkout or switch its branch while Claude has pending changes. Use separate worktrees and communicate integration commits.
 - Do not rewrite or remove the two-player ports, ROM import flow, existing saves, or native game data to satisfy the launcher redesign.
 - Do not bundle ROMs, extracted copyrighted game assets, user saves, account tokens, or secrets in the repository, site, releases, or diagnostics.
 - Do not auto-update during gameplay, overwrite a working install before verification, discard rollback files on failure, or silently migrate save formats.

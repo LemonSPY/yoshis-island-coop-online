@@ -1,7 +1,7 @@
 name: Sidekick startup
 on:
   push:
-    branches: [sidekick-terminal]
+    branches: [main]
     paths:
       - start-sidekick.sh
       - sidekick/**
