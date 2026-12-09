@@ -119,4 +119,4 @@ jobs:
           cp sidekick/compatibility.json out/
           cd out && sha256sum * > SHA256SUMS.txt && cd ..
           gh release create "$GITHUB_REF_NAME" out/* --prerelease \
-            --title "Sidekick $version" --notes-file packaging/RELEASE_NOTES.md
+            --title "SplitSync $version" --notes-file packaging/RELEASE_NOTES.md

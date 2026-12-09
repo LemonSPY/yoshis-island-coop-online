@@ -1,0 +1,234 @@
+"""SplitSync account sign-in for the launcher.
+
+The site issues a 30-day bearer token at POST /api/client/login. The token is
+kept in the operating system's protected storage (Windows DPAPI, the macOS
+Keychain, or the Secret Service on Linux) and never written to settings, logs or
+URLs. The password is sent once and never stored.
+
+Sign-in is required. Offline policy: the first sign-in needs the internet. After
+that, a stored token that has not expired keeps the launcher usable when the
+service can't be reached; a token the service rejects, or one past its expiry,
+needs a fresh sign-in. This is a site account only: it is not the game's own
+online device sign-in and is never passed to a game.
+"""
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from library import APP_VERSION
+
+SITE = os.environ.get('SPLITSYNC_SITE', 'https://splitsync-lemonspy.devinmarr.chatgpt.site').rstrip('/')
+SIGNUP_URL = SITE + '/account'
+PRIVACY_URL = SITE + '/privacy'
+USER_AGENT = 'SplitSync/' + APP_VERSION
+SERVICE = 'SplitSync'
+
+
+class AccountError(Exception):
+    """A sign-in problem with a message the player can act on."""
+
+    def __init__(self, message, kind):
+        super().__init__(message)
+        self.kind = kind          # credentials | rate_limited | offline | service | expired
+
+
+# protected storage ────────────────────────────────────────────────────────
+
+class TokenStore:
+    def __init__(self, root):
+        self.file = Path(root)/'account.token'      # Windows: DPAPI-encrypted blob
+
+    @property
+    def available(self):
+        if os.name == 'nt':
+            return True
+        if sys.platform == 'darwin':
+            return bool(shutil.which('security'))
+        return bool(shutil.which('secret-tool'))
+
+    def save(self, token):
+        if os.name == 'nt':
+            temp = self.file.with_suffix('.partial')
+            temp.write_bytes(_dpapi(token.encode(), protect=True))
+            os.replace(temp, self.file)
+        elif sys.platform == 'darwin':
+            # `security -i` reads the command from stdin, so the token never appears in argv.
+            _run(['security', '-i'], f'add-generic-password -U -s {SERVICE} -a token -w {token}\n')
+        else:
+            _run(['secret-tool', 'store', '--label=SplitSync account', 'service', SERVICE, 'account', 'token'], token)
+
+    def load(self):
+        try:
+            if os.name == 'nt':
+                return _dpapi(self.file.read_bytes(), protect=False).decode() if self.file.is_file() else None
+            if sys.platform == 'darwin':
+                result = subprocess.run(['security', 'find-generic-password', '-s', SERVICE, '-a', 'token', '-w'],
+                                        capture_output=True, text=True, timeout=15)
+            else:
+                result = subprocess.run(['secret-tool', 'lookup', 'service', SERVICE, 'account', 'token'],
+                                        capture_output=True, text=True, timeout=15)
+            return result.stdout.strip() or None if result.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    def clear(self):
+        try:
+            if os.name == 'nt':
+                self.file.unlink(missing_ok=True)
+            elif sys.platform == 'darwin':
+                subprocess.run(['security', 'delete-generic-password', '-s', SERVICE, '-a', 'token'],
+                               capture_output=True, timeout=15)
+            else:
+                subprocess.run(['secret-tool', 'clear', 'service', SERVICE, 'account', 'token'],
+                               capture_output=True, timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def _run(command, stdin):
+    result = subprocess.run(command, input=stdin, capture_output=True, text=True, timeout=15)
+    if result.returncode:
+        raise OSError('Could not save the sign-in to protected storage.')
+
+
+def _dpapi(data, protect):
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [('cbData', wintypes.DWORD), ('pbData', ctypes.POINTER(ctypes.c_char))]
+    source = Blob(len(data), ctypes.cast(ctypes.create_string_buffer(data, len(data)), ctypes.POINTER(ctypes.c_char)))
+    output = Blob()
+    crypt = ctypes.windll.crypt32
+    call = crypt.CryptProtectData if protect else crypt.CryptUnprotectData
+    if not call(ctypes.byref(source), None, None, None, None, 0x1, ctypes.byref(output)):   # UI_FORBIDDEN
+        raise OSError('Windows could not protect the sign-in token.')
+    try:
+        return ctypes.string_at(output.pbData, output.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(output.pbData)
+
+
+# service ──────────────────────────────────────────────────────────────────
+
+def _request(method, path, body=None, token=None, timeout=15):
+    headers = {'User-Agent': USER_AGENT, 'Accept': 'application/json'}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers['Content-Type'] = 'application/json'
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    request = urllib.request.Request(SITE + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read() or b'{}')
+    except urllib.error.HTTPError as error:
+        try:
+            detail = json.loads(error.read() or b'{}')
+        except ValueError:
+            detail = {}
+        if error.code == 401:
+            raise AccountError('Wrong email or password.' if path.endswith('/login')
+                               else 'Your sign-in has ended. Sign in again.',
+                               'credentials' if path.endswith('/login') else 'expired') from None
+        if error.code == 429:
+            minutes = max(1, round(int(detail.get('retryAfterSeconds') or 900) / 60))
+            raise AccountError(f'Too many sign-in attempts. Try again in {minutes} min.', 'rate_limited') from None
+        raise AccountError(f'The SplitSync service has a problem right now (error {error.code}). '
+                           'Try again in a few minutes.', 'service') from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise AccountError("Can't reach SplitSync. Check your internet connection.", 'offline') from None
+
+
+class Account:
+    def __init__(self, library):
+        self.library = library
+        self.store = TokenStore(library.root)
+        self.token = None
+        self.offline = False
+
+    @property
+    def info(self):
+        return self.library.settings.get('account') or {}
+
+    @property
+    def email(self):
+        return self.info.get('email')
+
+    @property
+    def signed_in(self):
+        """True when the launcher may be used: a stored, unexpired token."""
+        return bool(self.info and self.info.get('expires_at', 0) > time.time() and self._token())
+
+    def _token(self):
+        if self.token is None:
+            self.token = self.store.load()
+        return self.token
+
+    def login(self, email, password):
+        email = (email or '').strip()
+        if '@' not in email or not password:
+            raise AccountError('Enter your email and password.', 'credentials')
+        device = f'SplitSync on {platform.node() or "this computer"}'[:80]
+        result = _request('POST', '/api/client/login', dict(email=email, password=password, deviceName=device))
+        token, expires = result.get('token'), int(result.get('expiresAt') or 0)
+        if not token or expires <= time.time():
+            raise AccountError('The SplitSync service sent an unexpected reply. Try again later.', 'service')
+        if self.store.available:
+            self.store.save(token)
+        # Without protected storage (Linux with no Secret Service) the sign-in lasts until the app closes.
+        self.token = token
+        self.offline = False
+        user = result.get('user') or {}
+        self.library.settings['account'] = dict(email=user.get('email', email), id=user.get('id'), expires_at=expires)
+        self.library.save_settings()
+        return self.email
+
+    def verify(self):
+        """Check the stored token with the service. Offline keeps the session;
+        a rejected token signs out. Returns True when still signed in."""
+        if not self.signed_in:
+            return False
+        try:
+            user = _request('GET', '/api/client/me', token=self._token()).get('user') or {}
+        except AccountError as error:
+            if error.kind == 'expired':
+                self.forget()
+                return False
+            self.offline = error.kind in ('offline', 'service')
+            return True
+        self.offline = False
+        if user.get('email') and user['email'] != self.email:
+            self.library.settings['account']['email'] = user['email']
+            self.library.save_settings()
+        return True
+
+    def logout(self):
+        token = self._token()
+        if token:
+            try:
+                _request('POST', '/api/client/logout', token=token)
+            except AccountError:
+                pass            # still sign out locally; the token expires on its own
+        self.forget()
+
+    def forget(self):
+        self.store.clear()
+        self.token = None
+        self.library.settings.pop('account', None)
+        self.library.save_settings()
+
+    def describe(self):
+        if not self.signed_in:
+            return 'Not signed in.'
+        days = max(0, int((self.info['expires_at'] - time.time()) // 86400))
+        note = ' (offline: using your saved sign-in)' if self.offline else ''
+        return f'Signed in as {self.email}; sign-in renews in {days} days{note}.'

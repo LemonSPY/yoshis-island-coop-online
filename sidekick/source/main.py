@@ -10,8 +10,10 @@ import subprocess
 from threading import Event, Thread
 import time
 
+from account import Account, AccountError, SIGNUP_URL
 from diagnostics import run_diagnostics
 from library import GAMES, Library, newer
+import mario_setup
 from paths import DATA_DIR
 from saves import SaveVault
 from updater import fetch_policy, load_policy
@@ -19,13 +21,14 @@ from session import Session
 from update_core import read_json
 
 
-HELP = r"""games | use yoshi/mario | mario-path "C:\path\SuperMarioWorldSNESRecomp.exe"
+HELP = r"""games | use yoshi/mario | mario-path "C:\path\SuperMarioWorldSNESRecomp.exe" | mario-rom "path" | mario-coop on/off | mario-check
 game-path "path to the selected game's native executable"
 play | sign-in | rooms | host "Room name" | join "Room name"
 save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
+login | logout | account (SplitSync account; required to play)
 backup | backups | restore <backup id>
 update | launcher-update | version | status | help | quit"""
 
@@ -51,6 +54,12 @@ class Terminal:
         self.policy = load_policy(library.root)       # last known; works offline
         self.policy_check = self.pool.submit(fetch_policy, library.root)
         self.next_policy = time.monotonic() + 600
+        self.account = Account(library)
+        self.account_check = self.pool.submit(self.account.verify) if self.account.signed_in else None
+
+    def require_account(self):
+        if not self.account.signed_in:
+            raise ValueError(f'Sign in to your SplitSync account first (login). No account yet? {SIGNUP_URL}')
 
     def idle(self):
         if self.session:
@@ -71,6 +80,10 @@ class Terminal:
         self.update = self.pool.submit(prepare)
 
     def tick(self):
+        if self.account_check and self.account_check.done():
+            future, self.account_check = self.account_check, None
+            if not future.result():
+                self.report('Your SplitSync sign-in has ended. Sign in again with: login')
         if self.policy_check and self.policy_check.done():
             future, self.policy_check = self.policy_check, None
             try:
@@ -145,6 +158,7 @@ class Terminal:
             self.report(f'Game patch installed: Yoshi {current.name}.')
 
     def launch(self, **options):
+        self.require_account()
         self.idle()
         blocked = self.policy.launch_block(self.game)
         if blocked:
@@ -152,6 +166,10 @@ class Terminal:
         current = self.library.current(self.game)
         if not current or not self.library.executable(self.game).is_file():
             raise ValueError('Run update to install Yoshi, or mario-path to add your existing Mario co-op build.')
+        if self.game == 'mario':
+            ready, problems = mario_setup.check(self.library.executable('mario'))
+            if not ready:
+                raise ValueError(problems[0])
         session = Session(self.library, self.game)
         session.launch(**options)
         self.session = session
@@ -159,6 +177,7 @@ class Terminal:
         self.report('Game started. Use status or log for connection progress.')
 
     def rooms(self):
+        self.require_account()
         if os.name!='nt':
             raise ValueError('Open Game sign-in to browse rooms in your native port. The standalone room checker is for Windows.')
         if self.room_check:
@@ -197,6 +216,19 @@ class Terminal:
             return False
         if cmd == 'help':
             self.report(HELP)
+        elif cmd == 'login':
+            import getpass
+            email = value or input('Email: ').strip()
+            password = getpass.getpass('Password: ')
+            try:
+                self.report('Signed in as ' + self.account.login(email, password) + '.')
+            except AccountError as error:
+                raise ValueError(str(error)) from None
+        elif cmd == 'logout':
+            self.account.logout()
+            self.report('Signed out.')
+        elif cmd == 'account':
+            self.report(self.account.describe())
         elif cmd == 'games':
             for key, game in GAMES.items():
                 current = self.library.current(key)
@@ -257,10 +289,25 @@ class Terminal:
                 raise ValueError('Choose SuperMarioWorldSNESRecomp.exe from your existing co-op folder.')
             mario_identity(file)
             self.setting('mario_exe', str(file))
+            self.mario_report()
         elif cmd == 'game-path' and value:
             self.idle()
             self.library.register_executable(self.game,value)
             self.report(f"Added {GAMES[self.game]['title']}.")
+            if self.game == 'mario':
+                self.mario_report()
+        elif cmd in ('mario-rom', 'mario-coop', 'mario-check'):
+            self.idle()
+            if not self.library.current('mario'):
+                raise ValueError('Add your Mario co-op build first (mario-path).')
+            folder = self.library.executable('mario').parent
+            if cmd == 'mario-rom' and value:
+                mario_setup.install_rom(folder, value)
+                self.report('Super Mario World ROM verified and added to your co-op build.')
+            elif cmd == 'mario-coop' and value in ('on', 'off'):
+                mario_setup.enable_coop(folder, value == 'on')
+                self.report(f"Two-player mode {'on' if value == 'on' else 'off'}.")
+            self.mario_report()
         elif cmd == 'rom' and value:
             self.idle()
             self.library.import_rom('yoshi', value)
@@ -368,6 +415,10 @@ class Terminal:
             raise ValueError('Unknown or incomplete command. Type help.')
         return True
 
+    def mario_report(self):
+        ready, problems = mario_setup.check(self.library.executable('mario'))
+        self.report('Super Mario World: two-player ready.' if ready else 'Super Mario World: ' + ' '.join(problems))
+
     def setting(self, key, value):
         self.library.settings[key] = value
         self.library.save_settings()
@@ -394,7 +445,7 @@ def library_lock(library):
                 import fcntl
                 fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError as error:
-            raise RuntimeError('Close the other Sidekick window before opening this library.') from error
+            raise RuntimeError('Close the other SplitSync window before opening this library.') from error
         yield
 
 
@@ -428,7 +479,9 @@ def main():
                 read_next.wait()
                 read_next.clear()
         Thread(target=read_commands, daemon=True).start()
-        print('Sidekick terminal. Type help for commands.')
+        print('SplitSync terminal. Type help for commands.')
+        print(terminal.account.describe() if terminal.account.signed_in
+              else f'Sign in to play: login   (create an account at {SIGNUP_URL})')
         try:
             while True:
                 try:

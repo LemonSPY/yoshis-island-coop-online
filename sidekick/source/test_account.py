@@ -1,0 +1,150 @@
+"""Account sign-in against a local stand-in for the SplitSync client API."""
+import json
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import account
+from account import Account, AccountError
+from library import Library
+
+TOKEN = 'ab' * 32
+
+
+class FakeSite(BaseHTTPRequestHandler):
+    mode = 'ok'            # ok | wrong | limited | broken
+    tokens = set()
+    seen = []
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def bearer(self):
+        value = self.headers.get('Authorization', '')
+        return value[7:] if value.startswith('Bearer ') else None
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+        FakeSite.seen.append((self.path, body, dict(self.headers)))
+        if self.path == '/api/client/login':
+            if self.mode == 'broken':
+                return self.reply(500, {})
+            if self.mode == 'limited':
+                return self.reply(429, {'error': 'rate_limited', 'retryAfterSeconds': 600})
+            if self.mode == 'wrong' or body.get('password') != 'correct horse battery':
+                return self.reply(401, {'error': 'invalid_credentials'})
+            FakeSite.tokens.add(TOKEN)
+            return self.reply(200, {'token': TOKEN, 'expiresAt': int(time.time()) + 30 * 86400,
+                                    'user': {'id': 'u1', 'email': body['email'].lower()}})
+        if self.path == '/api/client/logout':
+            FakeSite.tokens.discard(self.bearer())
+            return self.reply(200, {'ok': True})
+        self.reply(404, {})
+
+    def do_GET(self):
+        if self.path == '/api/client/me' and self.bearer() in FakeSite.tokens:
+            return self.reply(200, {'user': {'id': 'u1', 'email': 'player@example.com'}})
+        self.reply(401, {'error': 'unauthorized'})
+
+
+class AccountTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), FakeSite)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.site = f'http://127.0.0.1:{cls.server.server_port}'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def setUp(self):
+        account.SITE = self.site
+        FakeSite.mode = 'ok'
+        FakeSite.tokens = set()
+        FakeSite.seen = []
+        self.temp = tempfile.TemporaryDirectory()
+        self.library = Library(self.temp.name)
+        self.account = Account(self.library)
+
+    def tearDown(self):
+        self.account.store.clear()
+        self.temp.cleanup()
+
+    def test_sign_in_stores_token_protected_and_never_in_settings(self):
+        self.assertFalse(self.account.signed_in)
+        self.assertEqual(self.account.login('Player@Example.com', 'correct horse battery'), 'player@example.com')
+        settings = (Path(self.temp.name)/'settings.json').read_text()
+        self.assertNotIn(TOKEN, settings)
+        self.assertNotIn('correct horse battery', settings)
+        if self.account.store.available and account.os.name == 'nt':
+            self.assertNotIn(TOKEN.encode(), (Path(self.temp.name)/'account.token').read_bytes())
+        self.assertTrue(Account(self.library).signed_in)            # survives a restart
+        self.assertTrue(Account(self.library).verify())
+        path, body, headers = FakeSite.seen[0]
+        self.assertTrue(body['deviceName'].startswith('SplitSync on'))
+        self.assertTrue(headers['User-Agent'].startswith('SplitSync/'))
+
+    def test_error_messages(self):
+        cases = {'wrong': ('credentials', 'Wrong email or password.'),
+                 'limited': ('rate_limited', 'Try again in 10 min'),
+                 'broken': ('service', 'error 500')}
+        for mode, (kind, text) in cases.items():
+            FakeSite.mode = mode
+            with self.assertRaises(AccountError) as caught:
+                self.account.login('player@example.com', 'correct horse battery')
+            self.assertEqual(caught.exception.kind, kind)
+            self.assertIn(text, str(caught.exception))
+            self.assertFalse(self.account.signed_in)
+        account.SITE = 'http://127.0.0.1:9'                       # nothing listens there
+        with self.assertRaises(AccountError) as caught:
+            self.account.login('player@example.com', 'correct horse battery')
+        self.assertEqual(caught.exception.kind, 'offline')
+
+    def test_offline_keeps_saved_sign_in_and_revoked_token_signs_out(self):
+        self.account.login('player@example.com', 'correct horse battery')
+        account.SITE = 'http://127.0.0.1:9'
+        self.assertTrue(self.account.verify())
+        self.assertTrue(self.account.offline)
+        account.SITE = self.site
+        FakeSite.tokens.clear()                                    # revoked on the site
+        self.assertFalse(self.account.verify())
+        self.assertFalse(self.account.signed_in)
+        self.assertFalse(Account(self.library).signed_in)
+
+    def test_expired_sign_in_needs_a_new_one(self):
+        self.account.login('player@example.com', 'correct horse battery')
+        self.library.settings['account']['expires_at'] = int(time.time()) - 1
+        self.assertFalse(Account(self.library).signed_in)
+
+    def test_logout_revokes_and_forgets(self):
+        self.account.login('player@example.com', 'correct horse battery')
+        self.account.logout()
+        self.assertNotIn(TOKEN, FakeSite.tokens)
+        self.assertFalse(Account(self.library).signed_in)
+        self.assertFalse((Path(self.temp.name)/'account.token').exists())
+
+    def test_terminal_requires_sign_in_to_play(self):
+        from main import Terminal
+        terminal = Terminal(self.library, report=lambda *a: None)
+        try:
+            for command in (('play', []), ('host', ['Room']), ('rooms', [])):
+                with self.assertRaisesRegex(ValueError, 'Sign in'):
+                    terminal.execute(*command)
+        finally:
+            terminal.pool.shutdown(cancel_futures=True)
+
+
+if __name__ == '__main__':
+    unittest.main()

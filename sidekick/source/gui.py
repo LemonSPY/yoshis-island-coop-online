@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QSlider, QStackedLayout, QVBoxLayout, QWidget,
 )
 
+from account import AccountError, PRIVACY_URL, SIGNUP_URL, SITE
 from library import APP_VERSION, GAMES, REPO, Library
 from main import Terminal, library_lock
 from paths import DATA_DIR
@@ -788,7 +789,7 @@ class AddCard(Hover, QAbstractButton):
         p.setPen(QColor('#8f8ca8'))
         p.setFont(font(11, QFont.Normal))
         p.drawText(QRectF(rect.left()+20, circle.bottom()+36, rect.width()-40, 40),
-                   Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, 'Point Sidekick at a native co-op executable')
+                   Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, 'Point SplitSync at a native co-op executable')
 
 
 class KeyCapture(Hover, QAbstractButton):
@@ -1295,19 +1296,135 @@ class UpdatePanel(QWidget):
             p.drawText(QRectF(shell.left()+30, shell.bottom()-62, 400, 30), Qt.AlignVCenter | Qt.AlignLeft, label)
 
 
+class SignInPanel(QWidget):
+    """Full-window sign-in. A SplitSync account is required to use the launcher."""
+    def __init__(self, window):
+        super().__init__(window)
+        self.window_ = window
+        self.amount = 0.0
+        self.busy = False
+        self.card = QWidget(self)
+        self.card.setObjectName('updateCard')
+        self.card.setAttribute(Qt.WA_StyledBackground, True)
+        box = QVBoxLayout(self.card)
+        box.setContentsMargins(30, 26, 30, 24)
+        box.setSpacing(10)
+        title = QLabel('SIGN IN TO SPLITSYNC')
+        title.setObjectName('drawerTitle')
+        intro = QLabel('Use your SplitSync account to play. Your games, saves and settings stay on this computer.')
+        intro.setObjectName('description')
+        intro.setWordWrap(True)
+        self.email = QLineEdit()
+        self.email.setPlaceholderText('Email')
+        self.password = QLineEdit()
+        self.password.setPlaceholderText('Password')
+        self.password.setEchoMode(QLineEdit.Password)
+        self.error = QLabel()
+        self.error.setObjectName('rowSub')
+        self.error.setWordWrap(True)
+        self.error.setStyleSheet('color:#ff9a9a;')
+        for widget in (title, intro, self.email, self.password, self.error):
+            box.addWidget(widget)
+        row = QHBoxLayout()
+        self.primary = Button('Sign in', 'user', 'accent', 42, self.submit)
+        create = Button('Create account', None, 'glass', 42, lambda: webbrowser.open(SIGNUP_URL))
+        row.addWidget(self.primary)
+        row.addWidget(create)
+        row.addStretch()
+        row.addWidget(Button('Quit', None, 'ghost', 42, window.close))
+        box.addLayout(row)
+        note = QLabel(f'Password reset isn\'t available yet. <a href="{PRIVACY_URL}" style="color:#b9b5d6;">Privacy</a>')
+        note.setObjectName('muted')
+        note.setOpenExternalLinks(True)
+        box.addWidget(note)
+        self.card.setFixedWidth(500)
+        self.email.returnPressed.connect(self.password.setFocus)
+        self.password.returnPressed.connect(self.submit)
+        window.signin_done.connect(self.finished)
+        self.hide()
+
+    def layout_children(self):
+        self.setGeometry(self.window_.rect())
+        self.card.adjustSize()
+        shell = self.window_.shell_rect()
+        self.card.move(int(shell.center().x()-self.card.width()/2), int(shell.center().y()-self.card.height()/2))
+
+    def resizeEvent(self, event):
+        self.layout_children()
+
+    def open(self, message=''):
+        self.error.setText(message)
+        self.email.setText(self.email.text() or self.window_.library.settings.get('last_account_email', ''))
+        self.password.clear()
+        self.layout_children()
+        self.show()
+        self.raise_()
+        (self.password if self.email.text() else self.email).setFocus()
+        if self.amount < 1:
+            tween(self, self.amount, 1.0, 320, self._set_amount)
+
+    def submit(self):
+        if self.busy:
+            return
+        self.busy = True
+        self.error.setText('Signing in…')
+        self.primary.setEnabled(False)
+        email, password = self.email.text(), self.password.text()
+        account, done = self.window_.controller.account, self.window_.signin_done
+
+        def work():
+            try:
+                done.emit(account.login(email, password), '')
+            except (AccountError, OSError) as error:
+                done.emit('', str(error))
+        threading.Thread(target=work, daemon=True).start()
+
+    def finished(self, email, error):
+        self.busy = False
+        self.primary.setEnabled(True)
+        if error:
+            self.error.setText(error)
+            self.password.selectAll()
+            self.password.setFocus()
+            return
+        self.window_.library.settings['last_account_email'] = email
+        self.window_.library.save_settings()
+        self.password.clear()
+        self.window_.report(f'Signed in as {email}.')
+        tween(self, self.amount, 0.0, 240, self._set_amount, done=self.hide)
+        self.window_.refresh()
+
+    def _set_amount(self, value):
+        self.amount = value
+        self.update()
+
+    def mousePressEvent(self, event):
+        event.accept()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        shell = self.window_.shell_rect()
+        clip = QPainterPath()
+        clip.addRoundedRect(shell, self.window_.radius(), self.window_.radius())
+        p.setClipPath(clip)
+        p.fillRect(shell, alpha('#05050c', 215*self.amount))
+
+
 # ── window ───────────────────────────────────────────────────────────────────
 
 class Window(QWidget):
     reported = Signal(str)
     update_progress = Signal(int, int)
     update_finished = Signal(str, str)   # (installer path or '', error or '')
+    signin_done = Signal(str, str)       # (email or '', error or '')
     MARGIN = 14
 
     def __init__(self, library):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Window)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMouseTracking(True)
-        self.setWindowTitle(f'Sidekick {APP_VERSION}')
+        self.setWindowTitle(f'SplitSync {APP_VERSION}')
         self.library = library
         self.controller = Terminal(library, lambda *parts: self.reported.emit(' '.join(map(str, parts))))
         self.entries = []
@@ -1346,6 +1463,8 @@ class Window(QWidget):
         self.apply_game(animate=False)
         self.apply_custom_art()
         self.refresh()
+        if not self.controller.account.signed_in:
+            QTimer.singleShot(0, self.signin.open)
 
     # layout ──────────────────────────────────────────────────────────────
     def radius(self):
@@ -1423,7 +1542,7 @@ class Window(QWidget):
         for widget in (self.save_button, self.exit_button, self.resume_button):
             bottom.addWidget(widget)
         bottom.addSpacing(6)
-        bottom.addWidget(Button('Project page', 'globe', 'ghost', 36, lambda: webbrowser.open(PROJECT_URL)))
+        bottom.addWidget(Button('SplitSync site', 'globe', 'ghost', 36, lambda: webbrowser.open(SITE)))
         body.addLayout(bottom)
 
         controls = QWidget(self)
@@ -1441,6 +1560,7 @@ class Window(QWidget):
         self.drawer.closed.connect(self.refresh)
         self.toast = Toast(self.content)
         self.updater = UpdatePanel(self)
+        self.signin = SignInPanel(self)
         self.update_progress.connect(self.updater.progress)
         self.update_finished.connect(self.finish_update)
         self.update_cancel = False
@@ -1553,6 +1673,8 @@ class Window(QWidget):
             self.drawer.setGeometry(self.content.rect())
         if self.updater.isVisible():
             self.updater.layout_children()
+        if self.signin.isVisible():
+            self.signin.layout_children()
         self.fit_title()
         super().resizeEvent(event)
 
@@ -1870,7 +1992,19 @@ class Window(QWidget):
             self.controller.tick()
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
             self.report(str(error))
+        if not self.controller.account.signed_in and not self.signin.isVisible():
+            self.signin.open('Your sign-in has ended. Sign in again to keep playing.'
+                             if self.library.settings.get('last_account_email') else '')
         self.refresh()
+
+    def sign_out(self):
+        if self.controller.session:
+            self.report('Close the game before signing out.')
+            return
+        self.controller.account.logout()
+        self.drawer.close_drawer()
+        self.report('Signed out.')
+        self.signin.open()
 
     def report(self, text):
         self.entries = (self.entries + [f'{datetime.now():%H:%M}  {text}'])[-250:]
@@ -2159,6 +2293,15 @@ class Window(QWidget):
     def open_settings(self):
         settings = self.library.settings
         page, layout = self.page_layout()
+        account = self.controller.account
+        self.section(layout, 'Account')
+        sign_out = Button('Sign out', None, 'chip', 30, self.sign_out)
+        layout.addWidget(self.row(account.email or 'Not signed in', account.describe().split('; ', 1)[-1].capitalize(),
+                                  sign_out, 'user'))
+        layout.addWidget(self.row('SplitSync website', 'Account, downloads and project status', None, 'cloud',
+                                  lambda: webbrowser.open(SITE)))
+        layout.addWidget(self.row('Privacy', 'What the SplitSync account stores', None, 'list',
+                                  lambda: webbrowser.open(PRIVACY_URL)))
         self.section(layout, 'Online')
         delay_card = QWidget()
         delay_card.setObjectName('card')
@@ -2283,8 +2426,29 @@ class Window(QWidget):
         self.section(layout, 'Install')
         layout.addWidget(self.row('Choose native game build', 'Point at the selected game’s co-op executable',
                                   None, 'folder', lambda: pick('game-path', 'Choose the selected game’s native executable')))
-        layout.addWidget(self.row('Add Yoshi ROM', 'Your own USA 1.0 ROM, verified locally', None, 'disc',
-                                  lambda: pick('rom', 'Choose your USA 1.0 Yoshi ROM')))
+        if game == 'mario':
+            if ready:
+                import mario_setup
+                folder = self.library.executable('mario').parent
+                ok, problems = mario_setup.check(self.library.executable('mario'))
+                status = QLabel('Two-player ready' if ok else 'Needs setup')
+                status.setObjectName('value' if ok else 'muted')
+                layout.addWidget(self.row('Co-op check', 'Ready to play online together' if ok else problems[0],
+                                          status, 'pad'))
+                if mario_setup.has_coop_mod(folder):
+                    layout.addWidget(self.row('Two-player mode', 'The build’s native co-op mod (both players need it on)',
+                                              Toggle(mario_setup.coop_enabled(folder),
+                                                     lambda on: (self.run('mario-coop', 'on' if on else 'off'),
+                                                                 self.open_setup())), 'users'))
+                layout.addWidget(self.row('Add Super Mario World ROM', 'Your own clean USA ROM, verified locally',
+                                          None, 'disc', lambda: pick('mario-rom', 'Choose your Super Mario World (USA) ROM')))
+            else:
+                layout.addWidget(self.row('How to set up Mario', 'Get the same co-op build as your friend, then '
+                                          'choose its SuperMarioWorldSNESRecomp file above and add your own ROM.',
+                                          None, 'list'))
+        else:
+            layout.addWidget(self.row('Add Yoshi ROM', 'Your own USA 1.0 ROM, verified locally', None, 'disc',
+                                      lambda: pick('rom', 'Choose your USA 1.0 Yoshi ROM')))
         layout.addWidget(self.row('Import legacy launcher', 'Copy an older YoshiCoopClient install', None, 'exit',
                                   lambda: pick('import', 'Choose the old launcher folder', True)))
         self.section(layout, 'Look')
@@ -2500,7 +2664,7 @@ class Window(QWidget):
 
     def closeEvent(self, event):
         if self.controller.session:
-            self.report('Close the game before quitting Sidekick.')
+            self.report('Close the game before quitting SplitSync.')
             event.ignore()
             return
         if any(future and not future.done() for future in [self.controller.update, self.controller.room_check]):
@@ -2549,7 +2713,7 @@ def main():
     parser.add_argument('--no-splash', action='store_true', help='skip the startup animation')
     args = parser.parse_args()
     app = QApplication(sys.argv[:1])
-    app.setApplicationName('Sidekick')
+    app.setApplicationName('SplitSync')
     app.setFont(font(13, QFont.Normal))
     app.setWindowIcon(QIcon(str(ART/'icon.png')))
     try:
@@ -2572,7 +2736,7 @@ def main():
                 QTimer.singleShot(1200, check)
             return app.exec()
     except (OSError, ValueError, RuntimeError) as error:
-        QMessageBox.warning(None, 'Sidekick', str(error))
+        QMessageBox.warning(None, 'SplitSync', str(error))
         return 1
 
 

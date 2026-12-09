@@ -149,3 +149,26 @@ The public site is [SplitSync](https://splitsync-lemonspy.devinmarr.chatgpt.site
 - Add email verification and password reset, self-service account export/deletion, stronger signup abuse limits, and token management/revocation UI before calling accounts stable.
 - Add an authenticated release/compatibility feed on the site only if the GitHub release manifest cannot meet the client requirement. Do not duplicate authority without a sync plan.
 - Confirm the final site domain, account privacy policy and support contact, and hosting-source sync from the GitHub mirror to the Sites deployment.
+
+### Claude progress on the client handoff (2026-12-09, branch docs/splitsync-backlog, not released)
+
+- **Done:** required SplitSync sign-in in the GUI (full-window sign-in, Create account opens the site,
+  Settings → Account with sign out, website and privacy links) and terminal (`login`, `logout`,
+  `account`; play/host/join/rooms refuse without sign-in). Token stored with Windows DPAPI, the macOS
+  Keychain or Linux Secret Service; never in settings or logs. Without a Secret Service the sign-in
+  lasts until the app closes.
+- **Offline policy (decided by the user: sign-in required):** first sign-in needs the internet. A
+  stored, unexpired token keeps the launcher usable when the service is unreachable or erroring; a
+  token the service rejects (401) or past its 30-day expiry needs a new sign-in.
+- **Done:** visible SplitSync naming (window, dialogs, site link). Executable, installer, data folder
+  and release asset names stay "Sidekick" so existing installs keep updating; rename later together.
+- **Done:** Mario co-op check (`mario_setup.py`): native co-op mod present, `simultaneous` feature on
+  (Game setup toggle / `mario-coop on`, writes mods/state.toml with a backup), clean USA ROM at the
+  path in rom.cfg (`mario-rom`). Mario launch refuses until ready.
+- **Tested:** 30 unit tests incl. sign-in against a local stand-in of the client API (success, wrong
+  password, 429, 500, offline, revoked, expired, logout) and the Mario check on real local builds.
+- **Not tested / blocked:** sign-in against the live site. `POST /api/client/login` and
+  `/api/auth/login` return 500 for any well-formed email (likely PBKDF2 310,000 iterations > the
+  Workers limit of 100,000). Do not release this client until a real sign-in works, because sign-in
+  is required and would lock every player out. Packaged-build and Debian/macOS tests follow the release.
+
