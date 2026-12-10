@@ -496,6 +496,9 @@ class Terminal:
             self.idle()
             if self.update or self.staged:
                 raise ValueError('Wait for the game update to finish.')
+            import updater
+            if updater.packaged():
+                return self.packaged_update()
             checkout = Path(__file__).resolve().parents[2]
             branch = subprocess.check_output(['git', '-C', str(checkout), 'branch', '--show-current'], text=True).strip()
             if branch not in ('main', 'sidekick-terminal'):     # sidekick-terminal: clones from before the rename
@@ -589,6 +592,29 @@ class Terminal:
         self.report(f"Encrypted {entry['name']} {entry['version']} into {repo}. Commit catalog.json and objects/.")
         sent, pending, message = upload_keys(repo, self.account)
         self.report('Key sent to SplitSync.' if not pending else f'Key kept in keys.local.json: {message}')
+
+    def packaged_update(self):
+        """launcher-update in an installed build: a code patch, or the full installer."""
+        import updater
+        plan = self.policy.plan()
+        if not plan:
+            self.report('SplitSync is up to date.' if not self.policy.update_available
+                        else 'There is no update this copy of SplitSync can install yet.')
+            return True
+        kind, version = plan
+        self.report(f'Downloading SplitSync {version}...')
+        if kind == 'patch':
+            updater.install_patch(version, DATA_DIR)
+            self.report(f'Update {version} installed. SplitSync will reopen.')
+            self.restart = 'packaged'
+            return False
+        name = updater.asset_name(version)
+        target = self.library.root/'downloads'/'launcher'/name
+        updater.download(updater.RELEASE_URL.format(version=version, name=name), target,
+                         updater.expected_digest(version, name))
+        updater.apply(target)
+        self.report('Installing the update. SplitSync will reopen.')
+        return False
 
     def file_command(self, cmd, args, value):
         shelf, transfers = self.shelf, self.transfers
@@ -717,6 +743,13 @@ def main():
                 print(f'  {version}: {summary}')
         print(terminal.account.describe() if terminal.account.signed_in
               else f'Sign in to play: login   (create an account at {SIGNUP_URL})')
+        try:                                 # it started: keep the code patch it runs (bootstrap.py)
+            import bootstrap
+            bootstrap.mark_good()
+            if getattr(sys, '_splitsync_patch_note', None):
+                print(sys._splitsync_patch_note)
+        except ImportError:
+            pass
         try:
             while True:
                 try:
@@ -738,6 +771,10 @@ def main():
         finally:
             terminal.transfers.stop()        # progress is already on disk; this just ends cleanly
             terminal.pool.shutdown(cancel_futures=True)
+    if terminal.restart == 'packaged':
+        from updater import restart_app
+        restart_app(['--terminal'])
+        return 0
     if terminal.restart:
         return subprocess.call([sys.executable, __file__, '--data', str(args.data)])
     return 0

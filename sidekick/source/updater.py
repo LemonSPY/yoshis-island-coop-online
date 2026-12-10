@@ -8,6 +8,12 @@ Updates download the platform's release asset beside the data folder as a
 .partial file, verify it against the release's SHA256SUMS.txt and only then
 hand over to the platform installer. Until that point the running install is
 untouched, so a dropped connection or bad download just means "retry or skip".
+
+Code patches: a release entry with "patch": true and a "base" version ships only
+the launcher's own code, signed, as splitsync-patch-<version>.zip on the GitHub
+release sidekick-patch-v<version>. Installed builds at or above `base` download
+it (install_patch), and bootstrap.py loads it on the next start. Builds below
+`base` first take the full release (latest_full), then the patch.
 """
 import hashlib
 import json
@@ -25,15 +31,37 @@ from update_core import atomic_json, read_json
 
 POLICY_URL = f'https://raw.githubusercontent.com/{REPO}/HEAD/sidekick/compatibility.json'
 RELEASE_URL = f'https://github.com/{REPO}/releases/download/sidekick-v{{version}}/{{name}}'
+PATCH_URL = f'https://github.com/{REPO}/releases/download/sidekick-patch-v{{version}}/splitsync-patch-{{version}}.zip'
+MAX_PATCH = 32 * 1024 * 1024
 USER_AGENT = 'SplitSync/' + APP_VERSION
 
 
+def patch_context():
+    """(installed build, whether this copy can take code patches).
+    A source checkout takes patches as git tags; a packaged build needs a patch key and build.json."""
+    if not packaged():
+        return None, True
+    import bootstrap
+    build = bootstrap.build_version()
+    return build, bool(bootstrap.PUBLIC_KEY and build)
+
+
 class Policy:
-    def __init__(self, data, version=APP_VERSION):
+    """compatibility.json. launcher.latest is always the newest FULL release (installers), so
+    launchers from before code patches never chase a patch they cannot install.
+    launcher.latest_patch, when newer, is a code patch on top of it."""
+
+    def __init__(self, data, version=APP_VERSION, build=None, patches=None):
         self.data = data or {}
         self.version = version
+        if patches is None:
+            build, patches = patch_context()
+        self.build = build
         launcher = self.data.get('launcher', {})
-        self.latest = launcher.get('latest', version)
+        self.latest_full = launcher.get('latest', version)
+        patch = launcher.get('latest_patch')
+        self.latest_patch = patch if patches and patch and self._newer(patch, self.latest_full) else None
+        self.latest = self.latest_patch or self.latest_full
         self.minimum = launcher.get('minimum', version)
 
     def notes_since(self, last_seen):
@@ -62,6 +90,19 @@ class Policy:
     @property
     def required(self):
         return self._newer(self.minimum, self.version)
+
+    def plan(self):
+        """What a packaged launcher installs next: ('patch', version), ('full', version) or None.
+        A build older than the patch's base takes the full release first, then the patch."""
+        if not self.update_available:
+            return None
+        if self.latest_patch == self.latest:
+            base = self.release().get('base')
+            if self.build and base and not self._newer(base, self.build) and self._newer(self.latest, self.build):
+                return 'patch', self.latest
+        if self._newer(self.latest_full, self.version):
+            return 'full', self.latest_full
+        return None
 
     def release(self, version=None):
         version = version or self.latest
@@ -137,8 +178,9 @@ def expected_digest(version, name, timeout=20):
 
 
 def download(url, destination, expected, progress=lambda done, total: None, cancelled=lambda: False, timeout=30,
-             allowed=('https://',)):
-    """Stream to destination.partial, verify, then rename. Raises on any failure."""
+             allowed=('https://',), limit=None):
+    """Stream to destination.partial, verify, then rename. Raises on any failure.
+    expected=None skips the checksum (code patches are checked by signature instead)."""
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(destination.name + '.partial')
@@ -157,10 +199,12 @@ def download(url, destination, expected, progress=lambda done, total: None, canc
                 out.write(block)
                 hasher.update(block)
                 done += len(block)
+                if limit and done > limit:
+                    raise ValueError('The download is larger than expected. Nothing was changed.')
                 progress(done, total)
             out.flush()
             os.fsync(out.fileno())
-        if hasher.hexdigest() != expected:
+        if expected is not None and hasher.hexdigest() != expected:
             raise ValueError('The download was damaged (checksum mismatch). Nothing was changed.')
         os.replace(partial, destination)
         return destination
@@ -209,14 +253,86 @@ open {shlex.quote(str(bundle))}
     subprocess.Popen([str(target)], start_new_session=True, close_fds=True)
 
 
+# code patches ────────────────────────────────────────────────────────────
+
+def install_patch(version, root, progress=lambda done, total: None, cancelled=lambda: False,
+                  build=None, public_key=None, url=None):
+    """Download, verify and stage a signed code patch. It takes effect on the next start.
+    Nothing running is touched; a bad patch is never activated."""
+    import shutil
+    import urllib.error
+    import zipfile
+    import bootstrap
+    build = build or bootstrap.build_version()
+    root = Path(root)
+    state = bootstrap.read_state(root)
+    if version in state.get('bad', []):
+        raise ValueError(f'Update {version} failed to start before; waiting for the next one.')
+    archive = root/'downloads'/'patches'/f'splitsync-patch-{version}.zip'
+    try:
+        download(url or PATCH_URL.format(version=version), archive, None, progress, cancelled, limit=MAX_PATCH)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise ValueError("This update isn't published yet. SplitSync will try again shortly.") from None
+        raise
+    folders = bootstrap.patches_root(root)
+    staged = folders/(version + '.partial')
+    final = folders/version
+    try:
+        with zipfile.ZipFile(archive) as package:
+            manifest_bytes = package.read('patch.json')
+            signature = package.read('patch.sig').decode('ascii')
+            bootstrap.verify_signature(manifest_bytes, signature, public_key)
+            manifest = bootstrap.check_manifest(json.loads(manifest_bytes), build)
+            if manifest['version'] != version:
+                raise bootstrap.PatchError('The patch is for a different version.')
+            shutil.rmtree(staged, ignore_errors=True)
+            staged.mkdir(parents=True)
+            (staged/'patch.json').write_bytes(manifest_bytes)
+            (staged/'patch.sig').write_text(signature, encoding='ascii')
+            for name, digest in manifest['files'].items():
+                data = package.read(name)
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise bootstrap.PatchError(f'Patch file {name} is damaged.')
+                target = staged/name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+        shutil.rmtree(final, ignore_errors=True)
+        os.replace(staged, final)
+        bootstrap.verify_folder(final, build, public_key)
+    except BaseException:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+    finally:
+        archive.unlink(missing_ok=True)
+    keep = state.get('version') if state.get('good') else state.get('previous')
+    bootstrap.write_state({'version': version, 'previous': keep if keep != version else state.get('previous'),
+                           'tries': 0, 'good': False, 'bad': state.get('bad', [])}, root)
+    for folder in folders.iterdir():                   # keep only the new patch and its fallback
+        if folder.is_dir() and folder.name not in (version, keep):
+            shutil.rmtree(folder, ignore_errors=True)
+    bootstrap.log(f'installed {version} (fallback {keep or "the installed build"})', root)
+    return version
+
+
+def restart_app(extra=()):
+    """Start this packaged launcher again once the current process has exited."""
+    executable = os.environ.get('APPIMAGE') or sys.executable      # an AppImage's mount goes away on exit
+    args = [*extra, *(arg for arg in sys.argv[1:] if arg not in extra)]
+    flags = getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0) \
+        if os.name == 'nt' else 0
+    subprocess.Popen([executable, *args, '--after-pid', str(os.getpid())], creationflags=flags,
+                     start_new_session=os.name != 'nt', close_fds=True)
+
+
 # source checkouts ─────────────────────────────────────────────────────────
 
 SOURCE_ROOT = Path(__file__).resolve().parents[2]
-ZIP_URL = f'https://codeload.github.com/{REPO}/zip/refs/tags/sidekick-v{{version}}'
+ZIP_URL = f'https://codeload.github.com/{REPO}/zip/refs/tags/{{tag}}'
 KEEP_LOCAL = {'.git', '.sidekick-env', '.sidekick-update-backup', 'installed', 'userdata', 'build', 'dist'}
 
 
-def source_update(version, progress=lambda done, total: None, cancelled=lambda: False):
+def source_update(version, progress=lambda done, total: None, cancelled=lambda: False, patch=False):
     """Update a source copy in place. Git checkouts fast-forward; ZIP copies are
     replaced from the release's source archive, keeping a backup to roll back to."""
     root = SOURCE_ROOT
@@ -236,7 +352,8 @@ def source_update(version, progress=lambda done, total: None, cancelled=lambda: 
     import zipfile
     with tempfile.TemporaryDirectory(prefix='splitsync-update-') as temp:
         archive = Path(temp)/'source.zip'
-        request = urllib.request.Request(ZIP_URL.format(version=version), headers={'User-Agent': USER_AGENT})
+        tag = ('sidekick-patch-v' if patch else 'sidekick-v') + version
+        request = urllib.request.Request(ZIP_URL.format(tag=tag), headers={'User-Agent': USER_AGENT})
         with urllib.request.urlopen(request, timeout=30) as response, archive.open('wb') as out:
             if not response.geturl().startswith('https://'):
                 raise ValueError('Insecure download redirect.')

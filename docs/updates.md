@@ -10,3 +10,47 @@
 - A migration must first back up local and cloud revisions, validate conversion, and retain a reverse path or old readable snapshot. If rollback cannot restore saves, do not apply the update automatically.
 
 Before enabling an updater, run interrupted download, malicious/corrupt payload, insufficient disk, locked file, failed restart, incompatible lobby, and save-preservation tests on each supported OS.
+
+## Code patches (built in 0.3.0-preview.15)
+
+A code patch ships only the launcher's own Python modules and data files (a few hundred KB) to
+installed builds, so small fixes don't need new installers. Full releases are still needed for
+anything else.
+
+- **What a patch can carry:** `sidekick/source/*.py` (not `app.py`, `bootstrap.py` or tests),
+  `file-rules.json`, and the art folder. **Full release only:** new or changed Python packages
+  (`requirements-gui.txt`), `packaging/`, `native/`, `app.py`, `bootstrap.py`, and any import the
+  base build does not already bundle. `tools/make_patch.py` refuses a patch that needs any of these.
+- **Signed:** `patch.json` lists every file's SHA-256 and is signed with Ed25519. The private key is
+  the GitHub Actions secret `SPLITSYNC_PATCH_KEY`; the public key is `PUBLIC_KEY` in
+  `sidekick/source/bootstrap.py`. A build without a public key never loads patches. Create the pair
+  with `tools/patch_key.py` on your own computer.
+- **Versions:** `launcher.latest` in `compatibility.json` is always the newest *full* release, so
+  launchers from before patches keep working. `launcher.latest_patch` names a newer patch; its
+  release entry has `"patch": true` and `"base"`, the oldest full build it applies to. A build older
+  than `base` installs the full release first, then the patch.
+- **Install:** the launcher downloads `splitsync-patch-<version>.zip` from the GitHub release
+  `sidekick-patch-v<version>`, checks the signature, version, base and every file, unpacks to
+  `<data>/patches/<version>.partial`, checks again, and renames. Nothing running changes. It then
+  restarts; `app.py` → `bootstrap.install()` puts the patch's modules ahead of the build's.
+- **Rollback:** every start counts until the launcher has been up for 5 seconds (GUI) or reaches its
+  prompt (terminal). A patch that doesn't get there in 2 starts is marked bad and never reinstalled;
+  the previous good patch, or the installed build, runs instead and the player is told. A damaged
+  patch folder is skipped. Installing a newer full build ignores older patches. Saves and settings
+  are never part of a patch. Log: `<data>/patches/patch.log`.
+- **Source checkouts** update by checking out the release tag (`sidekick-patch-v<version>`).
+
+### Publishing a patch
+
+1. Bump `APP_VERSION` in `sidekick/source/library.py`.
+2. In `sidekick/compatibility.json` add a release entry with `"patch": true`, `"base"` (usually the
+   current `latest`), `required: false`, `compatible_with` and `summary`. Set `launcher.latest_patch`
+   to the new version. Leave `launcher.latest` alone.
+3. Add the CHANGELOG row. Push the branch: `.github/workflows/patch.yml` runs the tests, builds and
+   signs the patch, and publishes the `sidekick-patch-v<version>` pre-release.
+4. Merge to main. Launchers read `compatibility.json` from main and offer the patch.
+
+Verified: a PyInstaller build (Linux) took a signed patch, loaded the patched modules and rules for
+the GUI and terminal, kept it across restarts, and `test_patches.py` covers bad signatures, tampered
+files, wrong base, not-newer versions, path escapes, rollback to the previous patch or the build, and
+the update plan. Not yet verified: Windows and macOS packaged builds, and a patch published by CI.

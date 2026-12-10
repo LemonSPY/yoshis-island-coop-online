@@ -1,0 +1,52 @@
+name: Publish code patch
+# A code patch ships only the launcher's own Python code and data (a few hundred KB)
+# to installed builds, without new installers. It is published when
+# sidekick/compatibility.json names a new launcher.latest_patch that matches
+# APP_VERSION and has a release entry with "patch": true and "base".
+# Merge to main afterwards: launchers read compatibility.json from main.
+on:
+  push:
+    paths: ['sidekick/compatibility.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Is there a new patch to publish?
+        id: want
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          v=$(python -c "import re;print(re.search(r\"APP_VERSION = '([^']+)'\",open('sidekick/source/library.py').read())[1])")
+          patch=$(python -c "import json;print(json.load(open('sidekick/compatibility.json'))['launcher'].get('latest_patch') or '')")
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          if [ "$patch" != "$v" ]; then echo "No patch for $v (latest_patch is '$patch')."; exit 0; fi
+          if gh release view "sidekick-patch-v$v" >/dev/null 2>&1; then echo "Patch $v is already published."; exit 0; fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+      - name: Install
+        if: steps.want.outputs.go == 'yes'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          pip install -r sidekick/requirements-gui.txt
+      - name: Tests
+        if: steps.want.outputs.go == 'yes'
+        working-directory: sidekick/source
+        env: {QT_QPA_PLATFORM: offscreen}
+        run: python -m unittest test_patches test_updater test_whats_new test_files test_session test_expansions test_saves test_logbundle test_mario_setup
+      - name: Build and sign
+        if: steps.want.outputs.go == 'yes'
+        env: {SPLITSYNC_PATCH_KEY: '${{ secrets.SPLITSYNC_PATCH_KEY }}'}
+        run: python tools/make_patch.py --out dist
+      - name: Publish
+        if: steps.want.outputs.go == 'yes'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          notes=$(python -c "import json,os;d=json.load(open('sidekick/compatibility.json'));print(next(r.get('summary','') for r in d['launcher']['releases'] if r['version']==os.environ['VERSION']))")
+          gh release create "sidekick-patch-v$VERSION" "dist/splitsync-patch-$VERSION.zip" --prerelease \
+            --target "$GITHUB_SHA" --title "SplitSync $VERSION (code patch)" --notes "$notes"

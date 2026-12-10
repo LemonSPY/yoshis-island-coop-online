@@ -29,6 +29,7 @@ import uuid
 
 import account
 from account import AccountError
+from paths import resource
 from update_core import atomic_json, read_json
 
 MAX_LOCAL = 4 * 1024**3            # one file in the file manager, and one file sent
@@ -40,7 +41,7 @@ ID = re.compile(r'^[0-9a-f]{12}$')
 TID = re.compile(r'^[0-9a-f]{16}$')
 HEX64 = re.compile(r'^[0-9a-f]{64}$')
 HEX32 = re.compile(r'^[0-9a-f]{32}$')
-RULES_PATH = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))/'file-rules.json'
+RULES_PATH = resource('file-rules.json')
 NOT_LIVE = ("Sending files to friends isn't live on the SplitSync service yet. "
             'Your file manager still works.')
 

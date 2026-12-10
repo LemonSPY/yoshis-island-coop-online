@@ -34,11 +34,11 @@ from account import AccountError, PRIVACY_URL, SIGNUP_URL, SITE
 from library import APP_VERSION, GAMES, REPO, Library
 from main import Terminal, library_lock
 from expansions import GAME_IDS, ExpansionError, NeedsPackages, is_owner, pack, upload_keys
-from paths import DATA_DIR
+from paths import DATA_DIR, resource
 from files import FileError, describe_size, is_program
 
 # Packaged builds unpack data beside the code in sys._MEIPASS.
-ART = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))/'art'
+ART = resource('art')
 PROJECT_URL = f'https://github.com/{REPO}'
 
 DESCRIPTIONS = {
@@ -3205,22 +3205,31 @@ class Window(QWidget):
         if self.controller.session:
             self.report('Close the game before updating.')
             return
-        version = policy.latest
+        self.update_from_source = not packaged()
+        kind, version = ('source', policy.latest) if self.update_from_source else (policy.plan() or (None, None))
+        if not kind:
+            self.report('There is no update this copy of SplitSync can install yet.')
+            return
         name = asset_name(version)
         target = self.library.root/'downloads'/'launcher'/name
         self.update_cancel = False
         self.update_running = True
         self.updater.show_progress(version)
 
-        self.update_from_source = not packaged()
-
         def work():
             try:
-                if self.update_from_source:
+                if kind == 'source':
                     from updater import source_update
                     source_update(version, lambda done, total: self.update_progress.emit(done, total),
-                                  lambda: self.update_cancel)
+                                  lambda: self.update_cancel, patch=version == policy.latest_patch)
                     self.update_finished.emit('source', '')
+                    return
+                if kind == 'patch':
+                    from paths import DATA_DIR
+                    from updater import install_patch
+                    install_patch(version, DATA_DIR, lambda done, total: self.update_progress.emit(done, total),
+                                  lambda: self.update_cancel)
+                    self.update_finished.emit('patch', '')
                     return
                 digest = expected_digest(version, name)
                 download(RELEASE_URL.format(version=version, name=name), target, digest,
@@ -3251,6 +3260,9 @@ class Window(QWidget):
             if path == 'source':
                 from updater import restart_source
                 restart_source()
+            elif path == 'patch':
+                from updater import restart_app
+                restart_app()
             else:
                 apply(path)
         except OSError as failure:
@@ -3259,6 +3271,17 @@ class Window(QWidget):
         self.report('Installing the update. SplitSync will reopen.')
         self.controller.pool.shutdown(cancel_futures=True)
         QTimer.singleShot(400, QApplication.instance().quit)
+
+    def patch_started(self):
+        """The window has been up for a while: keep the code patch it runs (see bootstrap.py)."""
+        try:
+            import bootstrap
+            bootstrap.mark_good()
+        except Exception:      # a source checkout or an older build
+            pass
+        note = getattr(sys, '_splitsync_patch_note', None)
+        if note:
+            self.report(note)
 
     def vault_snapshot_all(self, reason):
         for key in GAMES:
@@ -3283,6 +3306,7 @@ class Window(QWidget):
         super().showEvent(event)
         if not getattr(self, '_intro_done', False):
             self._intro_done = True
+            QTimer.singleShot(5000, self.patch_started)
             QTimer.singleShot(1500, lambda: self.offer_update('launch'))
             QTimer.singleShot(900, self.show_whats_new)
             self.setWindowOpacity(0.0)

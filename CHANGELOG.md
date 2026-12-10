@@ -29,3 +29,7 @@ lobbies but cannot launch that game until they update.
    and raise `minimum` if older clients must not launch games any more.
 3. Add a row above. Mark **Required** when `minimum` moves.
 4. Push tag `sidekick-v<version>`. CI refuses the release if these disagree.
+
+Small fixes to the launcher's own code can ship as a **code patch** instead (no installers,
+about 100 KB): see *Publishing a patch* in [docs/updates.md](docs/updates.md#publishing-a-patch).
+Builds from 0.3.0-preview.15 with a patch key take them.
