@@ -2,19 +2,28 @@
 :root {
   --glass-tint: rgba(12, 16, 26, 0.72);
   --glass-sidebar: rgba(20, 28, 40, 0.62);
-  --glass-sheet: rgba(14, 19, 30, 0.88);
+  --glass-sheet: rgba(14, 19, 30, 0.92);
   --glass-raised: rgba(255, 255, 255, 0.07);
-  --glass-hover: rgba(255, 255, 255, 0.11);
+  --glass-hover: rgba(255, 255, 255, 0.12);
+  --glass-press: rgba(255, 255, 255, 0.16);
   --text: #f2f5f7;
   --muted: #9aa6b2;
   --faint: #5f6b78;
   --mint: #7be0a0;
+  --mint-hover: #92e9b1;
   --mint-ink: #06241a;
   --coral: #ff8a7a;
   --amber: #f5c063;
   --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
   --backdrop: rgba(0, 0, 0, 0.35);
+  --badge-bg: rgba(0, 0, 0, 0.4);
 
+  /* Radii: pills for chips, badges, buttons; 12 inputs; 14 cards and menus; 22 sheets. */
+  --radius-pill: 999px;
+  --radius-input: 12px;
+  --radius-card: 14px;
+  --radius-sheet: 22px;
   --radius-sm: 12px;
   --radius-md: 14px;
   --radius-lg: 22px;
@@ -30,6 +39,12 @@
   --space-10: 40px;
   --gutter: 16px;
 
+  /* Control heights. */
+  --h-sm: 32px;
+  --h-md: 40px;
+  --h-field: 42px;
+
+  /* Type: one family, four sizes. */
   --font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --fs-caption: 12px;
   --fs-body: 14px;
@@ -81,4 +96,5 @@ html, body {
   user-select: none;
 }
 
-:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+/* Keyboard focus is always a mint ring. The transparent outline keeps it visible in forced-colors mode. */
+:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }

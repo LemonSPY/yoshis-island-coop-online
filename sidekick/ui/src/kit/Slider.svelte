@@ -15,6 +15,8 @@
 
 <style>
   .slider { display: flex; align-items: center; gap: var(--space-3); min-width: 220px; }
-  input { flex: 1; accent-color: var(--mint); }
-  .val { min-width: 64px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input { flex: 1; height: var(--h-sm); margin: 0; accent-color: var(--mint); cursor: pointer; border-radius: var(--radius-pill); }
+  input:hover { accent-color: var(--mint-hover); }
+  input:focus-visible { box-shadow: var(--focus-ring); }
+  .val { min-width: 64px; text-align: right; color: var(--muted); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
 </style>

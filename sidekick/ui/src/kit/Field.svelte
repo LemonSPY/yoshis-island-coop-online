@@ -17,14 +17,15 @@
 </label>
 
 <style>
-  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field { display: flex; flex-direction: column; gap: var(--space-2); }
   .lbl { font-size: var(--fs-caption); color: var(--muted); font-weight: 600; }
-  input { height: 42px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line);
-    background: rgba(255,255,255,.05); color: var(--text); font: inherit; outline: none; user-select: text;
+  input { height: var(--h-field); padding: 0 var(--space-4); border-radius: var(--radius-input); border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.05); color: var(--text); font: inherit; font-size: var(--fs-body); outline: none; user-select: text;
     transition: border-color var(--dur-ui), background var(--dur-ui); }
+  input:hover { border-color: rgba(255, 255, 255, 0.24); }
   input::placeholder { color: var(--faint); }
-  input:focus { border-color: var(--mint); background: rgba(255,255,255,.08); }
-  .bad input { border-color: var(--coral); }
-  .msg { font-size: 12px; color: var(--faint); }
+  input:focus { border-color: var(--mint); background: rgba(255, 255, 255, 0.08); }
+  .bad input, .bad input:focus { border-color: var(--coral); }
+  .msg { font-size: var(--fs-caption); color: var(--faint); }
   .msg.bad { color: var(--coral); }
 </style>

@@ -32,22 +32,24 @@
 </button>
 
 <style>
+  /* Glass is the default. Primary is mint with dark ink. Quiet is a text link. Planned reads muted, never mint. */
   .btn {
     display: inline-flex; align-items: center; gap: var(--space-2); justify-content: center;
-    height: 40px; padding: 0 var(--space-5); border: 0; border-radius: 999px;
-    background: var(--glass-raised); color: var(--text); font: inherit; font-weight: 600;
+    height: var(--h-md); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill);
+    background: var(--glass-raised); color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: 600;
     cursor: pointer; white-space: nowrap;
-    transition: transform var(--dur-fast) var(--ease-out), background var(--dur-ui) var(--ease-out), opacity var(--dur-ui);
+    transition: transform var(--dur-fast) var(--ease-out), background var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out), opacity var(--dur-ui);
   }
-  .btn.sm { height: 32px; padding: 0 var(--space-4); font-size: var(--fs-caption); }
+  .btn.sm { height: var(--h-sm); padding: 0 var(--space-4); font-size: var(--fs-caption); }
   .btn:hover:not(:disabled) { background: var(--glass-hover); }
-  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:active:not(:disabled) { transform: scale(0.97); background: var(--glass-press); transition-duration: var(--dur-fast); }
   .btn.primary { background: var(--mint); color: var(--mint-ink); }
-  .btn.primary:hover:not(:disabled) { background: #92e9b1; }
+  .btn.primary:hover:not(:disabled) { background: var(--mint-hover); }
+  .btn.primary:active:not(:disabled) { background: var(--mint-hover); }
   .btn.quiet { background: transparent; color: var(--muted); padding: 0 var(--space-2); }
-  .btn.quiet:hover:not(:disabled) { color: var(--text); background: transparent; }
+  .btn.quiet:hover:not(:disabled) { color: var(--text); background: transparent; text-decoration: underline; text-underline-offset: 4px; }
   .btn.danger { color: var(--coral); }
   .btn.warn { color: var(--amber); }
   .btn:disabled { opacity: 0.45; cursor: default; }
-  .btn.planned { opacity: 0.6; }
+  .btn.planned { color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); opacity: 0.75; }
 </style>

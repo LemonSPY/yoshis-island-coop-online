@@ -32,10 +32,10 @@
   .backdrop { position: fixed; inset: 0; background: var(--backdrop); z-index: 40; }
   .sheet { position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 41;
     display: flex; flex-direction: column; background: var(--glass-sheet); border: 1px solid var(--line);
-    border-radius: var(--radius-lg); backdrop-filter: blur(24px) saturate(1.2); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+    border-radius: var(--radius-sheet); backdrop-filter: blur(24px) saturate(1.2); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
   header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-6) var(--space-6) var(--space-3); }
   h2 { margin: 0; font-size: var(--fs-title); font-weight: 700; }
   .sub { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--fs-caption); }
   .body { flex: 1; overflow: auto; padding: 0 var(--space-6) var(--space-6); user-select: text; }
-  footer { display: flex; gap: var(--space-2); padding: var(--space-4) var(--space-6) var(--space-6); border-top: 1px solid var(--line); }
+  footer { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-4) var(--space-6) var(--space-6); border-top: 1px solid var(--line); }
 </style>

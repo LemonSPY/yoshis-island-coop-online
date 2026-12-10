@@ -6,11 +6,12 @@
 <span class="badge {tone}"><slot /></span>
 
 <style>
-  .badge { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 999px;
-    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: rgba(0,0,0,.45); color: var(--text); }
-  .mint { color: var(--mint); }
-  .amber { color: var(--amber); }
-  .coral { color: var(--coral); }
+  /* Pill, tinted by its tone. Mint and amber are status colors; coral is reserved for leave, remove or conflict. */
+  .badge { display: inline-flex; align-items: center; gap: var(--space-2); height: 22px; padding: 0 var(--space-3); border-radius: var(--radius-pill);
+    font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: var(--badge-bg); color: var(--text); white-space: nowrap; }
+  .mint { color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, transparent); }
+  .amber { color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+  .coral { color: var(--coral); background: color-mix(in srgb, var(--coral) 14%, transparent); }
   .muted { color: var(--muted); }
   .glass { color: var(--text); }
 </style>

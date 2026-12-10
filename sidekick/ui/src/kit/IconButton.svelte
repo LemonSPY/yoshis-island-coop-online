@@ -11,8 +11,10 @@
 </button>
 
 <style>
-  .ib { width: 36px; height: 36px; border: 0; border-radius: 999px; display: grid; place-items: center;
-    background: transparent; color: var(--muted); cursor: pointer; transition: background var(--dur-ui), color var(--dur-ui); }
+  .ib { width: var(--h-md); height: var(--h-md); border: 0; border-radius: var(--radius-pill); display: grid; place-items: center;
+    background: transparent; color: var(--muted); cursor: pointer;
+    transition: background var(--dur-ui), color var(--dur-ui), transform var(--dur-fast) var(--ease-out); }
   .ib:hover { background: var(--glass-hover); color: var(--text); }
+  .ib:active { transform: scale(0.97); background: var(--glass-press); }
   .ib.active { color: var(--mint); }
 </style>

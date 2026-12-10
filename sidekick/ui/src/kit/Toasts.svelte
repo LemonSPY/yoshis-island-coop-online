@@ -19,10 +19,13 @@
 
 <style>
   .stack { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; width: 340px; pointer-events: none; }
-  .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--space-3); padding: 10px 12px 10px 14px;
-    background: var(--glass-sheet); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: 0 12px 30px rgba(0,0,0,.4);
+  .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    background: var(--glass-sheet); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: 0 12px 30px rgba(0,0,0,.4);
     backdrop-filter: blur(16px); }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  .text { flex: 1; font-size: var(--fs-caption); }
-  .x { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 2px; }
+  .text { flex: 1; font-size: var(--fs-body); color: var(--text); }
+  .x { width: var(--h-sm); height: var(--h-sm); display: grid; place-items: center; background: none; border: 0; border-radius: var(--radius-pill);
+    color: var(--muted); font-size: var(--fs-title); line-height: 1; cursor: pointer; flex: none; }
+  .x:hover { color: var(--text); background: var(--glass-hover); }
+  .x:active { transform: scale(0.97); }
 </style>

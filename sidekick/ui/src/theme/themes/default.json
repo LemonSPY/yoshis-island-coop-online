@@ -3,9 +3,9 @@
   "colors": {
     "glassTint": "rgba(12, 16, 26, 0.72)",
     "glassSidebar": "rgba(20, 28, 40, 0.62)",
-    "glassSheet": "rgba(14, 19, 30, 0.88)",
+    "glassSheet": "rgba(14, 19, 30, 0.92)",
     "glassRaised": "rgba(255, 255, 255, 0.07)",
-    "glassHover": "rgba(255, 255, 255, 0.11)",
+    "glassHover": "rgba(255, 255, 255, 0.12)",
     "text": "#f2f5f7",
     "muted": "#9aa6b2",
     "faint": "#5f6b78",
@@ -13,8 +13,36 @@
     "mintInk": "#06241a",
     "coral": "#ff8a7a",
     "amber": "#f5c063",
-    "line": "rgba(255, 255, 255, 0.08)"
+    "line": "rgba(255, 255, 255, 0.08)",
+    "glassPress": "rgba(255, 255, 255, 0.16)",
+    "mintHover": "#92e9b1",
+    "lineStrong": "rgba(255, 255, 255, 0.16)",
+    "badgeBg": "rgba(0, 0, 0, 0.4)"
   },
-  "radius": { "sm": 12, "md": 14, "lg": 22 },
-  "motion": { "fast": 90, "ui": 180, "sheet": 240, "intro": 1400 }
+  "radius": {
+    "pill": 999,
+    "input": 12,
+    "card": 14,
+    "sheet": 22,
+    "sm": 12,
+    "md": 14,
+    "lg": 22
+  },
+  "motion": {
+    "fast": 90,
+    "ui": 180,
+    "sheet": 240,
+    "intro": 1400
+  },
+  "control": {
+    "sm": 32,
+    "md": 40,
+    "field": 42
+  },
+  "type": {
+    "caption": 12,
+    "body": 14,
+    "title": 18,
+    "display": 36
+  }
 }
