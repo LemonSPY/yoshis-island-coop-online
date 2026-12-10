@@ -12,6 +12,7 @@ import time
 
 from account import Account, AccountError, SIGNUP_URL
 from diagnostics import run_diagnostics
+from files import FileShelf, Transfers, default_export_folder, describe_size, is_program
 from expansions import ExpansionError, Expansions, NeedsPackages, is_owner, pack, upload_keys
 from library import GAMES, Library, newer
 import mario_setup
@@ -30,7 +31,10 @@ game-path "path to the selected game's native executable"
 play | sign-in | rooms | host "Room name" | join "Room name"
 save | exit-game | resume | volume 0-100 | mute | unmute
 rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
-favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" | friend-remove "Name" | friend-join "Name"
+favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" ["email"] | friend-remove "Name" | friend-join "Name"
+friend-email "Name" "their SplitSync email"  (needed to send them files)
+files | file-add "path" | file-rename <id> "name" | file-remove <id> | file-export <id> ["folder"] | files-folder
+file-send <id> "Friend or email" | transfers | file-accept <id> | file-decline <id> | file-cancel <id> | file-clear <id>
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 login (opens your browser) | login-password [email] | logout | account (SplitSync account; required to play)
 whats-new | send-logs [file.zip] | mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
@@ -65,6 +69,10 @@ class Terminal:
         self.expansions = Expansions(library, self.account)
         self.catalog_check = self.pool.submit(self.expansions.refresh, True)
         self.next_catalog = time.monotonic() + 60
+        self.shelf = FileShelf(library)
+        self.transfers = Transfers(self.shelf, self.account, report)
+        if self.account.signed_in:
+            self.transfers.start()       # resumes unfinished transfers; needs aioice
         self.install_inline = True        # the GUI turns this off and installs with progress itself
 
     def require_account(self):
@@ -106,6 +114,8 @@ class Terminal:
                 future.result()
             except (ExpansionError, OSError):
                 pass                       # offline: keep the last package list
+        if self.account.signed_in and not self.transfers.thread:
+            self.transfers.start()
         if time.monotonic() >= self.next_catalog and not self.catalog_check:
             self.next_catalog = time.monotonic() + 60
             self.catalog_check = self.pool.submit(self.expansions.refresh, True)
@@ -284,14 +294,30 @@ class Terminal:
                 self.report(f'{name}: {room}')
             if not friends:
                 self.report('No saved friends yet.')
-        elif cmd == 'friend-add' and len(args)==2:
-            name,room = (argument.strip() for argument in args)
+        elif cmd == 'friend-add' and len(args) in (2, 3):
+            name,room = (argument.strip() for argument in args[:2])
             if not name or len(name)>40 or not room or len(room.encode('utf-8'))>20:
                 raise ValueError('Enter a friend name and a room name of up to 20 bytes.')
             friends = dict(self.library.settings.get('friend_rooms',{}))
             friends[name] = room
             self.setting('friend_rooms',friends)
+            if len(args) == 3 and args[2].strip():
+                self.execute('friend-email', [name, args[2]])
             self.report(f'Saved room for {name}.')
+        elif cmd == 'friend-email' and len(args) in (1, 2):
+            name = args[0].strip()
+            if name not in self.library.settings.get('friend_rooms', {}):
+                raise ValueError('Friend is not in your list.')
+            accounts = dict(self.library.settings.get('friend_accounts', {}))
+            email = args[1].strip() if len(args) == 2 else ''
+            if email:
+                from files import EMAIL
+                if not EMAIL.match(email):
+                    raise ValueError('Enter your friend\'s SplitSync account email.')
+                accounts[name] = email
+            else:
+                accounts.pop(name, None)
+            self.setting('friend_accounts', accounts)
         elif cmd in ('friend-remove','friend-join') and value:
             friends = dict(self.library.settings.get('friend_rooms',{}))
             if value not in friends:
@@ -300,6 +326,9 @@ class Terminal:
                 return self.execute('join',[friends[value]])
             del friends[value]
             self.setting('friend_rooms',friends)
+            accounts = dict(self.library.settings.get('friend_accounts', {}))
+            if accounts.pop(value, None) is not None:
+                self.setting('friend_accounts', accounts)
         elif cmd == 'delay' and value:
             frames = int(value)
             if not 2 <= frames <= 16:
@@ -405,6 +434,12 @@ class Terminal:
             self.report(f'{len(sent)} key(s) sent to SplitSync.' + (f' {len(pending)} waiting: {message}' if pending else ''))
         elif cmd == 'rooms':
             self.rooms()
+        elif cmd in ('files', 'files-folder', 'file-add', 'file-rename', 'file-remove', 'file-export',
+                     'file-send', 'transfers', 'inbox', 'file-accept', 'file-decline', 'file-cancel', 'file-clear'):
+            try:
+                self.file_command(cmd, args, value)
+            except AccountError as error:
+                raise ValueError(str(error)) from None
         elif cmd == 'resume':
             if self.game != 'yoshi':
                 raise ValueError('Use Mario’s native save slots.')
@@ -461,6 +496,9 @@ class Terminal:
             self.idle()
             if self.update or self.staged:
                 raise ValueError('Wait for the game update to finish.')
+            import updater
+            if updater.packaged():
+                return self.packaged_update()
             checkout = Path(__file__).resolve().parents[2]
             branch = subprocess.check_output(['git', '-C', str(checkout), 'branch', '--show-current'], text=True).strip()
             if branch not in ('main', 'sidekick-terminal'):     # sidekick-terminal: clones from before the rename
@@ -555,6 +593,84 @@ class Terminal:
         sent, pending, message = upload_keys(repo, self.account)
         self.report('Key sent to SplitSync.' if not pending else f'Key kept in keys.local.json: {message}')
 
+    def packaged_update(self):
+        """launcher-update in an installed build: a code patch, or the full installer."""
+        import updater
+        plan = self.policy.plan()
+        if not plan:
+            self.report('SplitSync is up to date.' if not self.policy.update_available
+                        else 'There is no update this copy of SplitSync can install yet.')
+            return True
+        kind, version = plan
+        self.report(f'Downloading SplitSync {version}...')
+        if kind == 'patch':
+            updater.install_patch(version, DATA_DIR)
+            self.report(f'Update {version} installed. SplitSync will reopen.')
+            self.restart = 'packaged'
+            return False
+        name = updater.asset_name(version)
+        target = self.library.root/'downloads'/'launcher'/name
+        updater.download(updater.RELEASE_URL.format(version=version, name=name), target,
+                         updater.expected_digest(version, name))
+        updater.apply(target)
+        self.report('Installing the update. SplitSync will reopen.')
+        return False
+
+    def file_command(self, cmd, args, value):
+        shelf, transfers = self.shelf, self.transfers
+        if cmd == 'files':
+            entries = shelf.entries()
+            for entry in entries:
+                origin = f" · from {entry['from']}" if entry.get('from') else ''
+                self.report(f"{entry['id']}  {entry['name']}  ({describe_size(entry['size'])}{origin})")
+            if not entries:
+                self.report('Your file manager is empty. Add any file with: file-add "path"')
+        elif cmd == 'files-folder':
+            self.report(shelf.store)
+        elif cmd == 'file-add' and value:
+            entry = shelf.add(value)
+            self.report(f"Added {entry['name']} ({describe_size(entry['size'])}) as {entry['id']}.")
+        elif cmd == 'file-rename' and len(args) >= 2:
+            self.report('Renamed to ' + shelf.rename(args[0], ' '.join(args[1:])) + '.')
+        elif cmd == 'file-remove' and value:
+            self.report(f"Removed {shelf.remove(value)['name']} from the file manager.")
+        elif cmd == 'file-export' and args:
+            target = shelf.export(args[0], ' '.join(args[1:]) or default_export_folder())
+            self.report(f'Saved a copy to {target}')
+        elif cmd == 'file-send' and len(args) >= 2:
+            sent = transfers.send(args[0], ' '.join(args[1:]))
+            self.report(f"Offering {sent['name']} to {transfers.friend_name(sent['to'])} (transfer {sent['id'][:8]}).")
+        elif cmd in ('transfers', 'inbox'):
+            lines = 0
+            for item in transfers.incoming():
+                done = f"{item.get('done', 0) * 100 // max(item['size'], 1)}%"
+                warn = '  (a program: only open it if you trust the sender)' if is_program(item['name']) else ''
+                self.report(f"{item['id'][:8]}  from {transfers.friend_name(item['from'])}: {item['name']} "
+                            f"({describe_size(item['size'])}) {item['status']} {done} {item['note']}{warn}")
+                lines += 1
+            for item in transfers.outgoing():
+                done = f"{item.get('done', 0) * 100 // max(item['size'], 1)}%" if item['status'] == 'sending' else ''
+                self.report(f"{item['id'][:8]}  to {transfers.friend_name(item['to'])}: {item['name']} "
+                            f"{item['status']} {done} {item['note']}")
+                lines += 1
+            if not lines:
+                self.report('No transfers.')
+            if transfers.unavailable:
+                self.report("Sending files to friends isn't live on the SplitSync service yet.")
+        elif cmd == 'file-accept' and value:
+            item = transfers.accept(value)
+            self.report(f"Accepted {item['name']}. It downloads directly from {transfers.friend_name(item['from'])} "
+                        'and continues after interruptions.')
+        elif cmd == 'file-decline' and value:
+            self.report(f"Declined {transfers.decline(value)['name']}.")
+        elif cmd == 'file-cancel' and value:
+            self.report(f"Stopped sending {transfers.cancel(value)['name']}.")
+        elif cmd == 'file-clear' and value:
+            transfers.forget(value)
+            self.report('Removed from the transfer list.')
+        else:
+            raise ValueError('Unknown or incomplete command. Type help.')
+
     def mario_report(self):
         ready, problems = mario_setup.check(self.library.executable('mario'))
         self.report('Super Mario World: two-player ready.' if ready else 'Super Mario World: ' + ' '.join(problems))
@@ -627,6 +743,13 @@ def main():
                 print(f'  {version}: {summary}')
         print(terminal.account.describe() if terminal.account.signed_in
               else f'Sign in to play: login   (create an account at {SIGNUP_URL})')
+        try:                                 # it started: keep the code patch it runs (bootstrap.py)
+            import bootstrap
+            bootstrap.mark_good()
+            if getattr(sys, '_splitsync_patch_note', None):
+                print(sys._splitsync_patch_note)
+        except ImportError:
+            pass
         try:
             while True:
                 try:
@@ -646,7 +769,12 @@ def main():
                     print(error)
                 read_next.set()
         finally:
+            terminal.transfers.stop()        # progress is already on disk; this just ends cleanly
             terminal.pool.shutdown(cancel_futures=True)
+    if terminal.restart == 'packaged':
+        from updater import restart_app
+        restart_app(['--terminal'])
+        return 0
     if terminal.restart:
         return subprocess.call([sys.executable, __file__, '--data', str(args.data)])
     return 0

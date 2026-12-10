@@ -9,3 +9,6 @@ userdata/
 .sidekick-env/
 build/
 dist/
+
+# Code patch signing key (tools/patch_key.py). Never commit.
+splitsync-patch-key.txt

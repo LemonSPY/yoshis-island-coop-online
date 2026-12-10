@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "about": "Files players may not send to each other. Add an extension (with the dot) or a SHA-256 (lowercase hex of the whole file) and ship it with the next launcher. A ROM with a 512-byte copier header is checked with and without the header.",
+  "blocked_extensions": [".sfc", ".smc", ".swc", ".fig", ".sfx", ".bs"],
+  "blocked_sha256": {
+    "9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b": "Yoshi's Island (USA 1.0) ROM",
+    "0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b": "Super Mario World (USA) ROM"
+  },
+  "blocked_message": "Game ROMs can't be sent. Each player adds their own ROM.",
+  "warn_extensions": [".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".ps1", ".vbs", ".js", ".jar",
+                      ".lnk", ".reg", ".sh", ".app", ".dmg", ".pkg", ".appimage", ".deb", ".run"]
+}

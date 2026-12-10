@@ -194,12 +194,26 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
    Windows installer AppId, data folder and updater compatibility with existing installs.
    Optionally rename the GitHub repository to SplitSync (GitHub redirects the old URLs).
 4. **"Forgot password?"** link in the sign-in screen once #2 ships.
-5. **Verify the self-update end to end** on a real install moving to the next release.
+5. **Done 2026-12-09 — Verify the self-update end to end** (installed preview.10 updated itself to preview.11 in ~15 s, then relaunched; preview.12 removes the 0.2.x launcher's duplicate uninstall entry and leftovers) on a real install moving to the next release.
 6. Later: macOS Intel build, code signing (cost decision), progress-from-save, host 2x/4x speed
    (native netplay work).
 
 
+## Later (user, 2026-12-09)
+
+- **Friends list** on the site, so players pick friends instead of typing account emails.
+- **Host shares to the hosted lobby:** a host setting that offers a file to everyone in their room.
+  Builds on the peer-to-peer transfers (one offer per player).
+
 ## Blocked, revisit later
+
+- **Code patches** (`docs/updates.md`): built and tested on a Linux packaged build. Waits on the user
+  running `tools/patch_key.py`, storing the private key as the `SPLITSYNC_PATCH_KEY` secret and giving
+  Claude the public key for `bootstrap.PUBLIC_KEY`. Then ship it in a full release (preview.15), and
+  publish a first small patch to check Windows and macOS.
+- **Sending files to friends**: peer to peer is built and passes a two-router NAT test (`test_nat.py`).
+  It waits on the web agent's `/api/client/mailbox` (#24). Then test on two real home networks
+  (Windows) before the release notes call it working.
 
 - **Mods end to end** (#12): waits on the owner confirming their account with the web agent, so the owner key upload unlocks; then press *Send saved keys* and install the test package.
 - **"Forgot password?" link** (#2): waits on the web agent's password reset, which needs the user to choose an email domain/provider.

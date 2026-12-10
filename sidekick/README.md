@@ -42,6 +42,10 @@ The game library shows the scope of playtesting, plays and resumes saves,
 opens game setup, and hosts or joins native online rooms. Favorites and
 friend room shortcuts are local. Terminal commands include `favorite`,
 `friends`, `friend-add "Name" "Room"`, `delay 8`, `fps on`, and `settings`.
+The *Files* drawer (terminal `files`, `file-add`, `file-send`, `transfers`) keeps
+copies of any files you add and sends them directly to friends, with no port
+forwarding; see [docs/file-sharing.md](../docs/file-sharing.md). Sending waits
+on the SplitSync site mailbox.
 The preferred delay may be overridden by the native lobby. Yoshi volume,
 mute, and keyboard remapping use the existing game bridge. On Linux, use
 **Game setup → Choose native game build** or the terminal's `game-path`
