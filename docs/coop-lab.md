@@ -77,3 +77,10 @@ Widescreen is a per-port rendering project, not a launcher setting: the SNES PPU
 ## Boss-platform respawn diagnostic (Yoshi's Island)
 
 See `native/sidekick/README.md` for the owner test steps. Status: diagnostic and fallback added, **untested, not claimed fixed**.
+
+## Implemented in this branch
+
+| Piece | Where | Tested |
+| --- | --- | --- |
+| Profiles, schema, loader, `library.GAMES` shim | `sidekick/games/`, `sidekick/source/profiles.py` | `test_profiles.py` |
+| Co-op build install | `sidekick/source/coop_install.py`, `main.py` (`install-build`, `Terminal.install_coop_build`) | `test_coop_install.py` against a fake local server; no real release was downloaded |

@@ -85,7 +85,7 @@ class Installer:
             raise ValueError('Invalid installed version')
         return self.root / 'versions' / version
 
-    def install(self, manifest, archive):
+    def install(self, manifest, archive, exe=EXE):
         version = manifest['version']
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', version):
             raise ValueError('Invalid release version')
@@ -106,7 +106,7 @@ class Installer:
             staged = Path(temp) / 'game'
             staged.mkdir()
             safe_extract(archive, staged)
-            binary = staged / EXE
+            binary = staged / exe
             if not binary.is_file() or hashlib.sha256(binary.read_bytes()).hexdigest() != manifest['exe_sha256'].lower():
                 raise ValueError('Game executable missing or checksum mismatch')
             if current:

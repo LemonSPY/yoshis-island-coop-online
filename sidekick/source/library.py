@@ -105,14 +105,14 @@ class Library:
         request = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases', headers={'User-Agent':'Sidekick/'+APP_VERSION})
         with urllib.request.urlopen(request, timeout=20) as response: return json.load(response)
 
-    def latest(self):
+    def latest(self, game='yoshi'):
         channel='preview' if self.settings.get('preview',True) else 'stable'
         url=f'https://raw.githubusercontent.com/{REPO}/HEAD/sidekick/channel-{channel}.json?check={int(time.time())//60}'
         request=urllib.request.Request(url,headers={'User-Agent':'Sidekick/'+APP_VERSION})
         try:
             with urllib.request.urlopen(request,timeout=20) as response:
                 catalog=json.loads(response.read(131072).decode('utf-8-sig'))
-            manifest=dict(catalog['games']['yoshi'])
+            manifest=dict(catalog['games'][game])
             manifest['assets']={}
             return manifest
         except urllib.error.HTTPError as error:
@@ -130,17 +130,19 @@ class Library:
             return manifest
         raise ValueError('No compatible release is available in this channel.')
 
-    def stage(self, manifest, progress=lambda text: None):
+    def stage(self, manifest, progress=lambda text: None, fetch=download, exe=EXE, game='yoshi'):
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}',manifest['version']):raise ValueError('Invalid release version.')
-        cache = self.root/'downloads'/manifest['version']; cache.mkdir(parents=True, exist_ok=True)
+        # Yoshi keeps its original cache folder; other games are prefixed so versions cannot collide.
+        cache = self.root/'downloads'/(manifest['version'] if game=='yoshi' else f'{game}-{manifest["version"]}')
+        cache.mkdir(parents=True, exist_ok=True)
         archive = cache/'game.zip'
         if not archive.exists() or hashlib.sha256(archive.read_bytes()).hexdigest() != manifest['sha256']:
-            progress('Downloading '+manifest['version']); download(manifest['url'], archive)
+            progress('Downloading '+manifest['version']); fetch(manifest['url'], archive)
         if hashlib.sha256(archive.read_bytes()).hexdigest() != manifest['sha256']: raise ValueError('Download checksum failed.')
         # Validate the actual payload before allowing any live update request.
         with tempfile.TemporaryDirectory(dir=cache) as temp:
             safe_extract(archive, Path(temp))
-            if hashlib.sha256((Path(temp)/EXE).read_bytes()).hexdigest() != manifest['exe_sha256']:
+            if hashlib.sha256((Path(temp)/exe).read_bytes()).hexdigest() != manifest['exe_sha256']:
                 raise ValueError('Game checksum failed.')
         atomic_json(cache/'manifest.json', {k:v for k,v in manifest.items() if k != 'assets'})
         return archive

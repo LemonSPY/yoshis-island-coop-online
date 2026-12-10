@@ -30,7 +30,7 @@ HELP = r"""games | use yoshi/mario | mario-path "C:\path\SuperMarioWorldSNESReco
 game-path "path to the selected game's native executable"
 play | sign-in | rooms | host "Room name" | join "Room name"
 save | exit-game | resume | volume 0-100 | mute | unmute
-rom "path" | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
+rom "path" | install-build [yoshi/mario] | import "legacy folder" | device keyboard/xbox | bind action key | saves | log
 favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" ["email"] | friend-remove "Name" | friend-join "Name"
 friend-email "Name" "their SplitSync email"  (needed to send them files)
 files | file-add "path" | file-rename <id> "name" | file-remove <id> | file-export <id> ["folder"] | files-folder
@@ -82,6 +82,21 @@ class Terminal:
     def idle(self):
         if self.session:
             raise ValueError('Close the running game first.')
+
+    def install_coop_build(self, game=None):
+        """Install the game's co-op build from its profile (docs/coop-lab.md b). Bridge-callable.
+
+        Returns {'game','status','message','version'}; status is installed, up-to-date, skipped
+        (custom build chosen), unavailable, needs-rom or failed. Never raises, never runs during play.
+        """
+        from coop_install import CoopInstaller, FAILED, result
+        game = game or self.game
+        if self.session:
+            outcome = result(game, FAILED, 'Close the running game before installing a co-op build.')
+        else:
+            outcome = CoopInstaller(self.library, expansions=self.expansions if self.account.signed_in else None).install(game, self.report)
+        self.report(outcome['message'])
+        return outcome
 
     def update_game(self):
         if os.name!='nt':
@@ -369,6 +384,11 @@ class Terminal:
         elif cmd == 'rom' and value:
             self.idle()
             self.library.import_rom('yoshi', value)
+            self.install_coop_build('yoshi')          # verified ROM: fetch the co-op build (never fails the import)
+        elif cmd == 'install-build':
+            if args and args[0] not in GAMES:
+                raise ValueError('Games: ' + ', '.join(GAMES))
+            self.install_coop_build(args[0] if args else self.game)
         elif cmd == 'import' and value:
             self.idle()
             self.report('Imported.' if self.library.import_legacy(value) else 'No idle legacy installation found.')
