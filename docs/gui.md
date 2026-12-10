@@ -25,7 +25,7 @@ target look). Nothing in this file is implemented yet. Each item is marked **[ha
      side shows *Sign in with your browser*: a code + button (existing device flow, the QR-equivalent). **[have]**
      login + browser approval.
    - *Create an account*: email, password (12+ chars, strength meter), "I'm 13 or older" checkbox, terms/privacy
-     links, **Continue**. **[needs backend]** a client signup endpoint (`for-web` issue). Today's signup is browser-only.
+     link, **Continue**. **[have]** `POST /api/client/signup` (the site has no terms page, so none is linked).
 3. **Set up your profile** (fun, skippable, 3 short steps with progress dots):
    - **Pick a display name** (live preview on a friend-card) and a **unique @username** (live availability check).
    - **Avatar**: upload + crop, or pick one of our original generated avatars (color + shape, with the SplitSync mark motif).

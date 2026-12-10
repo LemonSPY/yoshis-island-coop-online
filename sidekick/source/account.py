@@ -1,6 +1,6 @@
-"""SplitSync account sign-in for the launcher.
+"""SplitSync account sign-up and sign-in for the launcher.
 
-The site issues a 30-day bearer token at POST /api/client/login. The token is
+The site issues a 30-day bearer token at POST /api/client/login (and /signup). The token is
 kept in the operating system's protected storage (Windows DPAPI, the macOS
 Keychain, or the Secret Service on Linux) and never written to settings, logs or
 URLs. The password is sent once and never stored.
@@ -143,7 +143,8 @@ def _request(method, path, body=None, token=None, timeout=15):
                                'credentials' if path.endswith('/login') else 'expired') from None
         if error.code == 429:
             minutes = max(1, round(int(detail.get('retryAfterSeconds') or 900) / 60))
-            raise AccountError(f'Too many sign-in attempts. Try again in {minutes} min.', 'rate_limited') from None
+            attempt = 'sign-up' if path.endswith('/signup') else 'sign-in'
+            raise AccountError(f'Too many {attempt} attempts. Try again in {minutes} min.', 'rate_limited') from None
         raise AccountError(f'The SplitSync service has a problem right now (error {error.code}). '
                            'Try again in a few minutes.', 'service',
                            detail.get('error') or detail.get('code'), error.code) from None
@@ -197,6 +198,26 @@ class Account:
         if '@' not in email or not password:
             raise AccountError('Enter your email and password.', 'credentials')
         result = _request('POST', '/api/client/login', dict(email=email, password=password, deviceName=self.device_name()))
+        return self._keep(result, email)
+
+    def signup(self, email, password, age_confirmed):
+        """Create a site account and sign in with it. Returns the email."""
+        email = (email or '').strip()
+        invalid = 'Use a valid email and a password of 12 to 128 characters.'
+        if '@' not in email or not 12 <= len(password or '') <= 128:
+            raise AccountError(invalid, 'credentials')
+        if not age_confirmed:
+            raise AccountError("Confirm that you're 13 or older.", 'credentials')
+        try:
+            result = _request('POST', '/api/client/signup', dict(email=email, password=password,
+                                                                 deviceName=self.device_name(), ageConfirmed=True))
+        except AccountError as error:
+            if error.code == 'email_registered':
+                raise AccountError('That email already has an account. Log in instead.', 'credentials',
+                                   error.code, error.status) from None
+            if error.code == 'invalid_signup':
+                raise AccountError(invalid, 'credentials', error.code, error.status) from None
+            raise
         return self._keep(result, email)
 
     @staticmethod

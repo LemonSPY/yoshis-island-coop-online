@@ -40,6 +40,16 @@ class FakeSite(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
         FakeSite.seen.append((self.path, body, dict(self.headers)))
+        if self.path == '/api/client/signup':
+            if self.mode == 'limited':
+                return self.reply(429, {'error': 'rate_limited', 'retryAfterSeconds': 600})
+            if self.mode == 'taken':
+                return self.reply(409, {'error': 'email_registered'})
+            if self.mode == 'wrong':
+                return self.reply(400, {'error': 'invalid_signup'})
+            FakeSite.tokens.add(TOKEN)
+            return self.reply(201, {'token': TOKEN, 'expiresAt': int(time.time()) + 30 * 86400,
+                                    'user': {'id': 'u2', 'email': body['email'].lower()}})
         if self.path == '/api/client/login':
             if self.mode == 'broken':
                 return self.reply(500, {})
@@ -112,6 +122,37 @@ class AccountTest(unittest.TestCase):
         path, body, headers = FakeSite.seen[0]
         self.assertTrue(body['deviceName'].startswith('SplitSync on'))
         self.assertTrue(headers['User-Agent'].startswith('SplitSync/'))
+
+    def test_sign_up_creates_the_account_and_signs_in(self):
+        self.assertEqual(self.account.signup(' New@Example.com ', 'correct horse battery', True), 'new@example.com')
+        self.assertTrue(Account(self.library).signed_in)
+        settings = (Path(self.temp.name)/'settings.json').read_text()
+        self.assertNotIn(TOKEN, settings)
+        self.assertNotIn('correct horse battery', settings)
+        path, body, headers = FakeSite.seen[0]
+        self.assertEqual(path, '/api/client/signup')
+        self.assertEqual(body['email'], 'New@Example.com')
+        self.assertIs(body['ageConfirmed'], True)
+        self.assertTrue(body['deviceName'].startswith('SplitSync on'))
+
+    def test_sign_up_refusals(self):
+        for email, password, age in (('nobody', 'correct horse battery', True),
+                                     ('a@example.com', 'short', True),
+                                     ('a@example.com', 'x' * 129, True),
+                                     ('a@example.com', 'correct horse battery', False)):
+            with self.assertRaises(AccountError):
+                self.account.signup(email, password, age)
+        self.assertEqual(FakeSite.seen, [])                        # nothing was sent
+        cases = {'taken': ('credentials', 'already has an account'),
+                 'wrong': ('credentials', '12 to 128'),
+                 'limited': ('rate_limited', 'Too many sign-up attempts. Try again in 10 min')}
+        for mode, (kind, text) in cases.items():
+            FakeSite.mode = mode
+            with self.assertRaises(AccountError) as caught:
+                self.account.signup('a@example.com', 'correct horse battery', True)
+            self.assertEqual(caught.exception.kind, kind)
+            self.assertIn(text, str(caught.exception))
+        self.assertFalse(self.account.signed_in)
 
     def test_browser_sign_in(self):
         FakeSite.device_script = [

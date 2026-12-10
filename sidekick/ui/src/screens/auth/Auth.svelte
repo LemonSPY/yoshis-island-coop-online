@@ -6,7 +6,6 @@
   import { command, navigate, refresh, toast } from '../../shell/ui';
   import Field from '../../kit/Field.svelte';
   import Button from '../../kit/Button.svelte';
-  import Badge from '../../kit/Badge.svelte';
   import ArtBackdrop from '../../kit/ArtBackdrop.svelte';
   import mark from '../../assets/mark.svg';
 
@@ -37,6 +36,30 @@
     }
   }
 
+  async function create(e: Event) {
+    e.preventDefault();
+    if (busy) return;
+    if (!email.includes('@') || password.length < 12) { error = 'Enter your email and a password of 12 characters or more.'; return; }
+    if (!adult) { error = "Confirm that you're 13 or older."; return; }
+    error = '';
+    busy = true;
+    const result = await command('signup', [email.trim(), password, 'age-confirmed'], true);
+    busy = false;
+    if (result.ok) {
+      password = '';
+      await refresh();
+      toast('Account created.', 'good');
+      navigate('setup');
+    } else {
+      error = result.error ?? 'Could not create the account.';
+    }
+  }
+
+  function show(next: 'login' | 'create') {
+    mode = next;
+    error = '';
+  }
+
   async function browser() {
     code = null;
     const result = await command('login-browser', [], true);
@@ -60,8 +83,8 @@
   <div class="col form">
     <div class="brand"><img src={mark} alt="" width="30" height="30" /><span>SplitSync</span></div>
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected={mode === 'login'} class:on={mode === 'login'} onclick={() => (mode = 'login')}>Welcome back</button>
-      <button role="tab" aria-selected={mode === 'create'} class:on={mode === 'create'} onclick={() => (mode = 'create')}>Create account</button>
+      <button role="tab" aria-selected={mode === 'login'} class:on={mode === 'login'} onclick={() => show('login')}>Welcome back</button>
+      <button role="tab" aria-selected={mode === 'create'} class:on={mode === 'create'} onclick={() => show('create')}>Create account</button>
     </div>
 
     {#if mode === 'login'}
@@ -73,21 +96,20 @@
           <Button label={busy ? 'Signing in…' : 'Log in'} tone="primary" onClick={() => {}} />
           <button class="link" type="button" disabled title="Coming soon">Forgot password?</button>
         </div>
-        <p class="alt">Need an account? <button type="button" class="link" onclick={() => (mode = 'create')}>Create one</button></p>
+        <p class="alt">Need an account? <button type="button" class="link" onclick={() => show('create')}>Create one</button></p>
       </form>
     {:else}
-      <div class="stack">
+      <form onsubmit={create} class="stack" novalidate>
         <Field label="Email" type="email" autocomplete="email" bind:value={email} placeholder="you@example.com" hint="We send a verification link once email is live." />
         <Field label="Password" type="password" autocomplete="new-password" bind:value={password} hint="12 characters or more." />
         <div class="meter" data-level={strength} aria-label="Password strength"><span></span><span></span><span></span></div>
         <label class="check"><input type="checkbox" bind:checked={adult} /> I'm 13 or older</label>
-        <p class="terms">By continuing you agree to the <a href="https://splitsync-lemonspy.devinmarr.chatgpt.site/terms" target="_blank" rel="noreferrer">terms</a> and <a href="https://splitsync-lemonspy.devinmarr.chatgpt.site/privacy" target="_blank" rel="noreferrer">privacy policy</a>.</p>
+        <p class="terms">How your data is handled: <a href="https://splitsync-lemonspy.devinmarr.chatgpt.site/privacy" target="_blank" rel="noreferrer">privacy policy</a>.</p>
+        {#if error}<p class="err" role="alert">{error}</p>{/if}
         <div class="row">
-          <Button label="Continue" tone="primary" status="planned" needs="client-signup" />
-          <Badge tone="muted">Coming soon</Badge>
+          <Button label={busy ? 'Creating account…' : 'Continue'} tone="primary" disabled={busy} />
         </div>
-        <p class="hint">Accounts are created on the SplitSync website for now. Sign in with your browser on the right.</p>
-      </div>
+      </form>
     {/if}
   </div>
 

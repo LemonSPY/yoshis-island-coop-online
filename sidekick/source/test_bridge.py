@@ -89,6 +89,15 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(result['error'], 'Wrong email or password.')
         self.assertFalse(result['ok'])
 
+    def test_signup_passes_the_age_confirmation(self):
+        seen = []
+        self.term.account.signup = lambda email, password, age: seen.append((email, password, age)) or email
+        result = self.core.call('signup', ['a@example.com', 'correct horse battery', 'age-confirmed'])
+        self.assertEqual(result['message'], 'Account created. Signed in as a@example.com.')
+        self.core.call('signup', ['a@example.com', 'correct horse battery', 'no'])
+        self.assertEqual([call[2] for call in seen], [True, False])
+        self.assertFalse(self.core.call('signup', ['a@example.com'])['ok'])
+
     def test_window_commands_go_to_the_window_callback(self):
         self.core.call('window', ['minimize'])
         self.assertEqual(self.windows, ['minimize'])

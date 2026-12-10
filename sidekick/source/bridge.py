@@ -84,6 +84,12 @@ class Core:
                 raise ValueError('Enter your email and password.')
             self.report('Signed in as ' + self.terminal.account.login(args[0], args[1]) + '.')
             return None
+        if command == 'signup':
+            if len(args) < 3:
+                raise ValueError('Enter your email and a password, and confirm your age.')
+            email = self.terminal.account.signup(args[0], args[1], args[2] == 'age-confirmed')
+            self.report(f'Account created. Signed in as {email}.')
+            return None
         if command == 'login-browser':
             self.start_browser_login()
             return None

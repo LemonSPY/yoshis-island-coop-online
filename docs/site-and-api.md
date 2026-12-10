@@ -7,6 +7,7 @@ The public SplitSync site explains the project, game support and playtest status
 ## Service contract
 
 - **Implemented:** `POST /api/auth/signup`, `/login`, `/logout`, and `GET /api/me` for browser accounts. Sessions use secure, HTTP-only, SameSite cookies. Passwords are salted and hashed. Email verification and password reset are pending; the UI discloses this.
+- **Implemented:** `POST /api/client/signup` accepts `{ email, password, deviceName?, ageConfirmed: true }` and returns 201 `{ token, expiresAt, user }`. Errors: `age_required`, `invalid_signup` (400), `email_registered` (409), `rate_limited` (429). The new launcher UI uses it.
 - **Implemented:** `POST /api/client/login` accepts email, password, and optional `deviceName`; it returns `{ token, expiresAt, user }` once. `GET /api/client/me` checks `Authorization: Bearer <token>`. `POST /api/client/logout` revokes the token. The client must store it securely, reauthenticate at expiry, and never put it in URLs or logs.
 - **Deferred:** email verification, password recovery, browser-approval integration in the launcher (issue #7), and friend sharing. Verify email ownership before enabling sensitive account recovery or friend sharing.
 - `GET /api/releases` is live with a signed-push D1 cache and a 10-second response cache. Launcher 0.3.0-preview.8 reads it first and falls back to GitHub; see the Site version 8 note below.

@@ -235,7 +235,6 @@ The new UI declares every item below with `status: 'planned'` and `needs: '<id>'
 
 | id | What | Where | Blocked on |
 | --- | --- | --- | --- |
-| `client-signup` | Create an account from the launcher (email, password, 13+ confirmation) returning a bearer token | site + `account.py` | `for-web` issue: client signup endpoint |
 | `profile` | Display name, unique @username (availability check), avatar upload/crop | site + client | `for-web` issue: profile fields + avatar storage |
 | `rom-scan` | Auto-locate games: scan chosen folders, hash files, match known fingerprints, offer "Add all"; rescan on demand | `library.py` (new `scan`) | nothing, buildable now |
 | `metadata` | Covers, hero, logo, ratings, system badge from providers (docs/gui.md §5b) | new `metadata/` | provider keys via site proxy (`for-web`) |
