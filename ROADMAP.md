@@ -7,14 +7,14 @@ Recalculate the block below with `python tools/loopbot/roadmap.py update`; don't
 - `(blocked: reason)` at the end of a line: can't be built yet. Skip it.
 
 ## Projection & Metrics
-STATE: PAUSED
+STATE: RUNNING
 BLOCKER_REASON:
 Active phase: 2. New UI becomes the real app
-Tasks: 4 / 29 done
+Tasks: 5 / 30 done
 Velocity: n/a
 Phase ETA: n/a (needs 3 finished tasks)
-Release ETA: n/a (needs 3 finished tasks) (+7 blocked)
-Updated: 2026-12-10 00:58
+Release ETA: n/a (needs 3 finished tasks) (+8 blocked)
+Updated: 2026-12-10 01:56
 
 ## Phase 1: Consolidate
 - [x] Push the new-UI restyle ✓pre
@@ -23,7 +23,7 @@ Updated: 2026-12-10 00:58
 - [x] Release 0.3.0-preview.15 (file sending) ✓pre
 
 ## Phase 2: New UI becomes the real app
-- [ ] Package the new UI and Qt WebEngine into the installers (build `sidekick/ui` in `release.yml`, drop the spec excludes, smoke test `--new-ui` in the packaged app)
+- [x] Package the new UI and Qt WebEngine into the installers (build `sidekick/ui` in `release.yml`, drop the spec excludes, smoke test `--new-ui` in the packaged app) ✓2026-12-10T01:56
 - [ ] Wire the new UI's sign-up screen to the site (issue #31 contract)
 - [ ] Wire the new UI's profile setup screen to the site (issue #31 contract)
 - [ ] Game folder scan: backend that matches known games by file hash, local only
@@ -31,6 +31,7 @@ Updated: 2026-12-10 00:58
 - [ ] Profile page in the new UI
 - [ ] Invites inbox in the new UI, behind a feature flag until the site has invites
 - [ ] Room lobby screen in the new UI, behind a feature flag where it needs the site
+- [ ] Confirm the packaged new UI passes `release.yml` on macOS and Linux (manual run, builds only) (blocked: needs main pushed)
 - [ ] Make the new UI the default (old window stays reachable by a flag)
 - [ ] Delete the old Qt window once the new UI covers every feature it had
 
@@ -56,6 +57,7 @@ Updated: 2026-12-10 00:58
 - [ ] Code signing (blocked: owner decision)
 
 ## Waiting on you
+- [ ] Push `main` and run the Release workflow by hand (or say the loop may), to check the new UI on macOS and Linux
 - [ ] Pick an email provider and sending domain for password reset (#2)
 - [ ] Confirm the owner account so the mods key can upload (#12)
 - [ ] Create the code-patch signing key

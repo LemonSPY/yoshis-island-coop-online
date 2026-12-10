@@ -4,22 +4,25 @@ Frameless window. Translucency is native per OS: Windows 11 asks DWM for the acr
 (and whenever the OS refuses) the window is opaque and the UI switches to its solid theme (data-transparency=off).
 The UI is served from the custom scheme `splitsync://app/`, because Chromium blocks ES modules from file://.
 """
+import argparse
+import json
 import mimetypes
 import os
 import platform
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QEasingCurve, QIODevice, QPropertyAnimation, QUrl, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QEasingCurve, QIODevice, QPropertyAnimation, QTimer, QUrl, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineUrlRequestJob, QWebEngineUrlScheme, QWebEngineUrlSchemeHandler
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QFileDialog, QWidget, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget, QVBoxLayout
 
 from bridge import Core, WebBridge
+from library import APP_VERSION, Library
 import logs
-from paths import resource
+from paths import DATA_DIR, resource
 
 log = logs.child('webui')
 
@@ -185,14 +188,10 @@ def fade_in(window: QWidget):
     window._fade = animation          # keep a reference until it finishes
 
 
-def main(library, dev_url: str = '') -> int:
+def main(library, dev_url: str = '', smoke_test: bool = False) -> int:
     from main import Terminal, library_lock
     if not dev_url:
-        try:
-            check_dist()
-        except MissingUI as error:
-            print(error, file=sys.stderr)
-            return 1
+        check_dist()
     register_scheme()
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName('SplitSync')
@@ -205,27 +204,95 @@ def main(library, dev_url: str = '') -> int:
         holder['window'] = window
         fade_in(window)
         log.info('window open (acrylic %s)', window.acrylic)
-        if os.environ.get('SPLITSYNC_SELF_CHECK'):
+        if smoke_test:
+            run_smoke_test(window)
+        elif os.environ.get('SPLITSYNC_SELF_CHECK'):
             self_check(window, int(os.environ['SPLITSYNC_SELF_CHECK']))
         return app.exec()
 
 
-def self_check(window: 'Window', seconds: int):
-    """tools/smoke_test.py: after `seconds`, print what rendered as one JSON line and close."""
-    from PySide6.QtCore import QTimer
-    import json
+def cli() -> int:
+    """`SplitSync --new-ui`, from source and from the packaged app."""
+    parser = argparse.ArgumentParser(description='SplitSync with the new UI')
+    parser.add_argument('--new-ui', action='store_true')
+    parser.add_argument('--data', type=Path, default=DATA_DIR)
+    parser.add_argument('--ui-dev-url', default='', help='load a running `npm run dev` instead of the built UI')
+    parser.add_argument('--smoke-test', action='store_true', help='open, check the page rendered, then quit (CI)')
+    args = parser.parse_args()
+    try:
+        return main(Library(args.data), args.ui_dev_url, args.smoke_test)
+    except (OSError, ValueError, RuntimeError) as error:
+        # The packaged app has no console: show a window, except in CI where nobody could close it.
+        if sys.stderr:
+            print(error, file=sys.stderr)
+        if not args.smoke_test:
+            app = QApplication.instance() or QApplication(sys.argv[:1])
+            QMessageBox.warning(None, 'SplitSync', str(error))
+        return 1
 
-    def report(result):
+
+SNAPSHOT = ("JSON.stringify((() => { const app = document.getElementById('app') || document.body;"
+            " return {title: document.title, nodes: app.querySelectorAll('*').length,"
+            " text: (app.innerText || '').slice(0, 300), bridge: !!(window.qt && window.qt.webChannelTransport),"
+            " nav: [...document.querySelectorAll('nav a, nav button')].map(e => e.innerText.trim()).filter(Boolean)}; })())")
+
+
+def snapshot(window: 'Window', done):
+    """Call done(dict) with what the page shows right now."""
+    def parse(result):
         try:
             data = json.loads(result)
         except (TypeError, ValueError):
             data = {'raw': result}
-        data['console_errors'] = LoggedPage.errors
+        data['console_errors'] = list(LoggedPage.errors)
+        done(data)
+
+    window.view.page().runJavaScript(SNAPSHOT, 0, parse)
+
+
+def smoke_problem(data: dict) -> str:
+    """Why this snapshot is not a working UI, or '' when it is."""
+    if data.get('console_errors'):
+        return 'page errors: ' + '; '.join(data['console_errors'])[:500]
+    if not data.get('bridge'):
+        return 'the Qt bridge is missing'
+    if (data.get('nodes') or 0) < 30 or not data.get('text', '').strip():      # no nav check: sign-in has none
+        return f"the page looks blank ({data.get('nodes')} elements)"
+    return ''
+
+
+def run_smoke_test(window: 'Window', seconds: int = 60):
+    """--smoke-test: exit 0 once the UI has rendered with its bridge, 1 if it has not within `seconds`."""
+    state = {'problem': 'the page never answered', 'done': False}
+    poll = QTimer(window)
+    deadline = QTimer(window)
+    deadline.setSingleShot(True)
+
+    def finish(code, line):
+        state['done'] = True
+        poll.stop()
+        deadline.stop()
+        print(line, flush=True)
+        window.core.terminal.pool.shutdown(cancel_futures=True)
+        QApplication.instance().exit(code)
+
+    def check(data):
+        if state['done']:
+            return
+        state['problem'] = smoke_problem(data)
+        if not state['problem']:
+            finish(0, f'SplitSync {APP_VERSION} new UI smoke test passed')
+
+    poll.timeout.connect(lambda: snapshot(window, check))
+    deadline.timeout.connect(lambda: finish(1, 'new UI smoke test failed: ' + state['problem']))
+    poll.start(1000)
+    deadline.start(seconds * 1000)
+
+
+def self_check(window: 'Window', seconds: int):
+    """tools/smoke_test.py: after `seconds`, print what rendered as one JSON line and close."""
+    def report(data):
         print('SELF_CHECK ' + json.dumps(data), flush=True)
         QApplication.instance().quit()
 
-    script = ("JSON.stringify((() => { const app = document.getElementById('app') || document.body;"
-              " return {title: document.title, nodes: app.querySelectorAll('*').length,"
-              " text: (app.innerText || '').slice(0, 300), bridge: !!(window.qt && window.qt.webChannelTransport),"
-              " nav: [...document.querySelectorAll('nav a, nav button')].map(e => e.innerText.trim()).filter(Boolean)}; })())")
-    QTimer.singleShot(seconds * 1000, lambda: window.view.page().runJavaScript(script, 0, report))
+    QTimer.singleShot(seconds * 1000, lambda: snapshot(window, report))

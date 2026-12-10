@@ -19,7 +19,7 @@ anything else.
 
 - **What a patch can carry:** `sidekick/source/*.py` (not `app.py`, `bootstrap.py` or tests),
   `file-rules.json`, and the art folder. **Full release only:** new or changed Python packages
-  (`requirements-gui.txt`), `packaging/`, `native/`, `app.py`, `bootstrap.py`, and any import the
+  (`requirements-gui.txt`), `packaging/`, `native/`, the web UI (`sidekick/ui/`), `app.py`, `bootstrap.py`, and any import the
   base build does not already bundle. `tools/make_patch.py` refuses a patch that needs any of these.
 - **Signed:** `patch.json` lists every file's SHA-256 and is signed with Ed25519. The private key is
   the GitHub Actions secret `SPLITSYNC_PATCH_KEY`; the public key is `PUBLIC_KEY` in

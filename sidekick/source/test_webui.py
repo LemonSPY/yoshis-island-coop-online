@@ -43,6 +43,12 @@ class DistHandlerTests(unittest.TestCase):
         self.assertEqual(self.serve('/../../../../etc/hostname'), ('fail', 'RequestDenied'))
         self.assertEqual(self.serve('/%2e%2e/%2e%2e/source/webui.py'), ('fail', 'RequestDenied'))
 
+    def test_smoke_test_only_passes_a_rendered_page_with_its_bridge(self):
+        good = {'bridge': True, 'nodes': 200, 'text': 'Sign in', 'console_errors': []}
+        self.assertEqual(webui.smoke_problem(good), '')
+        for bad in ({'bridge': False}, {'nodes': 3}, {'text': ''}, {'console_errors': ['boom']}):
+            self.assertTrue(webui.smoke_problem({**good, **bad}), bad)
+
     def test_missing_build_is_reported_clearly(self):
         from pathlib import Path
         with self.assertRaisesRegex(webui.MissingUI, 'npm run build'):

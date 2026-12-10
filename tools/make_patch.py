@@ -9,7 +9,7 @@ Signs with the Ed25519 private key in the SPLITSYNC_PATCH_KEY environment variab
 bootstrap.PUBLIC_KEY before writing anything.
 
 Refuses, and says a full release is needed, when anything changed since the base
-release that a patch cannot carry: Python packages, packaging, app.py,
+release that a patch cannot carry: Python packages, packaging, the web UI, app.py,
 bootstrap.py, native code, or an import that the base build does not bundle.
 """
 import argparse
@@ -27,7 +27,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 SIDEKICK = ROOT/'sidekick'
 SOURCE = SIDEKICK/'source'
-FULL_ONLY = ('sidekick/requirements-gui.txt', 'packaging/', 'native/',
+FULL_ONLY = ('sidekick/requirements-gui.txt', 'packaging/', 'native/', 'sidekick/ui/',
              'sidekick/source/app.py', 'sidekick/source/bootstrap.py')
 NEVER_PATCHED = {'app.py', 'bootstrap.py'}
 
