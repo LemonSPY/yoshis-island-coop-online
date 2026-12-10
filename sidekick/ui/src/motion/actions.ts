@@ -1,6 +1,6 @@
 // Svelte actions for press, hover_lift, art_parallax, title_reveal, skeleton, toast auto-hide, pulse and success.
 // They use inline styles or the Web Animations API so they never block input and stop cleanly on destroy.
-import { T, easeOut, reduced } from './timing';
+import { T, reduced } from './timing';
 
 type Destroy = { destroy: () => void };
 
@@ -119,7 +119,7 @@ export function pulse(node: HTMLElement): Destroy {
   const mint = getComputedStyle(document.documentElement).getPropertyValue('--mint').trim() || '#7be0a0';
   const anim = node.animate(
     [{ boxShadow: `0 0 0 0 ${mint}00` }, { boxShadow: `0 0 0 6px ${mint}55` }, { boxShadow: `0 0 0 0 ${mint}00` }],
-    { duration: T.pulse, iterations: Infinity, easing: easeOut },
+    { duration: T.pulse, iterations: Infinity, easing: 'ease-in-out' },
   );
   return { destroy: () => anim.cancel() };
 }

@@ -1,11 +1,9 @@
 <script lang="ts">
-  // page_in preset (docs/gui.md §6): content fades and rises 8 px, 180 ms. Reduce motion makes it a plain fade.
-  import { fly } from 'svelte/transition';
-  import { app } from './state';
-  $: reduce = !!$app?.settings?.reduceMotion;
+  // page_in preset (docs/gui.md §6): content fades and rises 8 px, 180 ms. Reduce motion makes it a plain 60 ms fade.
+  import { pageIn } from '../motion/transitions';
 </script>
 
-<div class="page" in:fly={{ y: reduce ? 0 : 8, duration: reduce ? 0 : 180 }}>
+<div class="page" in:pageIn>
   <slot />
 </div>
 
