@@ -197,9 +197,10 @@ def git(*args):
 
 
 def dirty_files():
-    """Uncommitted changes other than ROADMAP.md (which the bot itself edits)."""
+    """Uncommitted changes other than the two files the bot itself edits."""
     lines = git('status', '--porcelain').splitlines()
-    return [line[2:].strip() for line in lines if line[2:].strip() != 'ROADMAP.md']
+    return [line[2:].strip() for line in lines
+            if line[2:].strip() not in ('ROADMAP.md', 'tools/game_progress.json')]
 
 
 def head():

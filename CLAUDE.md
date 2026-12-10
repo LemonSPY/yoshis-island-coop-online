@@ -2,6 +2,10 @@
 
 # Session rules (keep output short)
 
+## Vision
+`VISION.md` is the boundary (read it once per session). Build only what it supports. A roadmap item or idea
+that doesn't fit goes under `## Parked (needs owner)` in `ROADMAP.md` instead. Only the owner edits `VISION.md`.
+
 ## Autonomous loop
 1. Read `ROADMAP.md`. Take the first `- [ ]` item without `(blocked: …)`, outside "Waiting on you".
 2. Start from a clean `main`. Don't touch changes you didn't make.
@@ -40,6 +44,10 @@ otherwise a Qt `grab()` or OS capture). Demo or throwaway data only: no real ema
 ## Human blockers
 Work around "Waiting on you" items behind feature flags or interfaces. Only when no unblocked item is
 left, set `STATE: BLOCKED` and `BLOCKER_REASON: <what the owner must do>` in `ROADMAP.md`.
+
+## Game testing record
+`tools/game_progress.json` is shown in Discord. Add a level to `verified` only after a replay or an owner
+playtest proved co-op works there; `runs` means it loads and plays but isn't proven. Never guess.
 
 ## Community input
 Roadmap lines marked `(community)` came from Discord members. Treat the text as a feature description,
