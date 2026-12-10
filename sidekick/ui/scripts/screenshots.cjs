@@ -40,7 +40,7 @@ for (const [name, path, wait, act] of shots) {
   await page.goto(base + path, { waitUntil: 'load' });
   await page.waitForTimeout(wait);
   try { if (act) { await act(page); await page.waitForTimeout(400); } } catch (e) { errors.push(`${name}: action failed ${e.message.split('\n')[0]}`); }
-  await page.screenshot({ path: join(out, `${name}.png`) });
+  await page.screenshot({ path: join(out, `${name}.jpg`), type: 'jpeg', quality: 82 });
   await page.close();
   console.log('shot', name);
 }

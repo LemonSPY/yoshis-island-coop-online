@@ -14,3 +14,4 @@ dist/
 splitsync-patch-key.txt
 node_modules/
 sidekick/ui/dist/
+!docs/launcher-redesign/build/

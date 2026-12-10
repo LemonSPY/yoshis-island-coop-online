@@ -4,7 +4,6 @@
   import Field from '../../kit/Field.svelte';
   import SlotBar from '../../kit/SlotBar.svelte';
   import Avatar from '../../kit/Avatar.svelte';
-  import Badge from '../../kit/Badge.svelte';
   import type { Game } from '../../bridge/types';
 
   let { ctx }: { ctx?: Game } = $props();
@@ -31,7 +30,6 @@
       <li class="muted">Friends who share this save show here.</li>
     {/each}
   </ul>
-  <div class="row"><Badge tone="muted">Coming soon</Badge></div>
 
   <h3>Room</h3>
   <Field label="Room name" bind:value={room} placeholder="Sunday island" hint="Up to 20 bytes. Friends join with this name." />
@@ -39,8 +37,8 @@
     <div><span>Who can join</span><b>Friends you invite</b></div>
     <div><span>Input delay</span><b>Your default · change in Settings</b></div>
     <div><span>Sync save after playing</span><b class="soon">Coming soon</b></div>
+    <div><span>More room options</span><b class="soon">Coming soon</b></div>
   </div>
-  <div class="row"><Badge tone="muted">Coming soon</Badge></div>
 
   <footer>
     <SlotBar slot="host.footer" ctx={c} />

@@ -29,7 +29,7 @@
   on:click|stopPropagation={() => onClick?.()}
 >
   {#if icon}<Icon name={icon} size={size === 'sm' ? 16 : 18} />{/if}
-  <span class="label">{planned ? 'Coming soon' : label}</span>
+  <span class="label">{label}</span>{#if planned}<small class="soon">Soon</small>{/if}
 </button>
 
 <style>
@@ -52,5 +52,6 @@
   .btn.danger { color: var(--coral); }
   .btn.warn { color: var(--amber); }
   .btn:disabled { opacity: 0.45; cursor: default; }
+  .soon { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; background: var(--line-strong); }
   .btn.planned { color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); opacity: 0.75; }
 </style>
