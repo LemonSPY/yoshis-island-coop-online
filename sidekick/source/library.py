@@ -22,12 +22,23 @@ def newer(candidate, installed):
         if not match: raise ValueError('Unrecognized release version: '+value)
         return tuple(map(int,match.group(1,2,3)))+(1 if match[4] is None else 0,int(match[4] or 0))
     return key(candidate)>key(installed)
-GAMES = {
+# Fallback if the shipped profiles cannot be read; kept identical to the profiles' shim output (tested).
+_LEGACY_GAMES = {
     'yoshi': dict(title="Yoshi's Island", lobby='Yoshi Island Co-op',
                   exe=EXE, rom_hash='9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b'),
     'mario': dict(title='Super Mario World', lobby='Super Mario World',
                   exe='SuperMarioWorldSNESRecomp.exe', rom_hash=None),
 }
+
+def _load_games():
+    """GAMES comes from sidekick/games/<id>/profile.json (docs/coop-lab.md)."""
+    try:
+        import profiles
+        return profiles.games_from_profiles(profiles.load_profiles())
+    except Exception:
+        return {key: dict(value) for key, value in _LEGACY_GAMES.items()}
+
+GAMES = _load_games()
 
 class Library:
     def __init__(self, root):

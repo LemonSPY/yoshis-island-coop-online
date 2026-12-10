@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "mario",
+  "title": "Super Mario World",
+  "lobby": "Super Mario World",
+  "systems": ["snes"],
+  "rom": {
+    "sha256": ["0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b"],
+    "enforce_on_import": false,
+    "note": "Clean USA ROM (mario_setup.CLEAN_ROM_SHA256). The build reads its own rom.cfg; the launcher checks it in mario_setup.check, not on import."
+  },
+  "coop_build": {
+    "source": {"kind": "manual", "note": "External co-op build we do not own (SuperMarioWorldSNESRecomp with the native co-op mod). No hosted source is defined yet; TODO: decide where it is downloaded from."},
+    "files": {
+      "windows": {"exe": "SuperMarioWorldSNESRecomp.exe", "sha256": null, "exe_sha256": null, "url": null},
+      "linux": null,
+      "macos": null
+    }
+  },
+  "players": {"min": 1, "max": 2},
+  "host_settings": [
+    {"key": "simultaneous", "label": "Two-player mode", "type": "bool", "default": false, "scope": "local",
+     "note": "The build's mods/state.toml feature (mario_setup.enable_coop). TODO: whether it must match between peers."},
+    {"key": "delay_frames", "label": "Input delay (frames)", "type": "int", "default": 8, "min": 2, "max": 16, "scope": "local"}
+  ],
+  "watchdog": {
+    "ram": [
+      {"name": "level_id", "space": null, "address": null, "size": null, "semantics": "TODO: no evidence in this repository; external build", "todo": true},
+      {"name": "player_state", "space": null, "address": null, "size": null, "semantics": "TODO", "todo": true}
+    ]
+  },
+  "invariants": [
+    {"id": "peers_agree", "kind": "equals_across_peers", "paths": ["room"], "message": "Both peers must report the same room at the same frame (needs a recorder in the external build; none exists)."}
+  ],
+  "metadata": {
+    "status": "placeholder",
+    "system_badge": "SNES",
+    "providers": {
+      "libretro-thumbnails": {"system": "Nintendo - Super Nintendo Entertainment System", "name": "Super Mario World (USA)"},
+      "steamgriddb": null, "igdb": null, "screenscraper": null
+    }
+  }
+}

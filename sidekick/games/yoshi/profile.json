@@ -1,0 +1,281 @@
+{
+  "schema": 1,
+  "id": "yoshi",
+  "title": "Yoshi's Island",
+  "lobby": "Yoshi Island Co-op",
+  "systems": [
+    "snes"
+  ],
+  "rom": {
+    "sha256": [
+      "9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b"
+    ],
+    "enforce_on_import": true,
+    "note": "USA 1.0, headerless. A 512-byte copier header is stripped on import."
+  },
+  "coop_build": {
+    "source": {
+      "kind": "channel",
+      "game_key": "yoshi",
+      "note": "Version, URL, sha256 and exe_sha256 come from sidekick/channel-<channel>.json."
+    },
+    "files": {
+      "windows": {
+        "exe": "SuperMarioWorld2YoshisIslandSNESRecomp.exe",
+        "sha256": null,
+        "exe_sha256": null,
+        "url": null
+      },
+      "linux": null,
+      "macos": null
+    }
+  },
+  "players": {
+    "min": 1,
+    "max": 2
+  },
+  "host_settings": [
+    {
+      "key": "delay_frames",
+      "label": "Input delay (frames)",
+      "type": "int",
+      "default": 8,
+      "min": 2,
+      "max": 16,
+      "scope": "local",
+      "note": "docs/game-launch.md lists input delay as a host preference; today each client applies its own value (session.py SNES_NET_DELAY). TODO: decide whether the host's value should broadcast."
+    },
+    {
+      "key": "show_fps",
+      "label": "Show FPS",
+      "type": "bool",
+      "default": false,
+      "scope": "local"
+    },
+    {
+      "key": "game_volume",
+      "label": "Game volume",
+      "type": "int",
+      "default": 100,
+      "min": 0,
+      "max": 100,
+      "scope": "local"
+    }
+  ],
+  "watchdog": {
+    "ram": [
+      {
+        "name": "game_mode",
+        "space": "wram",
+        "address": "0x118",
+        "size": 1,
+        "semantics": "0x0f or 0x30 = in a level (level_play); 0x0b/0x0d = room change; 0x11/0x12 and 0x3d seen in retry handling",
+        "evidence": "yi_coop_native.c level_play, YiCoopNativeFrame, retry_confirm"
+      },
+      {
+        "name": "p1_held",
+        "space": "wram",
+        "address": "0x93c",
+        "size": 2,
+        "semantics": "player 1 held buttons; bit 0x20 = recovery request",
+        "evidence": "yi_coop_native.c YiCoopNativeFrame (held)"
+      },
+      {
+        "name": "p2_held",
+        "space": "wram",
+        "address": "0x940",
+        "size": 2,
+        "semantics": "player 2 held buttons (0x940); bit 0x20 = recovery request",
+        "evidence": "yi_coop_native.c YiCoopNativeFrame; swapped into 0x35 for the second actor"
+      },
+      {
+        "name": "input_active",
+        "space": "wram",
+        "address": "0x35",
+        "size": 4,
+        "semantics": "controller words the original engine reads for the active actor",
+        "evidence": "yi_coop_native.c player_start (memcpy 0x35 <-> 0x940)"
+      },
+      {
+        "name": "actor_x",
+        "space": "cartram",
+        "address": "0x8c",
+        "size": 2,
+        "semantics": "actor X position (word)",
+        "evidence": "yi_coop_native.c seed log, camera, distance checks"
+      },
+      {
+        "name": "actor_y",
+        "space": "cartram",
+        "address": "0x90",
+        "size": 2,
+        "semantics": "actor Y position (word)",
+        "evidence": "yi_coop_native.c seed log, laggard check"
+      },
+      {
+        "name": "actor_state",
+        "space": "cartram",
+        "address": "0xac",
+        "size": 2,
+        "semantics": "state code; 0 required by safe_anchor; >= 6 excluded from sprite contact",
+        "evidence": "yi_coop_native.c safe_anchor, sprite_start, death_hook"
+      },
+      {
+        "name": "actor_frozen",
+        "space": "cartram",
+        "address": "0x1ae",
+        "size": 2,
+        "semantics": "set (1) for a dying/frozen actor by death_hook and freeze_actor",
+        "evidence": "yi_coop_native.c freeze_actor, death_hook, safe_anchor"
+      },
+      {
+        "name": "actor_invuln",
+        "space": "cartram",
+        "address": "0x1d6",
+        "size": 2,
+        "semantics": "invincibility timer; set to 120 on seed, freeze and revive",
+        "evidence": "yi_coop_native.c seed, revive, freeze_actor"
+      },
+      {
+        "name": "actor_vx",
+        "space": "cartram",
+        "address": "0xb4",
+        "size": 2,
+        "semantics": "signed X velocity",
+        "evidence": "yi_coop_native.c laggard leader selection"
+      },
+      {
+        "name": "anchor_term_c0",
+        "space": "cartram",
+        "address": "0xc0",
+        "size": 2,
+        "semantics": "safe_anchor term; meaning TODO",
+        "evidence": "yi_coop_native.c safe_anchor"
+      },
+      {
+        "name": "anchor_term_102",
+        "space": "cartram",
+        "address": "0x102",
+        "size": 2,
+        "semantics": "safe_anchor term; meaning TODO",
+        "evidence": "yi_coop_native.c safe_anchor"
+      },
+      {
+        "name": "anchor_term_ae",
+        "space": "cartram",
+        "address": "0xae",
+        "size": 2,
+        "semantics": "safe_anchor term; meaning TODO",
+        "evidence": "yi_coop_native.c safe_anchor"
+      },
+      {
+        "name": "egg_count",
+        "space": "cartram",
+        "address": "0x1df6",
+        "size": 2,
+        "semantics": "byte count of carried-egg slot list (2 bytes per egg)",
+        "evidence": "yi_coop_native.c carry_room_eggs, restore_room_eggs"
+      },
+      {
+        "name": "baby_flag",
+        "space": "cartram",
+        "address": "0x1b2",
+        "size": 2,
+        "semantics": "bit 0x8000 = Baby Mario held",
+        "evidence": "yi_coop_native.c baby_bind"
+      },
+      {
+        "name": "camera_pos",
+        "space": "cartram",
+        "address": "0x8a",
+        "size": 8,
+        "semantics": "camera X/Y position, 24-bit each (low byte + word at +2); unit TODO",
+        "evidence": "yi_coop_native.c camera_start"
+      },
+      {
+        "name": "level_id",
+        "space": null,
+        "address": null,
+        "size": null,
+        "semantics": "TODO: level/room id; wram 0x218 is a guess only, log-only",
+        "todo": true
+      },
+      {
+        "name": "boss_state",
+        "space": null,
+        "address": null,
+        "size": null,
+        "semantics": "TODO: boss and boss-platform flags; the revive diagnostic should reveal the blocking anchor term",
+        "todo": true
+      }
+    ]
+  },
+  "invariants": [
+    {
+      "id": "recover_not_stuck",
+      "kind": "max_stuck_frames",
+      "paths": [
+        "{p}.recovering"
+      ],
+      "players": [
+        "p1",
+        "p2"
+      ],
+      "frames": 600,
+      "message": "A downed player must return within 600 frames (revive fallback fires at 240)."
+    },
+    {
+      "id": "no_double_recover_without_team_death",
+      "kind": "never",
+      "all": [
+        "p1.recovering",
+        "p2.recovering"
+      ],
+      "unless": [
+        "flags.team_death"
+      ],
+      "message": "Both players recovering should become a team death (death_hook)."
+    },
+    {
+      "id": "players_not_far_apart",
+      "kind": "max_distance",
+      "a": "p1",
+      "b": "p2",
+      "max_dx": 270,
+      "max_dy": 210,
+      "grace_frames": 120,
+      "skip_when_any": [
+        "p1.recovering",
+        "p2.recovering"
+      ],
+      "message": "The overlay recovers a laggard beyond 180/140; 1.5x with grace means that logic failed."
+    },
+    {
+      "id": "peers_agree",
+      "kind": "equals_across_peers",
+      "paths": [
+        "room",
+        "p1.x",
+        "p1.y",
+        "p2.x",
+        "p2.y",
+        "p1.recovering",
+        "p2.recovering"
+      ],
+      "message": "Deterministic engine: both peers must report the same state at the same frame."
+    }
+  ],
+  "metadata": {
+    "status": "placeholder",
+    "system_badge": "SNES",
+    "providers": {
+      "libretro-thumbnails": {
+        "system": "Nintendo - Super Nintendo Entertainment System",
+        "name": "Super Mario World 2 - Yoshi's Island (USA)"
+      },
+      "steamgriddb": null,
+      "igdb": null,
+      "screenscraper": null
+    }
+  }
+}
