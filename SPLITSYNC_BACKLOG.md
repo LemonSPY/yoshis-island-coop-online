@@ -238,3 +238,17 @@ The new UI declares every item below with `status: 'planned'` and `needs: '<id>'
 | `shared-saves` | Shared save timeline, conflicts, sync after playing | site + `saves.py` | cloud saves (deferred) |
 | `ingame-menu` | Overlay with Controls/Save/Exit (docs/game-menus.md) | game ports | port work |
 | `public-rooms`, `couch-seat` | Later | lobby | decisions |
+
+## Co-op Lab (docs/coop-lab.md)
+
+| id | What | Where | Blocked on |
+| --- | --- | --- | --- |
+| `lab-profiles` | Game profiles + loader; `library.GAMES` from profiles | `sidekick/games/`, `profiles.py` | built; owner review |
+| `lab-autoinstall` | Install co-op build when ROM verifies | `coop_install.py`, `main.py` | needs a real release asset on the owner's PC to prove end to end |
+| `lab-bundles` | Bundle format, validation, listing | `bundles.py`, `tools/coop_replay.py` | built with synthetic data only |
+| `lab-invariants` | Invariant rules over snapshot streams | `invariants.py` | built with synthetic data only |
+| `lab-native-recorder` | Native recorder + input playback + watchdog log | `native/yi_coop_native.c` | needs the C build; separate scoped verification; state ABI must not change |
+| `lab-yi-boss-revive` | Boss-platform revive diagnostic + fallback | `native/yi_coop_native.c` | untested; owner PC steps in `native/sidekick/README.md` |
+| `lab-mario-build-source` | Where the SMW co-op build is downloaded from | profile `mario` | decision: external build, no hosted source yet |
+| `lab-widescreen` | Per-port widescreen | each port | later; own design per title |
+| `lab-profile-ram-todo` | Fill TODO watchdog addresses (room/level id etc.) | profiles | disassembly check on owner's PC |
