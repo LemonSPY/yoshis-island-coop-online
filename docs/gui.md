@@ -33,7 +33,8 @@ target look). Nothing in this file is implemented yet. Each item is marked **[ha
    - **[have]** name, username check and avatar are saved to the account. Own pictures are cropped to a square from
      the middle by the site; there is no crop control. The picture is cached so it shows offline.
    - **[have]** the scan itself (`library.scan`, terminal `scan` / `scan-add` / `scan-forget`): SNES files in chosen
-     folders, matched by SHA-256, local only. Zipped games are not read. **[planned]** the screens for it.
+     folders, matched by SHA-256, local only. Zipped games are not read. **[have]** in My Games: *Scan my folders*, *Add all*, and *Review* (add one at a
+     time, add or remove folders; also under Settings → Library). **[planned]** the profile setup step.
 4. **Home** → **My Games** → game page → Host / Solo / Join (sections 3–4).
 5. Friends: list, requests, presence, and **send a file** (peer to peer, existing). Transfers live there too.
 
@@ -206,7 +207,7 @@ Anything marked **[needs backend]** ships in the GUI as a hidden or "Coming soon
 1. **Account**: email, sign out, browser sign-in, export/delete link, privacy. **[have]**
 2. **Controls**: default device, global shortcuts (overlay, palette). **[have]** partly
 3. **Online**: preferred input delay, region (later). **[have]** delay
-4. **Library**: auto-detect folders, rescan, game builds. **[needs backend]** scan
+4. **Library**: auto-detect folders, rescan, game builds. **[have]** folders and rescan
 5. **Saves & storage**: backup location, keep count, cloud sync (later). **[have]** local
 6. **Appearance**: window transparency Auto/Off, reduce motion, accent per game on/off. **[new GUI]** + **[have]** motion
 7. **Updates**: channel, check now, What's new history. **[have]**

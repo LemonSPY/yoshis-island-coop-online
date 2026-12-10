@@ -95,7 +95,7 @@ class Terminal:
         if self.session:
             raise ValueError('Close the running game first.')
 
-    def install_coop_build(self, game=None):
+    def install_coop_build(self, game=None, report=None):
         """Install the game's co-op build from its profile (docs/coop-lab.md b). Bridge-callable.
 
         Returns {'game','status','message','version'}; status is installed, up-to-date, skipped
@@ -103,11 +103,12 @@ class Terminal:
         """
         from coop_install import CoopInstaller, FAILED, result
         game = game or self.game
+        report = report or self.report
         if self.session:
             outcome = result(game, FAILED, 'Close the running game before installing a co-op build.')
         else:
-            outcome = CoopInstaller(self.library, expansions=self.expansions if self.account.signed_in else None).install(game, self.report)
-        self.report(outcome['message'])
+            outcome = CoopInstaller(self.library, expansions=self.expansions if self.account.signed_in else None).install(game, report)
+        report(outcome['message'])
         return outcome
 
     def update_game(self):
@@ -288,6 +289,23 @@ class Terminal:
         count = len(report['found'])
         self.report(f"Found {count} known game{'' if count == 1 else 's'} in {report['checked']} game files.")
 
+    def mark_added(self, game):
+        for item in self.found_games:
+            if item['game'] == game:
+                item['added'] = True
+
+    def add_found(self, game):
+        """Add a game the last scan found, through the same checks as adding the file by hand. No download."""
+        item = next((i for i in self.found_games if i['game'] == game), None)
+        if not item:
+            raise ValueError('Run scan first; it has not found that game.')
+        if game == 'mario':
+            self._execute('mario-rom', [item['path']])
+        else:
+            self.idle()
+            self.library.import_rom(game, item['path'])
+            self.mark_added(game)
+
     def execute(self,cmd,args=()):
         self.log.info('command: %s (%d argument(s))', cmd, len(args))
         self.log.debug('command arguments: %r', list(args) if cmd != 'login-password' else '(hidden)')
@@ -418,6 +436,7 @@ class Terminal:
             folder = self.library.executable('mario').parent
             if cmd == 'mario-rom' and value:
                 mario_setup.install_rom(folder, value)
+                self.mark_added('mario')
                 self.report('Super Mario World ROM verified and added to your co-op build.')
             elif cmd == 'mario-coop' and value in ('on', 'off'):
                 mario_setup.enable_coop(folder, value == 'on')
@@ -426,6 +445,7 @@ class Terminal:
         elif cmd == 'rom' and value:
             self.idle()
             self.library.import_rom('yoshi', value)
+            self.mark_added('yoshi')
             self.install_coop_build('yoshi')          # verified ROM: fetch the co-op build (never fails the import)
         elif cmd == 'scan':
             if value:
@@ -433,13 +453,13 @@ class Terminal:
             self.scan_games()
         elif cmd == 'scan-forget' and value:
             self.library.forget_scan_folder(value)
+            gone = Path(value).expanduser().resolve()
+            self.found_games = [i for i in self.found_games if not Path(i['path']).is_relative_to(gone)]
             self.report('Folder removed from the scan list. Your files were not touched.')
         elif cmd == 'scan-add' and value:
-            item = next((i for i in self.found_games if i['game'] == value), None)
-            if not item:
-                raise ValueError('Run scan first; it has not found that game.')
-            # Same path as adding the file by hand, so it is verified again.
-            self._execute('mario-rom' if value == 'mario' else 'rom', [item['path']])
+            self.add_found(value)
+            if value != 'mario':
+                self.install_coop_build(value)
         elif cmd == 'install-build':
             if args and args[0] not in GAMES:
                 raise ValueError('Games: ' + ', '.join(GAMES))

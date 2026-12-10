@@ -33,6 +33,10 @@
     { "id": "s2", "game": "island", "when": "Yesterday, 19:02", "note": "Story 4-1 · build 0.3.0", "kind": "documents" }
   ],
   "settings": { "delay": 8, "device": "Xbox controller", "volume": 80, "muted": false, "fps": false, "reduceMotion": false, "transparency": "auto", "autoUpdate": true, "folders": ["D:\\Games\\Roms"], "theme": "default" },
+  "found": [
+    { "gameId": "racing", "title": "Racing Circuit", "system": "SNES", "folder": "D:\\Games\\Roms", "path": "D:\\Games\\Roms\\racing.sfc" },
+    { "gameId": "castle", "title": "Castle Brawl", "system": "SNES", "folder": "D:\\Games\\Roms", "path": "D:\\Games\\Roms\\castle.sfc", "needs": "Add your co-op build first." }
+  ],
   "update": { "available": false, "required": false, "latest": "0.3.0-preview.14" },
   "notices": [
     { "id": "n1", "text": "Mia invited you to Sunday island", "tone": "info", "action": { "label": "Join", "command": "join", "args": ["Sunday island"] } }

@@ -175,6 +175,10 @@ def pick_game_files() -> list[str]:
     return paths
 
 
+def pick_games_folder() -> str:
+    return QFileDialog.getExistingDirectory(None, 'Choose your games folder')
+
+
 def fade_in(window: QWidget):
     """Open the window with a short fade instead of popping in (the splash then takes over inside)."""
     window.setWindowOpacity(0.0)
@@ -198,7 +202,7 @@ def main(library, dev_url: str = '', smoke_test: bool = False) -> int:
     with library_lock(library):
         holder = {}
         core = Core(library, lambda report: Terminal(library, report),
-                    file_picker=pick_game_files,
+                    file_picker=pick_game_files, folder_picker=pick_games_folder,
                     window=lambda op: holder['window'].window_op(op))
         window = Window(core, dev_url)
         holder['window'] = window

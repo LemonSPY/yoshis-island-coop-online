@@ -25,7 +25,7 @@
       </div>
     </div>
   {/if}
-  <Field label="Path to the game file" bind:value={path} placeholder="D:\Games\Roms\..." hint="Paste the full path. A file picker arrives with folder scanning." />
+  <Field label="Path to the game file" bind:value={path} placeholder="D:\Games\Roms\..." hint="Paste the full path. A file picker is coming later." />
   <div class="row"><Badge tone="muted">Coming soon</Badge></div>
   <footer><SlotBar slot="setup.footer" ctx={c} /></footer>
 </div>

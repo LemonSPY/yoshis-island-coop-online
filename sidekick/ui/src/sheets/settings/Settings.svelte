@@ -22,6 +22,7 @@
       device: s?.device, delay: s?.delay, volume: s?.volume, transparency: s?.transparency === 'off' ? 'Off' : 'Auto',
       'reduce-motion': s?.reduceMotion, 'show-fps': s?.fps, 'auto-update': s?.autoUpdate,
       'account.email': $app?.account?.email ?? '',
+      folders: s?.folders.join(', ') || 'None yet',
     };
     return def.key in map && map[def.key] !== undefined ? map[def.key] : def.default;
   }
@@ -75,6 +76,8 @@
     {#if category === 'account'}
       <div class="actions"><SlotBar slot="settings.account" /></div>
       <p class="note">Your password and sign-in token are stored by your operating system, never in settings or logs.</p>
+    {:else if category === 'library'}
+      <div class="actions"><SlotBar slot="settings.library" /></div>
     {:else if category === 'updates'}
       <p class="note">SplitSync {$app?.version ?? ''}{$app?.update?.available ? ' · an update is ready' : ' · up to date'}</p>
       <div class="actions"><SlotBar slot="settings.updates" /></div>

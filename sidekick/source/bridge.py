@@ -8,6 +8,7 @@ QWebChannel object the page talks to.
 import base64
 import json
 import threading
+from pathlib import Path
 
 from account import AccountError
 from library import APP_VERSION, GAMES
@@ -19,7 +20,7 @@ TERMINAL_COMMANDS = {
     'rooms', 'friends', 'friend-add', 'friend-email', 'friend-remove', 'friend-join', 'files', 'file-add',
     'file-rename', 'file-remove', 'file-export', 'file-send', 'transfers', 'file-accept', 'file-decline',
     'file-cancel', 'file-clear', 'mods', 'mod-install', 'mod-remove', 'send-logs', 'logout', 'account',
-    'saves', 'favorite', 'update',
+    'saves', 'favorite', 'update', 'scan-forget',
 }
 # Per-game commands: the UI passes the game first, Core selects it with `use` before running.
 GAME_SCOPED = {'play', 'host', 'join', 'backup', 'backups', 'restore', 'game-path', 'mods', 'mod-install',
@@ -33,15 +34,34 @@ import logs
 _log = logs.child('bridge')
 
 
+def scan_summary(report):
+    """(text, tone) for the toast after a scan."""
+    new = sum(not item['added'] for item in report['found'])
+    if new:
+        text, tone = f"Found {new} new game{'' if new == 1 else 's'}.", 'good'
+    elif report['found']:
+        text, tone = 'No new games. The ones found are already added.', 'info'
+    else:
+        text, tone = f"No known games in {report['checked']} game files. Zipped games are not read.", 'info'
+    if report['missing']:
+        text, tone = text + f" Folder not found: {report['missing'][0]}", 'warn'
+    if not report['complete']:
+        text, tone = text + ' Stopped early: choose a smaller folder.', 'warn'
+    return text, tone
+
+
 class Core:
     """Maps UI calls to Terminal commands and builds the state snapshot. `terminal_factory(report)` makes the Terminal."""
 
-    def __init__(self, library, terminal_factory, file_picker=None, window=None, emit=None):
+    def __init__(self, library, terminal_factory, file_picker=None, window=None, emit=None, folder_picker=None):
         self.library = library
         self.lines = []
         self.terminal = terminal_factory(self.report)
         self.file_picker = file_picker or (lambda: [])
         self.window = window or (lambda op: None)
+        self.folder_picker = folder_picker or (lambda: '')
+        self.scanning = False
+        self.installing = set()
         self.emit = emit or (lambda kind, payload: None)
         self.lock = threading.Lock()
         self.translucent = False      # set by the window once the OS has (or hasn't) given it a blur
@@ -80,6 +100,25 @@ class Core:
                 self.terminal.execute('file-add', [path])
                 added.append(path)
             return {'added': len(added)}
+        if command == 'scan-pick':
+            folder = self.folder_picker()
+            if folder:
+                self.library.add_scan_folder(folder)
+                self.start_scan()
+            return None
+        if command == 'scan':
+            self.start_scan()
+            return None
+        if command == 'scan-add':
+            game = args[0] if args else ''
+            self.terminal.add_found(game)
+            title = GAMES[game]['title']
+            if game == 'mario':
+                self.report(f'Added {title}.')
+            else:
+                self.report(f'Added {title}. Setting up its co-op build…')
+                self.start_build_install(game)
+            return None
         if command == 'login-password':
             if len(args) < 2:
                 raise ValueError('Enter your email and password.')
@@ -135,6 +174,63 @@ class Core:
             raise ValueError(f'Unknown command: {command}')
         self.terminal.execute(command, args)
         return None
+
+    # Scanning and downloading take a while, so they leave the UI thread and report back with events.
+    def start_scan(self):
+        if not self.library.scan_folders():
+            raise ValueError('Choose a games folder first.')
+        if self.scanning:
+            return
+        self.scanning = True
+        self.report('Scanning on this PC. Nothing is uploaded.')
+
+        def run():
+            try:
+                report = self.library.scan()
+                self.terminal.found_games = report['found']
+                text, tone = scan_summary(report)
+            except Exception as error:
+                _log.exception('folder scan failed')
+                text, tone = f'The scan did not finish: {error}', 'bad'
+            self.scanning = False
+            self.emit('notice', {'text': text, 'tone': tone})
+            self.emit('state', self.state())
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def start_build_install(self, game):
+        if game in self.installing:
+            return
+        self.installing.add(game)
+
+        def run():
+            try:
+                # Its own report: progress lines must not become another command's message.
+                outcome = self.terminal.install_coop_build(game, report=lambda *parts: None)
+                tone = {'failed': 'bad', 'installed': 'good', 'up-to-date': 'good'}.get(outcome['status'], 'info')
+                text = outcome['message']
+            except Exception as error:
+                _log.exception('co-op build install failed')
+                text, tone = f'Co-op build not installed: {error}', 'bad'
+            self.installing.discard(game)
+            self.emit('notice', {'text': text, 'tone': tone})
+            self.emit('state', self.state())
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def found(self):
+        """Scanned games that are not set up yet; 'needs' says why one cannot be added with a click."""
+        items = []
+        for item in self.terminal.found_games:
+            if item['added']:
+                continue
+            game = item['game']
+            entry = {'gameId': game, 'title': item['title'], 'system': SYSTEMS.get(game, 'SNES'),
+                     'path': item['path'], 'folder': str(Path(item['path']).parent)}
+            if game == 'mario' and not self.library.current('mario'):
+                entry['needs'] = 'Add your Super Mario World co-op build first.'
+            items.append(entry)
+        return items
 
     def start_browser_login(self):
         def show(code, url):
@@ -198,6 +294,8 @@ class Core:
             'games': games,
             'friends': friends,
             'rooms': [],
+            'found': self.found(),
+            'scanning': self.scanning,
             'transfers': transfers,
             'files': files,
             'saves': saves,
@@ -210,7 +308,7 @@ class Core:
                 'reduceMotion': bool(settings.get('reduced_motion', False)),
                 'transparency': settings.get('ui_transparency', 'auto'),
                 'autoUpdate': bool(settings.get('auto_updates', True)),
-                'folders': [],
+                'folders': lib.scan_folders(),
                 'theme': 'default',
             },
             'update': {'available': bool(policy.update_available), 'required': bool(policy.required),

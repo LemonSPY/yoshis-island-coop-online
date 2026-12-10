@@ -16,7 +16,7 @@ setting({ key: 'delay', label: 'Preferred input delay', category: 'online', cont
   default: 8, hint: '8 is recommended. The lobby may negotiate a different delay.', command: (v) => ['delay', [v]] });
 
 // Library
-setting({ key: 'folders', label: 'Auto-detect folders', category: 'library', control: { type: 'text' }, default: '', status: 'planned', needs: 'rom-scan' });
+setting({ key: 'folders', label: 'Games folders', category: 'library', control: { type: 'info' }, default: '' });
 
 // Saves and storage
 setting({ key: 'backup-keep', label: 'Backups kept per game', category: 'saves', control: { type: 'info' }, default: '40',

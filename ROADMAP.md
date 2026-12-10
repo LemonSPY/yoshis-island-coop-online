@@ -10,11 +10,11 @@ Recalculate the block below with `python tools/loopbot/roadmap.py update`; don't
 STATE: RUNNING
 BLOCKER_REASON:
 Active phase: 2. New UI becomes the real app
-Tasks: 8 / 30 done
-Velocity: 11.2 tasks/hour
-Phase ETA: ~32 min of loop time
-Release ETA: ~1.2 h of loop time (+8 blocked)
-Updated: 2026-12-10 02:12
+Tasks: 9 / 31 done
+Velocity: 10.4 tasks/hour
+Phase ETA: ~34 min of loop time
+Release ETA: ~1.3 h of loop time (+8 blocked)
+Updated: 2026-12-10 02:19
 
 ## Phase 1: Consolidate
 - [x] Push the new-UI restyle ✓pre
@@ -27,7 +27,8 @@ Updated: 2026-12-10 02:12
 - [x] Wire the new UI's sign-up screen to the site (issue #31 contract) ✓2026-12-10T02:01
 - [x] Wire the new UI's profile setup screen to the site (issue #31 contract) ✓2026-12-10T02:08
 - [x] Game folder scan: backend that matches known games by file hash, local only ✓2026-12-10T02:12
-- [ ] Game folder scan: show found games in My Games with Add / Review
+- [x] Game folder scan: show found games in My Games with Add / Review ✓2026-12-10T02:19
+- [ ] Game folder scan: use it in the games-folder step of profile setup
 - [ ] Profile page in the new UI
 - [ ] Invites inbox in the new UI, behind a feature flag until the site has invites
 - [ ] Room lobby screen in the new UI, behind a feature flag where it needs the site

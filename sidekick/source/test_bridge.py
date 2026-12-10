@@ -20,6 +20,7 @@ class FakeTerminal:
                                          friend_name=lambda x: x)
         self.shelf = SimpleNamespace(entries=lambda: [])
         self.vault = SimpleNamespace(listing=lambda game: [])
+        self.found_games = []
 
     def execute(self, cmd, args=()):
         self.ran.append((cmd, list(args)))

@@ -61,7 +61,10 @@
   </div>
 
   <div class="found" aria-label="Found on this PC">
-    {#if found.length}
+    {#if $app?.scanning}
+      <span class="eyebrow">Scanning</span>
+      <span class="where">Checking file fingerprints on this PC. Nothing is uploaded.</span>
+    {:else if found.length}
       <span class="eyebrow">Found {found.length} new game{found.length === 1 ? '' : 's'}</span>
       <span class="where">in {found[0].folder} · checked on this PC, nothing uploaded</span>
     {:else}
@@ -69,8 +72,7 @@
       <span class="where">Scan a folder: SplitSync checks file fingerprints on this PC and uploads nothing.</span>
     {/if}
     <span class="grow"></span>
-    <SlotBar slot="games.found.primary" size="sm" />
-    <SlotBar slot="games.secondary" size="sm" />
+    <SlotBar slot={found.length ? 'games.found.primary' : 'games.secondary'} ctx={$app} size="sm" />
   </div>
 
   <div class="grid">
@@ -103,8 +105,9 @@
   .menu button:hover { background: var(--glass-hover); }
   .menu button.on { color: var(--mint); }
   .found { display: flex; align-items: center; gap: 14px; padding: 14px 0 22px; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .found .eyebrow { font-size: 13px; }
-  .where { color: var(--muted); }
+  .found .eyebrow { font-size: 13px; flex: none; white-space: nowrap; }
+  .found :global(.bar) { flex: none; flex-wrap: nowrap; }
+  .where { color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grow { flex: 1; }
   .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 26px 22px; margin-top: 22px; }
   .empty { color: var(--muted); grid-column: 1 / -1; margin: 0; }

@@ -41,6 +41,8 @@ export interface AppState {
   window?: { translucent: boolean };
   /** Games found by the folder scan that are not in the library yet (rom-scan). */
   found?: FoundGame[];
+  /** A folder scan is running. */
+  scanning?: boolean;
 }
 
-export interface FoundGame { path: string; folder: string; title: string; system: string; gameId?: string }
+export interface FoundGame { path: string; folder: string; title: string; system: string; gameId?: string; needs?: string }

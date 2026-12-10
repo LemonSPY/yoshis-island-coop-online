@@ -2,7 +2,10 @@
 import { action } from '../actions';
 import { place } from '../slots';
 import { command, navigate, openSheet, toast } from '../../shell/ui';
+import { app } from '../../shell/state';
+import { get } from 'svelte/store';
 import type { Game, Friend } from '../../bridge/types';
+import type { AppState, FoundGame } from '../../bridge/api';
 
 const ready = (g?: Game) => !!g && g.installed;
 
@@ -23,10 +26,21 @@ action({ id: 'mods', label: 'Mods', icon: 'puzzle', run: (g: Game) => openSheet(
 action({ id: 'backups', label: 'Back up now', icon: 'save', run: (g: Game) => command('backup', [g.id]) });
 action({ id: 'open-game', label: 'Open game page', icon: 'grid', run: (g: Game) => navigate('game', { gameId: g.id }) });
 action({ id: 'add-game', label: 'Add game', icon: 'plus', primary: true, run: () => openSheet('setup') });
-action({ id: 'scan', label: 'Scan my folders', icon: 'search', status: 'planned', needs: 'rom-scan',
-  run: () => toast('Scanning is coming soon.', 'info') });
-action({ id: 'add-found', label: 'Add all', icon: 'plus', primary: true, status: 'planned', needs: 'rom-scan',
-  run: () => toast('Found-game import is coming soon.', 'info') });
+action({ id: 'scan', label: 'Scan my folders', icon: 'search',
+  enabled: (s?: AppState) => !s?.scanning, reason: () => 'Scanning now',
+  run: () => command(get(app)?.settings.folders.length ? 'scan' : 'scan-pick', []) });
+action({ id: 'scan-pick', label: 'Add a folder', icon: 'folder', primary: true,
+  enabled: (s?: AppState) => !s?.scanning, reason: () => 'Scanning now',
+  run: () => command('scan-pick', []) });
+action({ id: 'add-found', label: 'Add all', icon: 'plus', primary: true,
+  enabled: (s?: AppState) => !!s?.found?.some((f) => !f.needs), reason: () => 'Open Review to see what is missing',
+  run: async () => { for (const f of get(app)?.found ?? []) if (!f.needs) await command('scan-add', [f.gameId]); } });
+action({ id: 'review-found', label: 'Review', icon: 'eye', run: () => openSheet('found') });
+action({ id: 'scan-folders', label: 'Folders', icon: 'folder', run: () => openSheet('found') });
+action({ id: 'found-add', label: 'Add', icon: 'plus', primary: true, run: (f: FoundGame) => command('scan-add', [f.gameId]) });
+action({ id: 'found-setup', label: 'Game setup', icon: 'wrench',
+  run: (f: FoundGame) => openSheet('setup', get(app)?.games.find((g) => g.id === f.gameId)) });
+action({ id: 'folder-forget', label: 'Remove', icon: 'x', tone: 'danger', run: (folder: string) => command('scan-forget', [folder]) });
 action({ id: 'cover-art', label: 'Covers and metadata', icon: 'image', status: 'planned', needs: 'metadata',
   run: () => toast('Covers arrive with metadata.', 'info') });
 
@@ -69,8 +83,14 @@ place('backups', 'game.more');
 place('open-game', 'game.card.hover');
 place('add-game', 'games.primary', 'palette');
 place('open-game', 'home.hero');
-place('scan', 'games.secondary');
+place('scan', 'games.secondary', 'found.footer');
+place('scan-folders', 'games.secondary', 'settings.library');
 place('add-found', 'games.found.primary');
+place('review-found', 'games.found.primary');
+place('scan-pick', 'found.footer');
+place('found-add', 'found.row');
+place('found-setup', 'found.row.setup');
+place('folder-forget', 'folder.row');
 place('cover-art', 'game.more');
 
 place('friend-join', 'friend.primary', 'friend.row');

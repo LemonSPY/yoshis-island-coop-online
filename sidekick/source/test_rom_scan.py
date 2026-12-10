@@ -1,10 +1,12 @@
 """Folder scan on throwaway files with made-up fingerprints (no real ROM needed)."""
 import hashlib
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
+import bridge
 import library
 import logs
 import main
@@ -102,6 +104,46 @@ class ScanTest(unittest.TestCase):
             terminal.execute('scan-forget', [str(self.games)])
             self.assertEqual(lib.scan_folders(), [])
         self.assertEqual((self.games/'mine.sfc').read_bytes(), YOSHI)
+
+    def test_new_ui_scans_a_picked_folder_and_adds_what_it_found(self):
+        self.write('mine.sfc', YOSHI)
+        self.write('mario.sfc', MARIO)
+        data = self.root/'data'
+        events, done = [], threading.Semaphore(0)
+
+        def emit(kind, payload):
+            events.append((kind, payload))
+            if kind == 'state':
+                done.release()
+
+        def install(game=None, report=None):
+            return {'status': 'installed', 'message': 'Build ready.'}
+
+        with mock.patch.object(library.profile_store, 'load_profiles', return_value=PROFILES), \
+                mock.patch.dict(library.GAMES['yoshi'], rom_hash=hashlib.sha256(YOSHI).hexdigest()), \
+                mock.patch.object(main, 'fetch_policy', return_value=None):
+            lib = library.Library(data)
+            core = bridge.Core(lib, lambda report: main.Terminal(lib, report), emit=emit,
+                               folder_picker=lambda: str(self.games))
+            self.addCleanup(logs.close, data)
+            self.addCleanup(core.terminal.pool.shutdown)
+            self.assertFalse(core.call('scan')['ok'])                  # no folder chosen yet
+            self.assertTrue(core.call('scan-pick')['ok'])
+            self.assertTrue(done.acquire(timeout=10))
+            state = core.state()
+            self.assertEqual(state['settings']['folders'], [str(self.games)])
+            self.assertEqual([f['gameId'] for f in state['found']], ['yoshi', 'mario'])
+            self.assertIn('co-op build', state['found'][1]['needs'])   # Mario's ROM goes inside a build
+            self.assertEqual(events[0], ('notice', {'text': 'Found 2 new games.', 'tone': 'good'}))
+            self.assertFalse(core.call('scan-add', ['mario'])['ok'])
+            with mock.patch.object(core.terminal, 'install_coop_build', install):
+                self.assertTrue(core.call('scan-add', ['yoshi'])['ok'])
+                self.assertTrue(done.acquire(timeout=10))
+            self.assertEqual(events[-2], ('notice', {'text': 'Build ready.', 'tone': 'good'}))
+            self.assertEqual(lib.rom('yoshi').read_bytes(), YOSHI)
+            self.assertEqual([f['gameId'] for f in core.state()['found']], ['mario'])
+            self.assertTrue(core.call('scan-forget', [str(self.games)])['ok'])
+            self.assertEqual(core.state()['found'], [])
 
 
 if __name__ == '__main__':
