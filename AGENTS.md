@@ -54,6 +54,7 @@ SplitSync is a portable launcher and service for supported co-op game conversion
 - A shared save has one authoritative revision; accept a write only against the expected revision. Surface conflicts and never silently discard a player's progress.
 - Keep solo play working when co-op is unavailable. Do not make one game title's special cases global defaults.
 - Use original launcher and site artwork. Game sprites require a title-specific asset/rights check and era-consistent design.
+- Every game in the library shows real metadata: cover, hero, logo, rating, age rating and system badge, identified by file hash and fetched at runtime from the providers in [docs/gui.md](docs/gui.md#5b-game-art-and-metadata-every-game-gets-real-covers-ratings-and-a-system-badge). Adding an emulator or system includes its provider ids, plus a new provider if the existing ones don't cover it. Third-party art is never committed, bundled or uploaded.
 - Do not rewrite the two-player ports for launcher or site changes. Any game-port change requires its own scoped verification.
 
 ## Definition of done

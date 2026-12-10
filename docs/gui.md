@@ -149,6 +149,14 @@ Anything marked **[needs backend]** ships in the GUI as a hidden or "Coming soon
 
 ## 5. Architecture: declare once, place anywhere
 
+> **Decision (2026-12-10): the UI is web-based**, rendered in a Qt WebEngine view inside the existing Python app.
+> The Python backend, installers and self-updater stay. The UI talks to Python only through one bridge
+> interface (`api.*` calls + events). That interface has two implementations: **desktop** (the real backend) and
+> **demo** (mock data) for a live demo on the site. Themes are token files (CSS variables). The registry below is
+> written in TypeScript with the same names. The Python layout shown is the original plan and is kept as the
+> folder map: `ui/` becomes a web project (`ui/src/{kit,pages,sheets,registry,theme,motion}`), and Python keeps
+> `bridge.py`.
+
 ```
 sidekick/source/
   ui/
@@ -209,6 +217,63 @@ Adding a Home row or a whole page is one line plus a data source. Pages never co
 - Per-game accent is optional and only tints focus rings and selection, never the primary button.
 
 ---
+
+## 5b. Game art and metadata: every game gets real covers, ratings and a system badge
+
+**Current state:** there is no real game art yet. Mockups use the original `island-gateway.png` as a stand-in.
+
+### What each game shows, and where it is used
+
+| Field | Used on | Shape |
+| --- | --- | --- |
+| `cover` (box art, portrait) | My Games grid, search, palette | 3:4 |
+| `hero` (wide background art) | Game page, Home hero | 16:9, fades into glass |
+| `logo` (transparent title logo) | Game page title (falls back to text) | wide PNG |
+| `icon` | sidebar *Online now*, toasts, taskbar | square |
+| `screenshots` | game page ⋯ → About | 4:3 / 16:9 |
+| `rating` (critic/community score) + `age_rating` (ESRB/PEGI) | game page facts, card hover | text |
+| `system` badge (console/platform) | every card corner, filters, game page | small glyph + name |
+| `title`, `year`, `developer`, `genre`, `players`, `region` | game page, filters, sort | text |
+
+### Where it comes from (fetched on the player's PC, never shipped)
+
+1. **Identify the game exactly:** hash the player's file (CRC32/SHA-1) and match it against No-Intro/Redump DAT
+   data. The result is the canonical title and region, with no guessing from file names. Unmatched files ask the
+   player to pick the title.
+2. **Ask providers in priority order, field by field.** First good result wins, and every result is cached:
+   - **libretro-thumbnails**: box art, title screen and snaps by canonical name. Free, no key.
+   - **SteamGridDB**: covers, heroes, logos and icons in exactly the shapes above. API key.
+   - **IGDB**: ratings, age ratings, year, genres, developer, cover fallback. Key held by the **site as a proxy**,
+     so no secret ships in the client (a `for-web` request).
+   - **ScreenScraper**: retro-specific media and metadata. The player's own account (optional).
+   - **TheGamesDB**: fallback metadata and box art. API key via the site proxy.
+3. **The player's choice always wins:** custom cover/background (Game setup → Look, **[have]**) overrides any provider.
+4. **Never blank:** if every provider misses, generate a cover (title + system badge on a tinted glass gradient).
+
+### Storage and code
+- Cache: `<data>/metadata/<game-id>/` → `cover.webp`, `hero.webp`, `logo.png`, `icon.png`, `meta.json`
+  (each field records `source`, `source_id`, `fetched_at`). Refreshed at most weekly, and it works offline from cache.
+- `metadata/providers/*.py`: one file per source with the same interface: `match(game) → id`,
+  `fetch(id, fields) → {field: value}`. `metadata/systems.json`: one entry per emulated system (see the rule below).
+- The UI only reads `game.art.cover` etc. from state. It never knows which provider supplied it.
+
+### Rights and safety (AGENTS.md)
+- Box art, logos and ratings are third-party content. They are **downloaded at runtime to the player's PC for
+  their own library only**. Never commit them, bundle them in installers, upload them to our site, or use them in
+  the site demo (the demo uses original placeholder art).
+- System badges are **our own drawn glyphs + system name** by default. Official console logos are fetched at runtime
+  like other art, only if a provider supplies them, and are never bundled.
+- Respect each provider's terms, rate limits and attribution (credits listed under Settings → Help → About).
+
+### Rule: adding an emulator or system
+A new system is not done until its `systems.json` entry has:
+- an `id`, display name, manufacturer, year, and our badge glyph
+- a DAT source for hash identification
+- the platform id for **every** provider that knows it, so covers/heroes/logos/ratings resolve
+- at least one provider for `cover`, `hero` and `rating`. **If the existing providers don't cover the system,
+  add a new provider in the same change.**
+- a test with one known game hash that resolves to a title and a non-generated cover (disposable data, no ROM in
+  the repository: the test uses the hash only)
 
 ## 6. Motion (fast, purposeful, always skippable)
 
