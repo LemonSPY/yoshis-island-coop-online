@@ -11,7 +11,7 @@
 
 Before enabling an updater, run interrupted download, malicious/corrupt payload, insufficient disk, locked file, failed restart, incompatible lobby, and save-preservation tests on each supported OS.
 
-## Code patches (built in 0.3.0-preview.15)
+## Code patches (code in 0.3.0-preview.15; switched on by the first full release with a patch key)
 
 A code patch ships only the launcher's own Python modules and data files (a few hundred KB) to
 installed builds, so small fixes don't need new installers. Full releases are still needed for

@@ -210,7 +210,7 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
 
 - **Code patches** (`docs/updates.md`): built and tested on a Linux packaged build. Waits on the user
   running `tools/patch_key.py`, storing the private key as the `SPLITSYNC_PATCH_KEY` secret and giving
-  Claude the public key for `bootstrap.PUBLIC_KEY`. Then ship it in a full release (preview.15), and
+  Claude the public key for `bootstrap.PUBLIC_KEY`. Then ship it in the next full release after preview.15, and
   publish a first small patch to check Windows and macOS.
 - **Sending files to friends**: peer to peer is built and passes a two-router NAT test (`test_nat.py`).
   It waits on the web agent's `/api/client/mailbox` (#24). Then test on two real home networks
