@@ -3337,6 +3337,11 @@ def run_with_splash(app, library):
     return app.exec()
 
 
+def files_rules_ok():
+    import files
+    return files.RULES_PATH.is_file() and '.sfc' in files.rules()['extensions']
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=DATA_DIR)
@@ -3363,6 +3368,9 @@ def main():
                         app.processEvents()
                     if window.art.isNull() or window.grab().isNull():
                         raise SystemExit('smoke test: rendering failed')
+                    import p2p
+                    if not p2p.available() or not files_rules_ok():
+                        raise SystemExit('smoke test: file sharing library or file-rules.json missing')
                     print(f'Sidekick {APP_VERSION} smoke test passed', flush=True)
                     window.controller.pool.shutdown(cancel_futures=True)
                     app.exit(0)

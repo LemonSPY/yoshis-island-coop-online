@@ -36,6 +36,15 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"
 [InstallDelete]
 ; Upgrades replace the bundled runtime cleanly. User data lives in %LOCALAPPDATA%\Sidekick and is untouched.
 Type: filesandordirs; Name: "{app}\_internal"
+; Leftovers of the pre-installer launcher (0.2.x), which updated itself in place.
+Type: files; Name: "{app}\Sidekick.previous.exe"
+Type: files; Name: "{app}\client-update-error.txt"
+Type: filesandordirs; Name: "{app}\.client-updates"
+
+[Registry]
+; The 0.2.x launcher registered its own "Sidekick" uninstall entry pointing at this folder.
+; This installer's entry replaces it; drop the stale one so Windows lists SplitSync once.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sidekick"; Flags: deletekey dontcreatekey noerror
 
 [Files]
 Source: "..\..\dist\Sidekick\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
