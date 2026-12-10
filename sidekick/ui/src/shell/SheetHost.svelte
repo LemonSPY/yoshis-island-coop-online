@@ -8,6 +8,9 @@
 {#if $sheet && sheets[$sheet.name]}
   {@const Body = sheets[$sheet.name]}
   <Sheet title={sheetTitle($sheet.name, $sheet.ctx)} width={sheetWidth($sheet.name)} onClose={closeSheet}>
-    <svelte:component this={Body} ctx={$sheet.ctx} />
+    <!-- Keyed on the sheet state: opening a sheet again (even the same one) starts fresh with the new ctx. -->
+    {#key $sheet}
+      <svelte:component this={Body} ctx={$sheet.ctx} />
+    {/key}
   </Sheet>
 {/if}

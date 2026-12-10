@@ -5,10 +5,11 @@
   import SlotBar from '../../kit/SlotBar.svelte';
   import Badge from '../../kit/Badge.svelte';
   import type { Game } from '../../bridge/types';
+  import { untrack } from 'svelte';
 
   let { ctx }: { ctx?: Game } = $props();
   let path = $state('');
-  let target = $state<string>(ctx?.id ?? '');
+  let target = $state<string>(untrack(() => ctx?.id ?? ''));   // initial pick; the sheet remounts per open
   const games = $derived($app?.games ?? []);
   const c = $derived({ game: games.find((g) => g.id === target), path });
 </script>

@@ -60,6 +60,5 @@
   .options div { display: flex; justify-content: space-between; padding: var(--space-3) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-caption); }
   .options span { color: var(--muted); }
   .soon { color: var(--faint); font-weight: 600; }
-  .row { display: flex; }
   footer { display: flex; justify-content: flex-start; padding-top: var(--space-4); border-top: 1px solid var(--line); }
 </style>

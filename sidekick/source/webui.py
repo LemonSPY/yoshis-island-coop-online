@@ -18,9 +18,23 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget, QVBoxLayout
 
 from bridge import Core, WebBridge
+from paths import resource
 
 SCHEME = b'splitsync'
-DIST = Path(__file__).resolve().parent / 'ui' / 'dist'
+# sidekick/ui/dist from source; <bundle>/ui/dist in a packaged build (paths.resource; a code patch's copy wins).
+DIST = resource('ui/dist').resolve()
+
+
+class MissingUI(RuntimeError):
+    pass
+
+
+def check_dist(dist: Path = DIST) -> Path:
+    """The built UI must exist before the window opens; say how to build it instead of showing a blank window."""
+    if not (dist / 'index.html').is_file():
+        raise MissingUI(f'The new UI is not built ({dist / "index.html"} is missing). '
+                        'Run `npm ci && npm run build` in sidekick/ui, or start without --new-ui.')
+    return dist
 
 
 class DistHandler(QWebEngineUrlSchemeHandler):
@@ -35,6 +49,9 @@ class DistHandler(QWebEngineUrlSchemeHandler):
         file = (DIST / path).resolve()
         if not file.is_file() or not file.is_relative_to(DIST):
             file = DIST / 'index.html'
+        if not file.is_file():          # never raise inside the scheme handler: the page would just stay blank
+            job.fail(QWebEngineUrlRequestJob.Error.UrlNotFound)
+            return
         mime = mimetypes.guess_type(file.name)[0] or 'application/octet-stream'
         buffer = QBuffer(self)
         buffer.setData(QByteArray(file.read_bytes()))
@@ -108,9 +125,8 @@ class Window(QWidget):
         self.view.load(QUrl(dev_url) if dev_url else QUrl(f'{SCHEME.decode()}://app/index.html'))
 
     def _after_load(self, ok: bool):
-        opaque = not (self.acrylic and windows11_backdrop(self, True))
-        if opaque:
-            self.view.page().runJavaScript("document.documentElement.dataset.transparency='off'")
+        self.core.translucent = self.acrylic and windows11_backdrop(self, True)
+        self.bridge._emit('state', self.core.state())     # the UI switches to its opaque theme when False
 
     def window_op(self, op: str):
         if op == 'minimize':
@@ -130,6 +146,12 @@ def pick_game_files() -> list[str]:
 
 def main(library, dev_url: str = '') -> int:
     from main import Terminal, library_lock
+    if not dev_url:
+        try:
+            check_dist()
+        except MissingUI as error:
+            print(error, file=sys.stderr)
+            return 1
     register_scheme()
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName('SplitSync')

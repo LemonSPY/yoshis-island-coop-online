@@ -6,7 +6,8 @@ export interface Route { page: string; gameId?: string; tab?: string }
 export interface SheetState { name: string; ctx?: any }
 export interface Toast { id: number; text: string; tone: 'info' | 'good' | 'warn' | 'bad'; action?: { label: string; run: () => void } }
 
-export const route = writable<Route>({ page: 'home' });
+// Every start goes through the intro, which checks the stored sign-in and routes to Home or Sign in.
+export const route = writable<Route>({ page: 'intro' });
 export const sheet = writable<SheetState | null>(null);
 export const toasts = writable<Toast[]>([]);
 export const app = writable<AppState | null>(null);

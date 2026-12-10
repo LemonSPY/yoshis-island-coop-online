@@ -105,6 +105,7 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(all(g['status'] == 'setup' and not g['installed'] for g in state['games']))
         self.assertEqual(state['friends'][0]['presence'], 'offline')   # no presence backend yet
         self.assertIsNone(state['account'])
+        self.assertEqual(state['window'], {'translucent': False})   # opaque until the window reports a blur
 
     def test_file_pick_adds_each_chosen_path(self):
         self.core.file_picker = lambda: ['/tmp/a.txt', '/tmp/b.txt']

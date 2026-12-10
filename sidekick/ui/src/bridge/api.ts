@@ -37,4 +37,6 @@ export interface AppState {
   settings: Settings;
   update: { available: boolean; required: boolean; latest: string | null };
   notices: Notice[];
+  /** Desktop only: whether the OS gave the window a real blur (else the UI uses its opaque theme). */
+  window?: { translucent: boolean };
 }

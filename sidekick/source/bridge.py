@@ -39,6 +39,7 @@ class Core:
         self.window = window or (lambda op: None)
         self.emit = emit or (lambda kind, payload: None)
         self.lock = threading.Lock()
+        self.translucent = False      # set by the window once the OS has (or hasn't) given it a blur
 
     def report(self, *parts):
         self.lines.append(' '.join(map(str, parts)))
@@ -180,6 +181,7 @@ class Core:
             'update': {'available': bool(policy.update_available), 'required': bool(policy.required),
                        'latest': policy.latest},
             'notices': [],
+            'window': {'translucent': self.translucent},
         }
 
 

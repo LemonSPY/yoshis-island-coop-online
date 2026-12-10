@@ -5,10 +5,12 @@
   import Button from '../../kit/Button.svelte';
   import Badge from '../../kit/Badge.svelte';
   import type { Friend, LibraryFile } from '../../bridge/types';
+  import { untrack } from 'svelte';
 
   let { ctx }: { ctx?: { friend?: Friend; file?: LibraryFile } } = $props();
-  let friendId = $state(ctx?.friend?.id ?? '');
-  let fileId = $state(ctx?.file?.id ?? '');
+  // Preselect from ctx once; SheetHost remounts the sheet whenever it is opened with a new ctx.
+  let friendId = $state(untrack(() => ctx?.friend?.id ?? ''));
+  let fileId = $state(untrack(() => ctx?.file?.id ?? ''));
   let busy = $state(false);
   const friends = $derived($app?.friends ?? []);
   const files = $derived($app?.files ?? []);

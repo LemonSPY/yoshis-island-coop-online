@@ -23,6 +23,7 @@
 <button
   class="btn {planned ? 'normal' : tone} {size}"
   class:planned
+  data-needs={planned && needs ? needs : undefined}
   disabled={isDisabled}
   title={tip}
   aria-label={label}

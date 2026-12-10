@@ -28,6 +28,7 @@
     const result = await command('login-password', [email.trim(), password], true);
     busy = false;
     if (result.ok) {
+      await refresh();             // the sign-in gate in App.svelte needs the signed-in state before Home
       toast('Welcome back.', 'good');
       navigate('home');
     } else {

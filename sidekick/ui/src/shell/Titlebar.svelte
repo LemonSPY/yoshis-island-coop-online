@@ -4,7 +4,10 @@
   const win = (op: string) => () => void api.call('window', [op]);
 </script>
 
+<!-- Mouse-only drag strip; the window buttons inside are real, focusable buttons. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="bar" on:mousedown={(e) => { if (e.button === 0 && e.detail === 1) void api.call('window', ['drag']); }}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="ctl" on:mousedown|stopPropagation>
     <button aria-label="Minimize" on:click={win('minimize')}>
       <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg>

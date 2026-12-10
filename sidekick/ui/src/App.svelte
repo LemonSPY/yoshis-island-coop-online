@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import Shell from './shell/Shell.svelte';
   import { api, on } from './bridge';
-  import { app } from './shell/state';
+  import { app, route } from './shell/state';
   import { toast, navigate, openSheet } from './shell/ui';
   import './registry';
 
@@ -32,7 +32,12 @@
   });
   $: if (api.mode === 'demo') document.documentElement.dataset.demo = 'true';
   $: document.documentElement.dataset.reduceMotion = String(!!$app?.settings?.reduceMotion);
-  $: document.documentElement.dataset.transparency = ($app?.settings?.transparency ?? '').toLowerCase() === 'off' ? 'off' : 'auto';
+  // Opaque when the player turned transparency off, or when the desktop window got no OS blur (backend says so).
+  $: document.documentElement.dataset.transparency =
+    ($app?.settings?.transparency ?? '').toLowerCase() === 'off' || (api.mode === 'desktop' && !$app?.window?.translucent) ? 'off' : 'auto';
+
+  // Sign-in is required (offline policy in SPLITSYNC_BACKLOG.md): signed out always lands on Sign in, e.g. after Sign out.
+  $: if ($app && !$app.account?.signedIn && !['intro', 'auth'].includes($route.page)) navigate('auth');
 </script>
 
 <Shell />
