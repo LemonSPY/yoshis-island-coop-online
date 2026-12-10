@@ -1,4 +1,4 @@
-name: Release Sidekick
+name: Release SplitSync
 # Push a tag named sidekick-v<APP_VERSION> to build every platform and publish a
 # pre-release. Run manually to build the installers as workflow artifacts only.
 on:
@@ -29,7 +29,7 @@ jobs:
       - name: Smoke test
         shell: bash
         env: {QT_QPA_PLATFORM: offscreen}
-        run: ./dist/Sidekick/Sidekick.exe --smoke-test --data "$RUNNER_TEMP/smoke" | tee smoke.txt && grep -q 'smoke test passed' smoke.txt
+        run: ./dist/SplitSync/SplitSync.exe --smoke-test --data "$RUNNER_TEMP/smoke" | tee smoke.txt && grep -q 'smoke test passed' smoke.txt
       - name: Build installer
         shell: pwsh
         run: |
@@ -37,7 +37,9 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc packaging\windows\sidekick.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Compress-Archive -Path dist\Sidekick -DestinationPath "dist\Sidekick-$env:VERSION-windows-x64-portable.zip"
+          Compress-Archive -Path dist\SplitSync -DestinationPath "dist\SplitSync-$env:VERSION-windows-x64-portable.zip"
+          # Launchers before 0.3.0-preview.14 download the old installer name.
+          Copy-Item "dist\SplitSync-Setup-$env:VERSION-windows-x64.exe" "dist\Sidekick-Setup-$env:VERSION-windows-x64.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -61,7 +63,7 @@ jobs:
       - run: pyinstaller packaging/sidekick.spec --noconfirm --distpath dist --workpath build
       - name: Smoke test
         env: {QT_QPA_PLATFORM: offscreen}
-        run: ./dist/Sidekick.app/Contents/MacOS/Sidekick --smoke-test --data "$RUNNER_TEMP/smoke" | tee smoke.txt && grep -q 'smoke test passed' smoke.txt
+        run: ./dist/SplitSync.app/Contents/MacOS/SplitSync --smoke-test --data "$RUNNER_TEMP/smoke" | tee smoke.txt && grep -q 'smoke test passed' smoke.txt
       - run: bash packaging/macos/build_dmg.sh "$VERSION"
       - uses: actions/upload-artifact@v4
         with: {name: 'macos-${{ matrix.runner }}', path: dist/*.dmg}
@@ -89,7 +91,7 @@ jobs:
       - name: Smoke test
         shell: bash
         env: {QT_QPA_PLATFORM: offscreen}
-        run: ./dist/Sidekick/Sidekick --smoke-test --data /tmp/smoke | tee smoke.txt && grep -q 'smoke test passed' smoke.txt
+        run: ./dist/SplitSync/SplitSync --smoke-test --data /tmp/smoke | tee smoke.txt && grep -q 'smoke test passed' smoke.txt
       - shell: bash
         run: bash packaging/linux/build_appimage.sh "$VERSION"
       - uses: actions/upload-artifact@v4

@@ -160,10 +160,23 @@ def packaged():
 def asset_name(version):
     arch = platform.machine().lower()
     if os.name == 'nt':
-        return f'Sidekick-Setup-{version}-windows-x64.exe'
+        return f'SplitSync-Setup-{version}-windows-x64.exe'
     if sys.platform == 'darwin':
-        return f"Sidekick-{version}-macos-{'arm64' if arch in ('arm64', 'aarch64') else arch}.dmg"
-    return f"Sidekick-{version}-linux-{'x86_64' if arch in ('x86_64', 'amd64') else arch}.AppImage"
+        return f"SplitSync-{version}-macos-{'arm64' if arch in ('arm64', 'aarch64') else arch}.dmg"
+    return f"SplitSync-{version}-linux-{'x86_64' if arch in ('x86_64', 'amd64') else arch}.AppImage"
+
+
+def prune_downloads(folder, keep):
+    """Delete earlier downloaded installers in `folder`; files for `keep` (including a partial) stay."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return
+    for item in folder.iterdir():
+        if item.is_file() and not item.name.startswith(keep):
+            try:
+                item.unlink()
+            except OSError:
+                pass
 
 
 def expected_digest(version, name, timeout=20):
@@ -223,21 +236,26 @@ def apply(installer):
                          creationflags=flags, close_fds=True)
         return
     if sys.platform == 'darwin':
-        bundle = Path(sys.executable).resolve().parents[2]     # …/Sidekick.app
+        # Installs before 0.3.0-preview.14 are called Sidekick.app; move them to SplitSync.app.
+        bundle = Path(sys.executable).resolve().parents[2]     # …/Sidekick.app or …/SplitSync.app
+        target = bundle.with_name('SplitSync.app')
+        b, t = shlex.quote(str(bundle)), shlex.quote(str(target))
         script = f"""
 set -u
 while kill -0 {os.getpid()} 2>/dev/null; do sleep 0.3; done
 mount=$(mktemp -d)
 hdiutil attach -nobrowse -quiet -mountpoint "$mount" {shlex.quote(str(installer))} || exit 1
-rm -rf {shlex.quote(str(bundle))}.new
-if ditto "$mount/Sidekick.app" {shlex.quote(str(bundle))}.new; then
-  mv {shlex.quote(str(bundle))} {shlex.quote(str(bundle))}.old &&
-  mv {shlex.quote(str(bundle))}.new {shlex.quote(str(bundle))} &&
-  rm -rf {shlex.quote(str(bundle))}.old ||
-  {{ rm -rf {shlex.quote(str(bundle))}.new; [ -d {shlex.quote(str(bundle))}.old ] && mv {shlex.quote(str(bundle))}.old {shlex.quote(str(bundle))}; }}
+rm -rf {t}.new
+if ditto "$mount/SplitSync.app" {t}.new; then
+  rm -rf {b}.old
+  if mv {b} {b}.old && rm -rf {t} && mv {t}.new {t}; then
+    rm -rf {b}.old
+  else
+    rm -rf {t}.new; [ -d {b}.old ] && mv {b}.old {b}
+  fi
 fi
 hdiutil detach -quiet "$mount"
-open {shlex.quote(str(bundle))}
+if [ -d {t} ]; then open {t}; else open {b}; fi
 """
         subprocess.Popen(['/bin/sh', '-c', script], start_new_session=True, close_fds=True)
         return

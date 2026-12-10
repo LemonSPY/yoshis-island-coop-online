@@ -1,4 +1,4 @@
-# PyInstaller spec for the packaged Sidekick launcher (all platforms).
+# PyInstaller spec for the packaged SplitSync launcher (all platforms).
 # Build: pyinstaller packaging/sidekick.spec --noconfirm
 import json
 import re
@@ -26,28 +26,29 @@ a = Analysis(
                    'cryptography.hazmat.primitives.asymmetric.x25519', 'cryptography.hazmat.primitives.kdf.hkdf',
                    'cryptography.hazmat.primitives.asymmetric.ed25519'],
     excludes=['tkinter', 'test_session', 'test_expansions', 'test_logbundle', 'test_whats_new', 'test_files', 'test_nat',
-              'test_patches'],
+              'test_patches', 'test_prune_downloads'],
 )
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
     exclude_binaries=True,
-    name='Sidekick',
+    name='SplitSync',
     console=False,
     upx=False,
     icon=str(ROOT/'packaging'/('icon.ico' if sys.platform == 'win32' else 'icon.png')),
 )
-coll = COLLECT(exe, a.binaries, a.datas, name='Sidekick', upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name='SplitSync', upx=False)
 
 if sys.platform == 'darwin':
     app = BUNDLE(
         coll,
-        name='Sidekick.app',
+        name='SplitSync.app',
         icon=str(ROOT/'packaging'/'icon.png'),
         bundle_identifier='io.github.lemonspy.sidekick',
         version=NUMERIC,
         info_plist={
-            'CFBundleDisplayName': 'Sidekick',
+            'CFBundleDisplayName': 'SplitSync',
+            'CFBundleName': 'SplitSync',
             'CFBundleShortVersionString': NUMERIC,
             'CFBundleVersion': VERSION,
             'NSHighResolutionCapable': True,
