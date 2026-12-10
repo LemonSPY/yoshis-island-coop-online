@@ -1,0 +1,59 @@
+<script lang="ts">
+  // Renders a registry slot: one primary, up to 3 inline, the rest in ⋯. Pages use this instead of building buttons.
+  import { resolve, type ResolvedSlot } from '../registry';
+  import Button from './Button.svelte';
+  import IconButton from './IconButton.svelte';
+  import type { ActionDef } from '../registry/types';
+  export let slot: string;
+  export let ctx: unknown = undefined;
+  export let size: 'md' | 'sm' = 'md';
+  export let align: 'start' | 'end' = 'start';
+  let open = false;
+
+  $: r = resolve(slot) as ResolvedSlot;
+  $: inline = [r.primary, ...r.inline].filter(Boolean) as ActionDef[];
+
+  function state(def: ActionDef) {
+    const planned = def.status === 'planned';
+    const enabled = planned ? false : (def.enabled ? def.enabled(ctx) : true);
+    return { planned, enabled, reason: !enabled && def.reason ? def.reason(ctx) : '' };
+  }
+  function go(def: ActionDef) { open = false; void def.run(ctx); }
+</script>
+
+<div class="bar" class:end={align === 'end'}>
+  {#each inline as def (def.id)}
+    {@const s = state(def)}
+    <Button label={def.label} icon={def.icon} tone={def.primary ? 'primary' : (def.tone ?? 'normal')}
+      status={s.planned ? 'planned' : 'live'} disabled={!s.enabled} reason={s.reason} {size}
+      onClick={() => go(def)} />
+  {/each}
+  {#if r.more.length}
+    <div class="more">
+      <IconButton icon="more" label="More" active={open} onClick={() => (open = !open)} />
+      {#if open}
+        <ul class="menu" role="menu" on:mouseleave={() => (open = false)}>
+          {#each r.more as def (def.id)}
+            {@const s = state(def)}
+            <li><button role="menuitem" class:danger={def.tone === 'danger'} disabled={!s.enabled} title={s.reason}
+              on:click={() => go(def)}>{s.planned ? `${def.label} · Coming soon` : def.label}</button></li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+  .bar.end { justify-content: flex-end; }
+  .more { position: relative; }
+  .menu { position: absolute; right: 0; top: 40px; z-index: 30; min-width: 200px; margin: 0; padding: 6px; list-style: none;
+    background: var(--glass-sheet); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: 0 16px 40px rgba(0,0,0,.45);
+    backdrop-filter: blur(20px); }
+  .menu button { width: 100%; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: var(--fs-caption);
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .menu button:hover:not(:disabled) { background: var(--glass-hover); }
+  .menu button:disabled { opacity: .4; cursor: default; }
+  .menu button.danger { color: var(--coral); }
+</style>

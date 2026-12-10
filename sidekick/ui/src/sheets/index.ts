@@ -1,0 +1,28 @@
+// Sheet registry: every right-hand sheet, by name. Add a sheet = one file + one line here.
+import type { Component } from 'svelte';
+import Host from './host/Host.svelte';
+import Join from './join/Join.svelte';
+import Controls from './controls/Controls.svelte';
+import Settings from './settings/Settings.svelte';
+import GameSetup from './setup/GameSetup.svelte';
+import SendFile from './send-file/SendFile.svelte';
+import Mods from './mods/Mods.svelte';
+
+export const sheets: Record<string, Component<any>> = {
+  host: Host, join: Join, controls: Controls, settings: Settings, setup: GameSetup, 'send-file': SendFile, mods: Mods,
+};
+
+const titles: Record<string, string | ((ctx: any) => string)> = {
+  host: (g) => `Host ${g?.title ?? 'co-op'}`,
+  join: 'Join a friend',
+  controls: (g) => `Controls · ${g?.title ?? ''}`,
+  settings: 'Settings',
+  setup: (g) => (g ? `Game setup · ${g.title}` : 'Add a game'),
+  'send-file': 'Send a file',
+  mods: (g) => `Mods · ${g?.title ?? ''}`,
+};
+
+export function sheetTitle(name: string, ctx: unknown): string {
+  const t = titles[name];
+  return typeof t === 'function' ? t(ctx) : t ?? name;
+}

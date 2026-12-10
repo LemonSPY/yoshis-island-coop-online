@@ -1,0 +1,84 @@
+/* All colors, type, spacing, radii and motion live here. Values mirror themes/default.json. */
+:root {
+  --glass-tint: rgba(12, 16, 26, 0.72);
+  --glass-sidebar: rgba(20, 28, 40, 0.62);
+  --glass-sheet: rgba(14, 19, 30, 0.88);
+  --glass-raised: rgba(255, 255, 255, 0.07);
+  --glass-hover: rgba(255, 255, 255, 0.11);
+  --text: #f2f5f7;
+  --muted: #9aa6b2;
+  --faint: #5f6b78;
+  --mint: #7be0a0;
+  --mint-ink: #06241a;
+  --coral: #ff8a7a;
+  --amber: #f5c063;
+  --line: rgba(255, 255, 255, 0.08);
+  --backdrop: rgba(0, 0, 0, 0.35);
+
+  --radius-sm: 12px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-window: 16px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --gutter: 16px;
+
+  --font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --fs-caption: 12px;
+  --fs-body: 14px;
+  --fs-title: 18px;
+  --fs-display: 36px;
+  --lh: 1.45;
+
+  --dur-fast: 90ms;
+  --dur-ui: 180ms;
+  --dur-sheet: 240ms;
+  --dur-intro: 1400ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.3, 0.5, 1);
+
+  --focus-ring: 0 0 0 2px var(--mint);
+  --sidebar-w: 232px;
+  color-scheme: dark;
+}
+
+/* Dark is the only theme for now. Light/system variants will override these tokens here. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { color-scheme: dark; }
+}
+
+/* Opaque fallback when the OS gives no blur (Windows 10, Linux without KWin blur, reduce transparency). */
+:root[data-transparency="off"] {
+  --glass-tint: #0f1520;
+  --glass-sidebar: #151d2a;
+  --glass-sheet: #0c111b;
+}
+
+:root[data-reduce-motion="true"] {
+  --dur-fast: 0ms;
+  --dur-ui: 60ms;
+  --dur-sheet: 60ms;
+  --dur-intro: 300ms;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: var(--lh);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }

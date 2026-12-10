@@ -12,3 +12,5 @@ dist/
 
 # Code patch signing key (tools/patch_key.py). Never commit.
 splitsync-patch-key.txt
+node_modules/
+sidekick/ui/dist/

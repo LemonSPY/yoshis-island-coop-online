@@ -1,0 +1,40 @@
+{
+  "version": "0.3.0-preview.14",
+  "account": { "email": "player@example.com", "displayName": "Player", "username": "player", "avatar": "mint-spark", "signedIn": true },
+  "games": [
+    { "id": "island", "title": "Island Platformer", "system": "SNES", "mode": "coop", "status": "ready", "installed": true, "lastPlayed": "Played tonight", "art": { "cover": "", "hero": "" }, "rating": "4.6", "ageRating": "E", "controller": "Pad", "save": "Story 4-2" },
+    { "id": "plumber", "title": "Plumber World", "system": "SNES", "mode": "coop", "status": "ready", "installed": true, "lastPlayed": "Played Sunday", "art": { "cover": "", "hero": "" }, "rating": "4.8", "ageRating": "E", "controller": "Pad", "save": "World 3" },
+    { "id": "kart", "title": "Kart Classic", "system": "SNES", "mode": "coop", "status": "ready", "installed": true, "lastPlayed": "Never played", "newlyAdded": true, "art": { "cover": "", "hero": "" }, "rating": "4.1", "ageRating": "E", "controller": "Pad" },
+    { "id": "puzzle", "title": "Puzzle Towers", "system": "SNES", "mode": "coop", "status": "ready", "installed": true, "lastPlayed": "Never played", "newlyAdded": true, "art": { "cover": "", "hero": "" }, "rating": "3.9", "ageRating": "E", "controller": "Pad" },
+    { "id": "dungeon", "title": "Dungeon Quest", "system": "GBA", "mode": "solo", "status": "testing", "installed": true, "lastPlayed": "Last month", "art": { "cover": "", "hero": "" }, "rating": "4.0", "ageRating": "T", "controller": "Pad" },
+    { "id": "racing", "title": "Racing Circuit", "system": "SNES", "mode": "solo", "status": "setup", "installed": false, "lastPlayed": "", "art": { "cover": "", "hero": "" }, "controller": "Pad" },
+    { "id": "hunter", "title": "Space Hunter", "system": "Genesis", "mode": "solo", "status": "planned", "installed": false, "lastPlayed": "", "art": { "cover": "", "hero": "" } },
+    { "id": "castle", "title": "Castle Brawl", "system": "SNES", "mode": "solo", "status": "setup", "installed": false, "lastPlayed": "", "art": { "cover": "", "hero": "" }, "controller": "Pad" }
+  ],
+  "friends": [
+    { "id": "mia", "name": "Mia", "username": "mia", "presence": "hosting", "activity": "Hosting · Island Platformer", "avatar": "coral-moon", "sharesSave": true },
+    { "id": "jordan", "name": "Jordan", "username": "jordan", "presence": "online", "activity": "Browsing games", "avatar": "mint-spark", "sharesSave": true },
+    { "id": "riley", "name": "Riley", "username": "riley", "presence": "away", "activity": "Away", "avatar": "blue-wave" },
+    { "id": "sam", "name": "Sam", "username": "sam", "presence": "offline", "activity": "Offline", "avatar": "amber-sun" }
+  ],
+  "rooms": [
+    { "id": "r1", "name": "Sunday island", "game": "island", "host": "Mia", "players": 1, "status": "Waiting" }
+  ],
+  "transfers": [
+    { "id": "t1", "name": "level-notes.txt", "size": 4096, "direction": "in", "friend": "Jordan", "status": "Waiting for you", "done": 0 },
+    { "id": "t2", "name": "screens.zip", "size": 2400000, "direction": "out", "friend": "Riley", "status": "Sending", "done": 40 }
+  ],
+  "files": [
+    { "id": "f1", "name": "level-notes.txt", "size": 4096, "from": "Jordan", "added": "Today" },
+    { "id": "f2", "name": "screens.zip", "size": 2400000, "added": "Yesterday" }
+  ],
+  "saves": [
+    { "id": "s1", "game": "island", "when": "Today, 21:10", "note": "Story 4-2 · build 0.3.0", "kind": "local" },
+    { "id": "s2", "game": "island", "when": "Yesterday, 19:02", "note": "Story 4-1 · build 0.3.0", "kind": "documents" }
+  ],
+  "settings": { "delay": 8, "device": "Xbox controller", "volume": 80, "muted": false, "fps": false, "reduceMotion": false, "transparency": "auto", "autoUpdate": true, "folders": ["D:\\Games\\Roms"], "theme": "default" },
+  "update": { "available": false, "required": false, "latest": "0.3.0-preview.14" },
+  "notices": [
+    { "id": "n1", "text": "Mia invited you to Sunday island", "tone": "info", "action": { "label": "Join", "command": "join", "args": ["Sunday island"] } }
+  ]
+}
