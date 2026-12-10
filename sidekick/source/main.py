@@ -36,6 +36,7 @@ favorite [yoshi/mario] | favorites | friends | friend-add "Name" "Room" ["email"
 friend-email "Name" "their SplitSync email"  (needed to send them files)
 files | file-add "path" | file-rename <id> "name" | file-remove <id> | file-export <id> ["folder"] | files-folder
 file-send <id> "Friend or email" | transfers | file-accept <id> | file-decline <id> | file-cancel <id> | file-clear <id>
+scan ["games folder"] | scan-add yoshi/mario | scan-forget "folder"  (finds your own games on this PC)
 delay 2-16 | fps on/off | motion on/off (reduce motion) | auto-update on/off | live-update on/off | settings
 login (opens your browser) | login-password [email] | logout | account (SplitSync account; required to play)
 whats-new | send-logs [file.zip] | mods | mod-install <id> | mod-remove <id>  (downloads for the selected game)
@@ -72,6 +73,7 @@ class Terminal:
         self.policy_check = self.pool.submit(fetch_policy, library.root)
         self.next_policy = time.monotonic() + POLICY_SECONDS
         self.account = Account(library)
+        self.found_games = []                          # last `scan`, for `scan-add`
         self.account_check = self.pool.submit(self.account.verify) if self.account.signed_in else None
         self.expansions = Expansions(library, self.account)
         self.catalog_check = self.pool.submit(self.expansions.refresh, True)
@@ -271,6 +273,21 @@ class Terminal:
         cmd, *args = parts
         return self.execute(cmd,args)
 
+    def scan_games(self):
+        if not self.library.scan_folders():
+            raise ValueError('Choose a games folder first: scan "folder"')
+        report = self.library.scan()
+        self.found_games = report['found']
+        for folder in report['missing']:
+            self.report(f'Folder not found: {folder}')
+        for item in report['found']:
+            state = 'already added' if item['added'] else f"add with: scan-add {item['game']}"
+            self.report(f"{item['title']}: {item['path']} ({state})")
+        if not report['complete']:
+            self.report('Stopped early: that folder is very large. Choose a smaller games folder.')
+        count = len(report['found'])
+        self.report(f"Found {count} known game{'' if count == 1 else 's'} in {report['checked']} game files.")
+
     def execute(self,cmd,args=()):
         self.log.info('command: %s (%d argument(s))', cmd, len(args))
         self.log.debug('command arguments: %r', list(args) if cmd != 'login-password' else '(hidden)')
@@ -410,6 +427,19 @@ class Terminal:
             self.idle()
             self.library.import_rom('yoshi', value)
             self.install_coop_build('yoshi')          # verified ROM: fetch the co-op build (never fails the import)
+        elif cmd == 'scan':
+            if value:
+                self.library.add_scan_folder(value)
+            self.scan_games()
+        elif cmd == 'scan-forget' and value:
+            self.library.forget_scan_folder(value)
+            self.report('Folder removed from the scan list. Your files were not touched.')
+        elif cmd == 'scan-add' and value:
+            item = next((i for i in self.found_games if i['game'] == value), None)
+            if not item:
+                raise ValueError('Run scan first; it has not found that game.')
+            # Same path as adding the file by hand, so it is verified again.
+            self._execute('mario-rom' if value == 'mario' else 'rom', [item['path']])
         elif cmd == 'install-build':
             if args and args[0] not in GAMES:
                 raise ValueError('Games: ' + ', '.join(GAMES))

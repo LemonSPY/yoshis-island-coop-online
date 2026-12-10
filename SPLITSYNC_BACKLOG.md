@@ -236,7 +236,7 @@ The new UI declares every item below with `status: 'planned'` and `needs: '<id>'
 | id | What | Where | Blocked on |
 | --- | --- | --- | --- |
 | `profile` | Display name, unique @username (availability check), avatar upload/crop | site + client | built in the new UI setup screen (no crop control) |
-| `rom-scan` | Auto-locate games: scan chosen folders, hash files, match known fingerprints, offer "Add all"; rescan on demand | `library.py` (new `scan`) | nothing, buildable now |
+| `rom-scan` | Auto-locate games: scan chosen folders, hash files, match known fingerprints, offer "Add all"; rescan on demand | `library.scan` / `rom_scan.py` | backend and terminal done; new UI screens next |
 | `metadata` | Covers, hero, logo, ratings, system badge from providers (docs/gui.md §5b) | new `metadata/` | provider keys via site proxy (`for-web`) |
 | `presence` | Online / in game / hosting status for friends | site + client | site API |
 | `friend-accounts` | Friends as accounts (add by @username/code, requests). Today friends are a local list with optional email | site + `main.py` | site API |

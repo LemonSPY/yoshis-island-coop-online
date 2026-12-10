@@ -32,7 +32,8 @@ target look). Nothing in this file is implemented yet. Each item is marked **[ha
    - **Your games folder**: pick folders and *Scan now* (shows found games popping in) → *Finish*.
    - **[have]** name, username check and avatar are saved to the account. Own pictures are cropped to a square from
      the middle by the site; there is no crop control. The picture is cached so it shows offline.
-   - **[planned]** the client folder scan.
+   - **[have]** the scan itself (`library.scan`, terminal `scan` / `scan-add` / `scan-forget`): SNES files in chosen
+     folders, matched by SHA-256, local only. Zipped games are not read. **[planned]** the screens for it.
 4. **Home** → **My Games** → game page → Host / Solo / Join (sections 3–4).
 5. Friends: list, requests, presence, and **send a file** (peer to peer, existing). Transfers live there too.
 

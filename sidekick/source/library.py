@@ -10,6 +10,9 @@ import sys
 import urllib.request
 import urllib.error
 import time
+import mario_setup
+import profiles as profile_store
+import rom_scan
 from update_core import Installer, EXE, atomic_json, download, read_json, safe_extract
 
 REPO = 'LemonSPY/yoshis-island-coop-online'
@@ -82,6 +85,33 @@ class Library:
         if GAMES[game]['rom_hash'] and hashlib.sha256(data).hexdigest() != GAMES[game]['rom_hash']:
             raise ValueError('Choose the USA 1.0 Yoshi’s Island ROM.')
         dest = self.rom(game); dest.parent.mkdir(parents=True, exist_ok=True); dest.write_bytes(data)
+
+    def scan_folders(self): return list(self.settings.get('scan_folders', []))
+    def add_scan_folder(self, folder):
+        path = Path(folder).expanduser().resolve()
+        if not path.is_dir(): raise ValueError('Choose a folder that exists.')
+        if str(path) not in self.scan_folders():
+            self.settings['scan_folders'] = self.scan_folders()+[str(path)]; self.save_settings()
+    def forget_scan_folder(self, folder):
+        gone = {str(folder), str(Path(folder).expanduser().resolve())}
+        kept = [f for f in self.scan_folders() if f not in gone]
+        if len(kept) == len(self.scan_folders()): raise ValueError('That folder is not in your list.')
+        self.settings['scan_folders'] = kept; self.save_settings()
+
+    def scan(self, progress=lambda count: None, cancelled=lambda: False):
+        """Known games in the chosen folders (rom_scan). 'added' marks the ones already set up here."""
+        profiles = profile_store.load_profiles()
+        # SplitSync's own copies are not "new games found".
+        report = rom_scan.scan(self.scan_folders(), profiles, [self.root], progress, cancelled)
+        for item in report['found']:
+            item['title'] = GAMES[item['game']]['title']
+            item['added'] = self.has_rom(item['game'], profiles[item['game']])
+        return report
+
+    def has_rom(self, game, profile):
+        if game != 'mario': return rom_scan.matches(self.rom(game), profile)
+        # Mario's ROM lives inside the player's co-op build.
+        return bool(self.current(game)) and rom_scan.matches(mario_setup.rom_path(self.executable(game).parent), profile)
 
     def import_legacy(self, legacy_root):
         legacy_root = Path(legacy_root)
