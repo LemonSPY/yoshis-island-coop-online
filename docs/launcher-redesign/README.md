@@ -1,8 +1,10 @@
-# Launcher redesign concept: clean glass, game first
+# Launcher redesign concept: translucent window, game first
 
-**Status:** design proposal, round 2. Nothing here is implemented. Friends, invites, presence, shared saves and
+**Status:** design proposal, round 3 (round 2 layout on a translucent window). Nothing here is implemented. Friends, invites, presence, shared saves and
 auto-detect need the site/API work in [site-and-api.md](../site-and-api.md) and the save contract in
 [saves.md](../saves.md) first. Game names are placeholders and all art is the original `island-gateway.png`.
+
+Mockups show the window over an abstract desktop wallpaper so the transparency is visible.
 
 Round 1 (`v1-boxed/`) put everything on screen at once in glass boxes. Feedback: too cluttered and too many boxes.
 This round keeps the clean look of the current launcher and fixes what was wrong with it: button placement,
@@ -19,8 +21,11 @@ menus that don't match each other, and no real home or library page.
 
 - **Art is the card.** Game covers and hero art carry the page. No bordered panels around content. Sections are
   separated by space and a heading, and a hairline only where a list needs it.
-- **Glass only where something floats:** the sidebar and slide-in sheets (Host, Join, Controls, Settings).
-  Everything else sits on the game's blurred art.
+- **The window itself is the glass.** The whole app is a translucent, blurred, dark-tinted window (acrylic) that
+  lets the desktop show through, like Windows 11 Mica/Acrylic or macOS vibrancy. Game art never fills the
+  background. It only appears on cover cards, the Home hero and the game page, where it fades out into the glass.
+- **Layers stay flat:** the sidebar is a slightly lighter tint of the same glass. Slide-in sheets (Host, Join,
+  Controls, Settings) are a denser tint on top. There are no other panels.
 - **One menu system.** A sidebar with four places (Home, My Games, Friends, Saves). Every secondary action
   opens the same right-hand sheet. There are no drawers, popups or tab rows that each look different.
 - **Same buttons, same places.** The primary action is always mint, always first, always bottom-left of the hero or
@@ -59,8 +64,14 @@ the settings carry over.
 ## Implementation notes
 
 - The sidebar replaces today's icon rail plus the bottom game switcher. The Library page replaces the selected-card row.
-- In Qt the backdrop is the existing blurred art scene. Sidebar and sheet glass can sample a pre-blurred copy of
-  it, so no live per-widget blur is needed.
+- **Translucency is native per OS, not drawn by Qt.** Use a frameless `Qt.WA_TranslucentBackground` window and ask
+  the OS for the blur. Windows 11: `DwmSetWindowAttribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW)` (acrylic)
+  or `DWMSBT_MAINWINDOW` (Mica, subtler). Windows 10: the undocumented `SetWindowCompositionAttribute` accent.
+  macOS: an `NSVisualEffectView` behind the Qt view. Linux: KWin's blur-behind where available. Then paint the dark
+  tint (about 60–75 % opacity) over it in Qt. Text contrast must hold at the lightest wallpaper.
+- **Fallback:** when the OS gives no blur (Windows 10 with transparency effects off, most Linux compositors,
+  Reduce transparency on macOS, or remote desktop), draw an opaque tint of the same color. Add a Settings toggle
+  **Window transparency: Auto / Off**.
 - Build order: sidebar + Home/My Games/game page on today's features → Host sheet on the current room flow →
   auto-detect → friends and invites (needs site API) → shared-save options (needs cloud saves).
 
@@ -72,4 +83,4 @@ the settings carry over.
 
 ## Regenerating
 
-From `source/`: `python v2.py` writes the HTML, then `node shoot2.js .. 2` renders the PNGs (requires Playwright).
+From `source/`: `python v3.py` writes the HTML, then `node shoot3.js .. 2` renders the PNGs (requires Playwright).

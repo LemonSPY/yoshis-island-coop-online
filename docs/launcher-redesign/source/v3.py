@@ -29,9 +29,9 @@ def side(active):
       <div class="me">{av("P", M, "")}<div><b>Player</b><small>MINT-4821</small></div><span class="gear">⚙</span></div></div>'''
 
 def page(name, active, body, css='', overlay=''):
-    html = f'''<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="v2.css"><style>{css}</style></head><body>
-<div class="bd"></div><div class="veil"></div>{side(active)}<div class="content">{body}</div>{overlay}</body></html>'''
-    (HERE / f'v2-{name}.html').write_text(html, encoding='utf-8')
+    html = f'''<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="v3.css"><style>{css}</style></head><body>
+<div class="wp"><i style="left:-120px;top:600px;width:520px;height:520px;background:#3ad6a0;opacity:.55"></i><i style="left:1380px;top:-160px;width:560px;height:560px;background:#4f86ff;opacity:.6"></i><i style="left:620px;top:780px;width:420px;height:420px;background:#ff7f8f;opacity:.55"></i><i style="left:1100px;top:420px;width:260px;height:260px;border:40px solid #ffd27a;opacity:.5"></i><i style="left:260px;top:80px;width:180px;height:180px;background:#b98cff;opacity:.5"></i></div><div class="win">{side(active)}<div class="content">{body}</div>{overlay}<div class="wc"><span>—</span><span>▢</span><span>✕</span></div></div></body></html>'''
+    (HERE / f'v3-{name}.html').write_text(html, encoding='utf-8')
 
 # ---------- 1. Home ----------
 home_css = '''
@@ -106,7 +106,7 @@ page('2-games', 'games', games, games_css)
 # ---------- 3 & 4. Game page and host sheet ----------
 game_css = '''
 .content{padding:0}
-.gh{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,11,13,.95) 0%,rgba(6,11,13,.6) 40%,rgba(6,11,13,.05) 75%),linear-gradient(0deg,rgba(6,11,13,.95) 0%,rgba(6,11,13,0) 45%),url(art.png) center/cover}
+.gh{position:absolute;left:0;top:0;right:0;height:78%;background:url(art.png) 70% 40%/cover;-webkit-mask-image:linear-gradient(180deg,#000 35%,transparent 100%),linear-gradient(90deg,transparent 0%,#000 45%);-webkit-mask-composite:source-in;mask-composite:intersect}
 .gi{position:absolute;left:56px;bottom:56px;width:640px}
 .back{position:absolute;left:44px;top:32px;font-size:13.5px;color:var(--muted);font-weight:600}
 .facts{display:flex;gap:26px;margin:18px 0 30px;font-size:13.5px;color:var(--muted)}
@@ -129,9 +129,9 @@ game = '''
 page('3-game', 'games', game, game_css)
 
 sheet_css = game_css + '''
-.dim{position:absolute;inset:0;background:rgba(4,8,10,.45);z-index:5}
+.dim{position:absolute;inset:0;background:rgba(4,8,10,.35);z-index:5}
 .sheet{position:absolute;z-index:6;right:0;top:0;bottom:0;width:470px;padding:34px 34px 30px;display:flex;flex-direction:column;
-  background:rgba(22,32,36,.62);backdrop-filter:blur(34px) saturate(170%);border-left:1px solid rgba(255,255,255,.12);box-shadow:-30px 0 80px rgba(0,0,0,.4)}
+  background:rgba(28,38,44,.72);backdrop-filter:blur(34px) saturate(170%);border-left:1px solid rgba(255,255,255,.12);box-shadow:-30px 0 80px rgba(0,0,0,.4)}
 .slots{display:flex;gap:14px;margin:22px 0 6px}
 .slot{flex:1;display:flex;align-items:center;gap:11px}
 .slot b{display:block;font-size:14px}.slot small{font-size:12px;color:var(--muted)}
