@@ -1,12 +1,35 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.14",
+    "latest": "0.3.0-preview.15",
     "minimum": "0.3.0-preview.1",
     "releases": [
       {
-        "version": "0.3.0-preview.14",
+        "version": "0.3.0-preview.15",
         "date": "2026-12-10",
+        "required": false,
+        "compatible_with": [
+          "0.3.0-preview.1",
+          "0.3.0-preview.2",
+          "0.3.0-preview.3",
+          "0.3.0-preview.4",
+          "0.3.0-preview.5",
+          "0.3.0-preview.6",
+          "0.3.0-preview.7",
+          "0.3.0-preview.8",
+          "0.3.0-preview.9",
+          "0.3.0-preview.10",
+          "0.3.0-preview.11",
+          "0.3.0-preview.12",
+          "0.3.0-preview.13",
+          "0.3.0-preview.14",
+          "0.3.0-preview.15"
+        ],
+        "summary": "Patch: a Files manager for any file from your PC, and sending files straight to friends in your lobby (no port forwarding; resumes after interruptions). Sending turns on once the SplitSync site adds its mailbox."
+      },
+      {
+        "version": "0.3.0-preview.14",
+        "date": "2026-12-09",
         "required": false,
         "compatible_with": [
           "0.3.0-preview.1",
@@ -24,7 +47,7 @@
           "0.3.0-preview.13",
           "0.3.0-preview.14"
         ],
-        "summary": "Patch: a Files manager for any file from your PC, and sending files straight to friends in your lobby (no port forwarding; resumes after interruptions). Sending turns on once the SplitSync site adds its mailbox."
+        "summary": "Patch: the app, installer and downloads are now called SplitSync."
       },
       {
         "version": "0.3.0-preview.13",
