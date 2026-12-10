@@ -4,6 +4,8 @@ import { on as subscribe } from './events';
 import fixture from '../demo/fixtures/state.json';
 
 const state = structuredClone(fixture) as unknown as AppState;
+// ?signedout shows the sign-in screens in the demo.
+if (new URLSearchParams(location.search).has('signedout')) state.account = null;
 
 export function createDemoApi(): Api {
   return {

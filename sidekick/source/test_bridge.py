@@ -74,7 +74,8 @@ class BridgeTests(unittest.TestCase):
 
     def test_terminal_errors_become_ui_errors(self):
         result = self.core.call('delay', ['99'])
-        self.assertEqual(result, {'ok': False, 'error': 'Choose between 2 and 16 delay frames.'})
+        self.assertEqual(result['error'], 'Choose between 2 and 16 delay frames.')
+        self.assertFalse(result['ok'])
 
     def test_success_message_is_the_last_report_line(self):
         result = self.core.call('version', [])
@@ -85,7 +86,8 @@ class BridgeTests(unittest.TestCase):
             raise AccountError('Wrong email or password.', 'credentials')
         self.term.account.login = refuse
         result = self.core.call('login-password', ['a@example.com', 'bad'])
-        self.assertEqual(result, {'ok': False, 'error': 'Wrong email or password.'})
+        self.assertEqual(result['error'], 'Wrong email or password.')
+        self.assertFalse(result['ok'])
 
     def test_window_commands_go_to_the_window_callback(self):
         self.core.call('window', ['minimize'])

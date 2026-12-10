@@ -7,6 +7,8 @@ export interface Result<T = unknown> {
   data?: T;
   /** Last line the backend reported on success (shown as a toast). */
   message?: string | null;
+  /** Every line the backend reported during the call (for multi-line output such as `mods`). */
+  lines?: string[];
   /** Human-readable reason shown in a toast when ok is false. */
   error?: string;
 }
@@ -21,7 +23,7 @@ export interface Api {
   on(kind: EventKind, handler: (payload: any) => void): () => void;
 }
 
-export type EventKind = 'state' | 'game_changed' | 'room_updated' | 'update_available' | 'save_changed' | 'progress' | 'notice';
+export type EventKind = 'state' | 'auth_code' | 'notice' | 'game_changed' | 'room_updated' | 'update_available' | 'save_changed' | 'progress';
 
 export interface AppState {
   version: string;

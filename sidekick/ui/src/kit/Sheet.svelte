@@ -7,6 +7,7 @@
   export let title: string;
   export let subtitle = '';
   export let onClose: () => void;
+  export let width = 440;
   onMount(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', key);
@@ -15,7 +16,7 @@
 </script>
 
 <div class="backdrop" transition:fade={{ duration: 180 }} on:click={onClose} aria-hidden="true"></div>
-<div class="sheet" role="dialog" aria-label={title} transition:fly={{ x: 80, duration: 240, easing: cubicOut }}>
+<div class="sheet" style="width:min({width}px, calc(100% - 24px))" role="dialog" aria-label={title} transition:fly={{ x: 80, duration: 240, easing: cubicOut }}>
   <header>
     <div>
       <h2>{title}</h2>
@@ -29,7 +30,7 @@
 
 <style>
   .backdrop { position: fixed; inset: 0; background: var(--backdrop); z-index: 40; }
-  .sheet { position: fixed; top: 12px; right: 12px; bottom: 12px; width: min(420px, calc(100% - 24px)); z-index: 41;
+  .sheet { position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 41;
     display: flex; flex-direction: column; background: var(--glass-sheet); border: 1px solid var(--line);
     border-radius: var(--radius-lg); backdrop-filter: blur(24px) saturate(1.2); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
   header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-6) var(--space-6) var(--space-3); }

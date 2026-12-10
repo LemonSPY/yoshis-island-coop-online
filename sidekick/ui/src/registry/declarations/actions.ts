@@ -68,6 +68,7 @@ place('mods', 'game.links', 'game.more');
 place('backups', 'game.more');
 place('open-game', 'game.card.hover');
 place('add-game', 'games.primary', 'palette');
+place('open-game', 'home.hero');
 place('scan', 'games.secondary');
 place('add-found', 'games.found.primary');
 place('cover-art', 'game.more');
@@ -91,3 +92,23 @@ place('settings', 'sidebar.footer', 'palette');
 place('send-logs', 'settings.help', 'palette');
 place('sign-out', 'settings.account');
 place('check-updates', 'settings.updates', 'palette');
+
+// --- Sheet and page actions that take a richer context --------------------------------------
+action({ id: 'host-start', label: 'Start co-op', icon: 'play', primary: true,
+  enabled: (c: any) => !!c?.room?.trim(), reason: () => 'Name the room first',
+  run: (c: any) => command('host', [c.game.id, c.room.trim()]) });
+action({ id: 'join-room', label: 'Join room', icon: 'users', primary: true,
+  enabled: (c: any) => !!c?.room?.trim(), reason: () => 'Type the room name',
+  run: (c: any) => command('join', [c.game.id, c.room.trim()]) });
+action({ id: 'game-path-save', label: 'Save game file', icon: 'check', primary: true,
+  enabled: (c: any) => !!c?.path?.trim(), reason: () => 'Paste the path to the game file',
+  run: (c: any) => command('game-path', [c.game.id, c.path.trim()]) });
+action({ id: 'mods-refresh', label: 'Refresh list', icon: 'refresh', run: (g: Game) => command('mods', [g.id]) });
+place('host-start', 'host.footer');
+place('join-room', 'join.footer');
+place('game-path-save', 'setup.footer');
+place('mods-refresh', 'mods.footer');
+place('backups', 'library.saves.primary');
+place('file-add', 'library.files.primary');
+place('friend-invite', 'host.invite');
+place('open-game', 'home.hero');

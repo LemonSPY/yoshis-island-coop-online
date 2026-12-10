@@ -9,16 +9,18 @@
   export let reason = '';
   export let size: 'md' | 'sm' = 'md';
   export let status: 'live' | 'planned' = 'live';
+  /** Backlog id a planned action waits on (SPLITSYNC_BACKLOG.md). Shown in the tooltip. */
+  export let needs = '';
   export let title = '';
   export let onClick: (() => void) | undefined = undefined;
 
   $: planned = status === 'planned';
   $: isDisabled = disabled || planned;
-  $: tip = planned ? 'Coming soon' : disabled ? reason : title;
+  $: tip = planned ? `Coming soon${needs ? ` · needs ${needs}` : ''}` : disabled ? reason : title;
 </script>
 
 <button
-  class="btn {tone} {size}"
+  class="btn {planned ? 'normal' : tone} {size}"
   class:planned
   disabled={isDisabled}
   title={tip}

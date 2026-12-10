@@ -14,7 +14,7 @@ export interface Game {
   controller?: string;
   save?: string;
 }
-export interface Friend { id: string; name: string; username?: string; presence: 'online' | 'hosting' | 'away' | 'offline'; activity?: string; avatar: string; sharesSave?: boolean }
+export interface Friend { id: string; name: string; username?: string; email?: string; presence: 'online' | 'hosting' | 'away' | 'offline'; activity?: string; avatar: string; sharesSave?: boolean }
 export interface Room { id: string; name: string; game: string; host: string; players: number; status: string }
 export interface Transfer { id: string; name: string; size: number; direction: 'in' | 'out'; friend: string; status: string; done: number }
 export interface LibraryFile { id: string; name: string; size: number; from?: string; added: string }

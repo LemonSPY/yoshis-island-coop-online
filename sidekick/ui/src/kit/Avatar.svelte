@@ -7,6 +7,7 @@
   const palette: Record<string, [string, string]> = {
     'mint-spark': ['#7be0a0', '#1f6b4a'], 'coral-moon': ['#ff8a7a', '#7a2f2a'],
     'blue-wave': ['#7fb3ff', '#24407a'], 'amber-sun': ['#f5c063', '#7a5a1c'],
+    'violet-star': ['#b9a2ff', '#3b2a7a'], 'teal-leaf': ['#5fd6d0', '#1d5b59'],
   };
   $: [a, b] = palette[id] ?? palette['mint-spark'];
   $: initial = (name || '?').trim().charAt(0).toUpperCase();
