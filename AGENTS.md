@@ -77,3 +77,4 @@ SplitSync is a portable launcher and service for supported co-op game conversion
 - [File manager and sending files to friends](docs/file-sharing.md)
 - [Launcher GUI design system and architecture](docs/gui.md)
 - [Current handoff: state, test status and next steps](docs/HANDOFF.md)
+- [Co-op Lab: profiles, build install, bug bundles, watchdog, replay](docs/coop-lab.md)

@@ -1,0 +1,313 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "Documentation of the profile format. sidekick/source/profiles.py enforces the same rules without third-party packages.",
+  "title": "SplitSync game profile",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "lobby",
+    "systems",
+    "rom",
+    "coop_build",
+    "players",
+    "host_settings",
+    "watchdog",
+    "invariants",
+    "metadata"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lobby": {
+      "type": "string",
+      "minLength": 1
+    },
+    "systems": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "rom": {
+      "type": "object",
+      "required": [
+        "sha256",
+        "enforce_on_import"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "enforce_on_import": {
+          "type": "boolean",
+          "$comment": "true: the launcher refuses a ROM whose hash is not listed."
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "coop_build": {
+      "type": "object",
+      "required": [
+        "source",
+        "files"
+      ],
+      "properties": {
+        "source": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "channel",
+                "release-asset",
+                "catalog-package",
+                "manual"
+              ]
+            },
+            "game_key": {
+              "type": "string",
+              "$comment": "channel: key under games in the channel catalog"
+            },
+            "repo": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "asset": {
+              "type": "string"
+            },
+            "package_id": {
+              "type": "string"
+            },
+            "game_id": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        "files": {
+          "type": "object",
+          "$comment": "Per OS: windows, linux, macos. Value is null when there is no build for that OS.",
+          "additionalProperties": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "exe": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "exe_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "players": {
+      "type": "object",
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "host_settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "type",
+          "default",
+          "scope"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "bool",
+              "int",
+              "choice"
+            ]
+          },
+          "default": {},
+          "min": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "enum": [
+              "host-only",
+              "broadcast",
+              "local"
+            ],
+            "$comment": "host-only: only the host sets it; broadcast: host's value is sent to every player; local: each player's own."
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "watchdog": {
+      "type": "object",
+      "required": [
+        "ram"
+      ],
+      "properties": {
+        "ram": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "semantics"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "space": {
+                "enum": [
+                  "wram",
+                  "cartram"
+                ],
+                "$comment": "wram = console work RAM (g_ram); cartram = cartridge/GSU RAM (g_sram)."
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^0x[0-9a-fA-F]+$",
+                "$comment": "hex string"
+              },
+              "size": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "semantics": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string",
+                "$comment": "Where this is evidenced, e.g. yi_coop_native.c function. Required unless todo."
+              },
+              "todo": {
+                "type": "boolean",
+                "$comment": "true: address unknown or unverified; never read."
+              }
+            }
+          }
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "max_stuck_frames",
+              "max_distance",
+              "never",
+              "monotonic",
+              "equals_across_peers"
+            ]
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "placeholder",
+            "complete"
+          ]
+        },
+        "system_badge": {
+          "type": "string"
+        },
+        "providers": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

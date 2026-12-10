@@ -22,12 +22,23 @@ def newer(candidate, installed):
         if not match: raise ValueError('Unrecognized release version: '+value)
         return tuple(map(int,match.group(1,2,3)))+(1 if match[4] is None else 0,int(match[4] or 0))
     return key(candidate)>key(installed)
-GAMES = {
+# Fallback if the shipped profiles cannot be read; kept identical to the profiles' shim output (tested).
+_LEGACY_GAMES = {
     'yoshi': dict(title="Yoshi's Island", lobby='Yoshi Island Co-op',
                   exe=EXE, rom_hash='9b4957466798bbdb5b43a450bbb60b2591ae81d95b891430f62d53ca62e8bc7b'),
     'mario': dict(title='Super Mario World', lobby='Super Mario World',
                   exe='SuperMarioWorldSNESRecomp.exe', rom_hash=None),
 }
+
+def _load_games():
+    """GAMES comes from sidekick/games/<id>/profile.json (docs/coop-lab.md)."""
+    try:
+        import profiles
+        return profiles.games_from_profiles(profiles.load_profiles())
+    except Exception:
+        return {key: dict(value) for key, value in _LEGACY_GAMES.items()}
+
+GAMES = _load_games()
 
 class Library:
     def __init__(self, root):
@@ -94,14 +105,14 @@ class Library:
         request = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases', headers={'User-Agent':'Sidekick/'+APP_VERSION})
         with urllib.request.urlopen(request, timeout=20) as response: return json.load(response)
 
-    def latest(self):
+    def latest(self, game='yoshi'):
         channel='preview' if self.settings.get('preview',True) else 'stable'
         url=f'https://raw.githubusercontent.com/{REPO}/HEAD/sidekick/channel-{channel}.json?check={int(time.time())//60}'
         request=urllib.request.Request(url,headers={'User-Agent':'Sidekick/'+APP_VERSION})
         try:
             with urllib.request.urlopen(request,timeout=20) as response:
                 catalog=json.loads(response.read(131072).decode('utf-8-sig'))
-            manifest=dict(catalog['games']['yoshi'])
+            manifest=dict(catalog['games'][game])
             manifest['assets']={}
             return manifest
         except urllib.error.HTTPError as error:
@@ -119,17 +130,19 @@ class Library:
             return manifest
         raise ValueError('No compatible release is available in this channel.')
 
-    def stage(self, manifest, progress=lambda text: None):
+    def stage(self, manifest, progress=lambda text: None, fetch=download, exe=EXE, game='yoshi'):
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}',manifest['version']):raise ValueError('Invalid release version.')
-        cache = self.root/'downloads'/manifest['version']; cache.mkdir(parents=True, exist_ok=True)
+        # Yoshi keeps its original cache folder; other games are prefixed so versions cannot collide.
+        cache = self.root/'downloads'/(manifest['version'] if game=='yoshi' else f'{game}-{manifest["version"]}')
+        cache.mkdir(parents=True, exist_ok=True)
         archive = cache/'game.zip'
         if not archive.exists() or hashlib.sha256(archive.read_bytes()).hexdigest() != manifest['sha256']:
-            progress('Downloading '+manifest['version']); download(manifest['url'], archive)
+            progress('Downloading '+manifest['version']); fetch(manifest['url'], archive)
         if hashlib.sha256(archive.read_bytes()).hexdigest() != manifest['sha256']: raise ValueError('Download checksum failed.')
         # Validate the actual payload before allowing any live update request.
         with tempfile.TemporaryDirectory(dir=cache) as temp:
             safe_extract(archive, Path(temp))
-            if hashlib.sha256((Path(temp)/EXE).read_bytes()).hexdigest() != manifest['exe_sha256']:
+            if hashlib.sha256((Path(temp)/exe).read_bytes()).hexdigest() != manifest['exe_sha256']:
                 raise ValueError('Game checksum failed.')
         atomic_json(cache/'manifest.json', {k:v for k,v in manifest.items() if k != 'assets'})
         return archive

@@ -177,6 +177,36 @@ static bool safe_anchor(const Actor *a)
         !word(a->sr, 0x1ae) && !word(a->sr, 0x102) && !word(a->sr, 0xae);
 }
 
+/* Revive timing, in frames of recovery_ticks (already part of snapshot state;
+ * only the cap grows, so the state layout and ABI are unchanged).
+ *   < kStuckLogTicks         waiting for safe_anchor(teammate)
+ *   == kStuckLogTicks        diagnostic line, once per stuck episode
+ *   > kStuckLogTicks         counts only frames the teammate stays alive and
+ *                            not dying; any other frame holds it at the log tick
+ *   == kReviveFallbackTicks  revive on the teammate even though safe_anchor is
+ *                            false (boss platforms: one of its five words never clears) */
+enum { kStuckLogTicks = 120, kReviveFallbackTicks = 240 };
+
+static void log_stuck_anchor(unsigned p, const Actor *anchor, bool teammate_free)
+{
+    fprintf(stderr,
+        "[yi-coop] revive stuck p%u mode=%02x wram218=%02x(level-id-unverified) "
+        "teammate_free=%u anchor sr c0=%u ac=%u 1ae=%u 102=%u ae=%u pos=%u,%u\n",
+        p + 1, g_ram[0x118], g_ram[0x218], teammate_free ? 1u : 0u,
+        word(anchor->sr, 0xc0), word(anchor->sr, 0xac), word(anchor->sr, 0x1ae),
+        word(anchor->sr, 0x102), word(anchor->sr, 0xae),
+        word(anchor->sr, 0x8c), word(anchor->sr, 0x90));
+}
+
+/* Alive and not dying, from fields this file already uses: 0x1ae is set by
+ * freeze_actor/death_hook for a dying or frozen actor, and 0xac >= 6 is
+ * excluded from contact (see sprite_start). A teammate falling into a pit
+ * dies within the 120 frames this must hold for, which restarts the wait. */
+static bool fallback_anchor_ok(const Actor *anchor)
+{
+    return !word(anchor->sr, 0x1ae) && word(anchor->sr, 0xac) < 6;
+}
+
 static void revive(Actor *a, const Actor *anchor)
 {
     uint8_t eggs[14]; memcpy(eggs, a->eggs, sizeof(eggs));
@@ -633,10 +663,24 @@ void YiCoopNativeFrame(void)
                 s.recovering[p] = 1; s.recovery_ticks[p] = 0; freeze_actor(a);
             }
             if (!s.recovering[p]) continue;
-            if (s.recovery_ticks[p] < 120) ++s.recovery_ticks[p];
-            if (s.recovery_ticks[p] >= 20 && !s.recovering[1 - p] && safe_anchor(anchor)) {
+            unsigned before = s.recovery_ticks[p];
+            bool teammate_free = !s.recovering[1 - p];
+            if (before < kStuckLogTicks) ++s.recovery_ticks[p];
+            else if (before < kReviveFallbackTicks)
+                s.recovery_ticks[p] = (uint16_t)(teammate_free && fallback_anchor_ok(anchor)
+                                                 ? before + 1 : kStuckLogTicks);
+            if (before + 1 == kStuckLogTicks && s.recovery_ticks[p] == kStuckLogTicks &&
+                !(teammate_free && safe_anchor(anchor)))
+                log_stuck_anchor(p, anchor, teammate_free);
+            if (s.recovery_ticks[p] >= 20 && teammate_free && safe_anchor(anchor)) {
                 revive(a, anchor); s.recovering[p] = 0;
                 fprintf(stderr, "[yi-coop] player %u recovered on teammate footing\n", p + 1);
+            } else if (s.recovery_ticks[p] >= kReviveFallbackTicks && teammate_free &&
+                       fallback_anchor_ok(anchor)) {
+                log_stuck_anchor(p, anchor, teammate_free);
+                revive(a, anchor); s.recovering[p] = 0;
+                fprintf(stderr, "[yi-coop] player %u fallback revive after %u frames (safe_anchor never cleared)\n",
+                        p + 1, (unsigned)kReviveFallbackTicks);
             }
         }
         bind(&s.primary);
