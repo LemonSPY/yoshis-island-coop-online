@@ -7,6 +7,7 @@ lobbies but cannot launch that game until they update.
 
 | Version | Date | Required | Plays with | Notes |
 |---|---|---|---|---|
+| 0.3.0-preview.14 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.14 | Patch. Program, installer, Mac app and download files are now named SplitSync (SplitSync.exe, SplitSync-Setup-…, SplitSync.app). Existing installs keep their folder, saves and settings; Sidekick shortcuts are replaced; Macs move Sidekick.app to SplitSync.app on update. Releases keep Sidekick-named copies so older launchers still update. |
 | 0.3.0-preview.13 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.13 | Patch. New Intel Mac build (Sidekick-…-macos-x86_64.dmg) next to Apple silicon; Intel Macs update themselves from it. No other changes. |
 | 0.3.0-preview.12 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.12 | Patch. Windows installer removes the 0.2.x launcher's duplicate *Sidekick* entry in Installed apps and its leftover update files. Self-update verified end to end (installed preview.10 → preview.11). |
 | 0.3.0-preview.11 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.11 | Patch. Settings → Account has *Download or delete your account*, which opens the site's account page (export and deletion). Local game saves are never touched. |
