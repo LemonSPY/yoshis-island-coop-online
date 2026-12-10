@@ -1,6 +1,6 @@
 <script lang="ts">
   // Profile setup (docs/gui.md §0): three short, skippable steps. Name and avatar are saved to the account;
-  // the folder scan is planned. "Next" saves the step; "Skip for now" saves nothing more.
+  // game folders stay on this PC. "Next" saves the step; "Skip for now" saves nothing more.
   import { onMount } from 'svelte';
   import { api } from '../../bridge';
   import { app } from '../../shell/state';
@@ -9,7 +9,7 @@
   import Field from '../../kit/Field.svelte';
   import Button from '../../kit/Button.svelte';
   import Avatar from '../../kit/Avatar.svelte';
-  import Badge from '../../kit/Badge.svelte';
+  import Found from '../../sheets/found/Found.svelte';
 
   const avatars = ['mint-spark', 'coral-moon', 'blue-wave', 'amber-sun', 'violet-star', 'teal-leaf'];
   let step = $state(0);
@@ -157,10 +157,7 @@
     {:else}
       <h1>Where are your games?</h1>
       <p class="muted">Pick the folders SplitSync should look in. Scanning checks file fingerprints on this PC and uploads nothing.</p>
-      <div class="stack">
-        <Field label="Folder" placeholder="D:\Games\Roms" hint="Folder picking and scanning are coming soon." />
-        <div class="row"><Badge tone="muted">Coming soon</Badge></div>
-      </div>
+      <Found setup />
     {/if}
     {#if error}<p class="err" role="alert">{error}</p>{/if}
   </div>
@@ -174,17 +171,16 @@
 </section>
 
 <style>
-  .setup { flex: 1; display: flex; flex-direction: column; max-width: 860px; width: 100%; margin: 0 auto; padding: 40px 56px; box-sizing: border-box; }
+  .setup { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 860px; width: 100%; margin: 0 auto; padding: 40px 56px; box-sizing: border-box; }
   .steps { display: flex; align-items: center; gap: 8px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
   .dot.on { background: var(--mint); }
   .label { margin-left: 10px; color: var(--faint); font-size: var(--fs-caption); }
-  .body { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding-top: 40px; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); padding-top: 40px; }
   h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
   .muted { margin: 0; color: var(--muted); }
   .split { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--space-8); align-items: start; margin-top: var(--space-4); }
   .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-  .row { display: flex; gap: var(--space-2); }
   .card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--glass-raised); }
   .card b { display: block; font-size: 16px; }
   .card small { color: var(--muted); }

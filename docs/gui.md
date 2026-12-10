@@ -34,7 +34,8 @@ target look). Nothing in this file is implemented yet. Each item is marked **[ha
      the middle by the site; there is no crop control. The picture is cached so it shows offline.
    - **[have]** the scan itself (`library.scan`, terminal `scan` / `scan-add` / `scan-forget`): SNES files in chosen
      folders, matched by SHA-256, local only. Zipped games are not read. **[have]** in My Games: *Scan my folders*, *Add all*, and *Review* (add one at a
-     time, add or remove folders; also under Settings → Library). **[planned]** the profile setup step.
+     time, add or remove folders; also under Settings → Library). **[have]** the profile setup step:
+     add a folder, scan again, found games with *Add* / *Add all*.
 4. **Home** → **My Games** → game page → Host / Solo / Join (sections 3–4).
 5. Friends: list, requests, presence, and **send a file** (peer to peer, existing). Transfers live there too.
 
