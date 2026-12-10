@@ -35,7 +35,8 @@
     <p class="muted">Planned conversions show here with the feature they wait on. Nothing is downloaded until you add your own copy.</p>
   {:else if featured}
     <div class="hero">
-      <Cover title={featured.title} ratio="16:9" seed={featured.id} />
+      <Cover title={featured.title} ratio="16:9" seed={featured.id} fill />
+      <div class="fade" aria-hidden="true"></div>
       <div class="copy">
         <Badge tone="mint">New co-op conversion</Badge>
         <h1>{featured.title}</h1>
@@ -94,10 +95,10 @@
 <style>
   .home { display: flex; flex-direction: column; gap: var(--space-8); }
   .top { display: flex; justify-content: space-between; align-items: center; }
-  .hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-6); align-items: end; }
-  .hero :global(.cover) { border-radius: var(--radius-lg); mask-image: linear-gradient(90deg, #000 60%, transparent); }
-  .copy { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding-bottom: var(--space-2); }
-  h1 { margin: 0; font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+  .hero { position: relative; height: 380px; border-radius: var(--radius-lg); overflow: hidden; display: flex; align-items: flex-end; }
+  .fade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10,14,22,.92) 0%, rgba(10,14,22,.35) 45%, transparent 70%), linear-gradient(90deg, rgba(10,14,22,.55), transparent 60%); }
+  .copy { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-8); max-width: 620px; }
+  h1 { margin: 0; font-size: 48px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
   .copy p { margin: 0; color: var(--muted); font-size: 15px; max-width: 46ch; }
   .actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
   .row-block { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -115,5 +116,4 @@
   .sys small, .muted { color: var(--muted); }
   .notes { margin: 0; padding-left: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
   .muted { margin: 0; color: var(--muted); }
-  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
 </style>

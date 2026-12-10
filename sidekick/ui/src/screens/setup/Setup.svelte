@@ -33,7 +33,7 @@
         <div class="stack">
           <Field label="Display name" bind:value={name} placeholder="Your name" />
           <Field label="Username" bind:value={username} placeholder="@yourname" hint="Checking availability needs your SplitSync account (coming soon)." />
-          <div class="row"><Badge tone="muted">Needs profile</Badge></div>
+          <div class="row"><Badge tone="muted">Coming soon</Badge></div>
         </div>
         <div class="card" aria-label="Preview">
           <Avatar id={avatar} name={name || 'P'} size={56} presence="online" />
@@ -55,7 +55,7 @@
       <p class="muted">Pick the folders SplitSync should look in. Scanning checks file fingerprints on this PC and uploads nothing.</p>
       <div class="stack">
         <Field label="Folder" placeholder="D:\Games\Roms" hint="Folder picking and scanning are coming soon." />
-        <div class="row"><Badge tone="muted">Needs rom-scan</Badge></div>
+        <div class="row"><Badge tone="muted">Coming soon</Badge></div>
       </div>
     {/if}
   </div>

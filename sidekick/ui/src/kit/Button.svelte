@@ -16,7 +16,8 @@
 
   $: planned = status === 'planned';
   $: isDisabled = disabled || planned;
-  $: tip = planned ? `Coming soon${needs ? ` · needs ${needs}` : ''}` : disabled ? reason : title;
+  // `needs` (backlog id) is for developers only: players see just "Coming soon".
+  $: tip = planned ? 'Coming soon' : disabled ? reason : title;
 </script>
 
 <button

@@ -29,7 +29,7 @@
   <Field label="Room name" bind:value={room} placeholder="Room name" />
 
   <h3>Invites to you</h3>
-  <div class="row"><span class="muted">None yet.</span> <Badge tone="muted">Needs invites</Badge></div>
+  <div class="row"><span class="muted">None yet.</span> <Badge tone="muted">Coming soon</Badge></div>
 
   <footer><SlotBar slot="join.footer" ctx={c} /></footer>
 </div>

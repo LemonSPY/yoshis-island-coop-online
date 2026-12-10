@@ -80,7 +80,7 @@
         <p class="terms">By continuing you agree to the <a href="https://splitsync-lemonspy.devinmarr.chatgpt.site/terms" target="_blank" rel="noreferrer">terms</a> and <a href="https://splitsync-lemonspy.devinmarr.chatgpt.site/privacy" target="_blank" rel="noreferrer">privacy policy</a>.</p>
         <div class="row">
           <Button label="Continue" tone="primary" status="planned" needs="client-signup" />
-          <Badge tone="muted">Needs client-signup</Badge>
+          <Badge tone="muted">Coming soon</Badge>
         </div>
         <p class="hint">Accounts are created on the SplitSync website for now. Sign in with your browser on the right.</p>
       </div>

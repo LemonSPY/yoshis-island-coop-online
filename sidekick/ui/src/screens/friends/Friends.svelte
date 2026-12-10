@@ -32,7 +32,7 @@
     </ul>
   {:else if tab === 'Requests'}
     <div class="empty">
-      <p>Friend requests need SplitSync accounts for friends. <Badge tone="muted">Needs friend-accounts</Badge></p>
+      <p>Friend requests need SplitSync accounts for friends. <Badge tone="muted">Coming soon</Badge></p>
     </div>
   {:else}
     <div class="transfers">

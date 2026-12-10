@@ -41,16 +41,16 @@
   .page { display: flex; flex-direction: column; gap: var(--space-4); min-height: 100%; }
   .back { align-self: flex-start; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; padding: 0; }
   .back:hover { color: var(--text); }
-  .hero { position: relative; border-radius: var(--radius-lg); overflow: hidden; min-height: 380px; display: flex; align-items: flex-end; }
-  .fade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--glass-tint) 8%, transparent 70%), linear-gradient(0deg, var(--glass-tint), transparent 60%); }
-  .over { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-8); max-width: 640px; }
-  .title { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+  .hero { position: relative; margin: 0 -36px; height: 64vh; min-height: 440px; overflow: hidden; display: flex; align-items: flex-end; }
+  .fade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--glass-tint) 4%, transparent 55%), linear-gradient(90deg, rgba(10,14,22,.7), transparent 65%); }
+  .over { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: 0 var(--space-10) var(--space-10); max-width: 760px; }
+  .title { margin: 0; font-size: 64px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
   .facts { display: grid; grid-template-columns: repeat(3, auto); gap: var(--space-8); justify-content: start; }
   .facts small { display: block; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
   .facts b { font-weight: 600; }
   .primary { display: flex; margin-top: var(--space-2); }
   .why { margin: 0; color: var(--muted); display: flex; align-items: center; gap: var(--space-3); font-size: var(--fs-caption); }
-  .links { display: flex; justify-content: flex-end; }
+  .links { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
   .muted { color: var(--muted); }
   @media (max-width: 760px) { .facts { grid-template-columns: 1fr; gap: var(--space-4); } .title { font-size: 32px; } }
 </style>

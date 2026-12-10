@@ -34,7 +34,7 @@ const shots = [
 const browser = await chromium.launch();
 const errors = [];
 for (const [name, path, wait, act] of shots) {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
   await page.goto(base + path, { waitUntil: 'load' });

@@ -30,6 +30,7 @@
     });
     return () => offs.forEach((off) => off());
   });
+  $: if (api.mode === 'demo') document.documentElement.dataset.demo = 'true';
   $: document.documentElement.dataset.reduceMotion = String(!!$app?.settings?.reduceMotion);
   $: document.documentElement.dataset.transparency = ($app?.settings?.transparency ?? '').toLowerCase() === 'off' ? 'off' : 'auto';
 </script>

@@ -40,7 +40,7 @@
       {/each}
     </ul>
     <h2>Shared with friends</h2>
-    <p class="muted">Shared saves and conflict resolution need the cloud save service. <Badge tone="muted">Needs shared-saves</Badge></p>
+    <p class="muted">Shared saves and conflict resolution need the cloud save service. <Badge tone="muted">Coming soon</Badge></p>
     <p class="link"><button onclick={() => navigate('games')}>Open My Games</button></p>
   {:else}
     <ul class="list">

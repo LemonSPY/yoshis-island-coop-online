@@ -31,7 +31,7 @@
       <li class="muted">Friends who share this save show here.</li>
     {/each}
   </ul>
-  <div class="row"><Badge tone="muted">Needs invites</Badge></div>
+  <div class="row"><Badge tone="muted">Coming soon</Badge></div>
 
   <h3>Room</h3>
   <Field label="Room name" bind:value={room} placeholder="Sunday island" hint="Up to 20 bytes. Friends join with this name." />
@@ -40,7 +40,7 @@
     <div><span>Input delay</span><b>Your default · change in Settings</b></div>
     <div><span>Sync save after playing</span><b class="soon">Coming soon</b></div>
   </div>
-  <div class="row"><Badge tone="muted">More room options need room-settings-sync</Badge></div>
+  <div class="row"><Badge tone="muted">Coming soon</Badge></div>
 
   <footer>
     <SlotBar slot="host.footer" ctx={c} />

@@ -98,3 +98,14 @@ html, body {
 
 /* Keyboard focus is always a mint ring. The transparent outline keeps it visible in forced-colors mode. */
 :focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
+
+/* Demo only (site preview, screenshots): a wallpaper behind a floating window so the glass reads like the mockups. */
+:root[data-demo] body {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(60, 200, 150, .55), transparent 38%),
+    radial-gradient(circle at 92% 8%, rgba(70, 110, 255, .55), transparent 40%),
+    radial-gradient(circle at 80% 92%, rgba(230, 90, 110, .45), transparent 42%),
+    radial-gradient(circle at 10% 95%, rgba(120, 70, 220, .35), transparent 40%),
+    #0c1222;
+}
+:root[data-demo] .frame { inset: 44px; border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
