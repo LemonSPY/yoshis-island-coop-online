@@ -1,8 +1,8 @@
 # SplitSync launcher
 
 The launcher for the Yoshi's Island and Super Mario World native two-player
-ports, with a terminal and a graphical interface. Source paths and installer
-file names still say Sidekick. Python 3.10 or later is sufficient. Gameplay
+ports, with a terminal and a graphical interface. The source folder and the
+data folder are still called sidekick/Sidekick. Python 3.10 or later is sufficient. Gameplay
 still opens in the native game window. The game service handles rooms directly.
 
 Close any other copy of the launcher before using the terminal. Run:

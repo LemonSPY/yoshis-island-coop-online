@@ -1,4 +1,4 @@
-# PyInstaller spec for the packaged Sidekick launcher (all platforms).
+# PyInstaller spec for the packaged SplitSync launcher (all platforms).
 # Build: pyinstaller packaging/sidekick.spec --noconfirm
 import re
 import sys
@@ -22,22 +22,23 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
     exclude_binaries=True,
-    name='Sidekick',
+    name='SplitSync',
     console=False,
     upx=False,
     icon=str(ROOT/'packaging'/('icon.ico' if sys.platform == 'win32' else 'icon.png')),
 )
-coll = COLLECT(exe, a.binaries, a.datas, name='Sidekick', upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name='SplitSync', upx=False)
 
 if sys.platform == 'darwin':
     app = BUNDLE(
         coll,
-        name='Sidekick.app',
+        name='SplitSync.app',
         icon=str(ROOT/'packaging'/'icon.png'),
         bundle_identifier='io.github.lemonspy.sidekick',
         version=NUMERIC,
         info_plist={
-            'CFBundleDisplayName': 'Sidekick',
+            'CFBundleDisplayName': 'SplitSync',
+            'CFBundleName': 'SplitSync',
             'CFBundleShortVersionString': NUMERIC,
             'CFBundleVersion': VERSION,
             'NSHighResolutionCapable': True,

@@ -190,7 +190,7 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
    keep `prepare_update.ps1` for game packages), rename the root start scripts, refresh README and
    `packaging/RELEASE_NOTES.md` (both predate required sign-in), and fix the stale launcher entry in
    `channel-preview.json`.
-3. **Finish the SplitSync rename:** installer, executable, release asset and tag names, keeping the
+3. **Done 2026-12-10 (0.3.0-preview.14) — Finish the SplitSync rename:** program, installer, app bundle and download names are SplitSync; releases still carry Sidekick-named copies for older launchers' updaters. Drop those copies once no player runs a launcher older than preview.14. Was: installer, executable, release asset and tag names, keeping the
    Windows installer AppId, data folder and updater compatibility with existing installs.
    Optionally rename the GitHub repository to SplitSync (GitHub redirects the old URLs).
 4. **"Forgot password?"** link in the sign-in screen once #2 ships.
