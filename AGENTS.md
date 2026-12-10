@@ -86,6 +86,7 @@ SplitSync is a portable launcher and service for supported co-op game conversion
 
 ## Specs
 
+- [Vision: what SplitSync is and is not](VISION.md)
 - [Client startup and account flow](docs/client-launch.md)
 - [Game launch and session flow](docs/game-launch.md)
 - [In-game menus and controls](docs/game-menus.md)

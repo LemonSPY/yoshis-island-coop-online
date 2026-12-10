@@ -7,7 +7,7 @@ Settings come from .env in the repository root (see .env.example). Only DISCORD_
 anything; everyone else can pick community roles and send ideas.
 """
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 import io
 import json
 import os
@@ -22,7 +22,7 @@ import discord
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from loopbot import actions, engine, roadmap   # noqa: E402
+from loopbot import actions, engine, release, roadmap, status   # noqa: E402
 
 REPO = engine.REPO
 STATE_FILE = REPO/'tools'/'bot_state.json'
@@ -33,12 +33,15 @@ ITERATION_TIMEOUT = 45 * 60
 POLICY_URL = 'https://raw.githubusercontent.com/LemonSPY/yoshis-island-coop-online/main/sidekick/compatibility.json'
 
 FOUNDER, TESTER, PLAYER, AGENT_ROLE = '👑 Founder / Lead Dev', '🛠️ Core Tester', '🎮 Co-op Player', '🤖 AI Agent'
+VOTER = '📣 Roadmap Voter'
+LAYOUT_VERSION = 2
 COMMUNITY, DEV, ARCHIVE = '📢 WELCOME & COMMUNITY', '🤖 DEV COMMAND CENTER', '🗄️ ARCHIVE'
 LAYOUT = {
     COMMUNITY: [('rules-and-roles', 'Rules and self-assigned roles', True),
                 ('announcements', 'Release notes', True),
                 ('general-chat', 'Community chat', False),
-                ('bug-reports-and-ideas', 'Bugs and feature ideas', False)],
+                ('bug-reports-and-ideas', 'Bugs and feature ideas', False),
+                ('game-progress', 'Which games are tested, level by level', True)],
     DEV: [('control-chat', 'Commands and direct chat with Claude', False),
           ('live-progress', 'One report per finished task', False),
           ('roadmap-projection', 'Live roadmap, velocity and ETA', False),
@@ -63,9 +66,10 @@ class Store:
         except (OSError, ValueError):
             self.data = {}
         for key, value in (('roles', {}), ('categories', {}), ('channels', {}), ('messages', {}),
-                           ('self_roles', [TESTER, PLAYER]), ('menus', {}), ('ideas', {}), ('chat', [])):
+                           ('self_roles', [TESTER, PLAYER, VOTER]), ('menus', {}), ('ideas', {}), ('chat', [])):
             self.data.setdefault(key, value)
         self.data.setdefault('model', 'sonnet')
+        self.data.setdefault('durations', [])
 
     def __getitem__(self, key):
         return self.data[key]
@@ -208,6 +212,44 @@ class ControlPanel(OwnerView):
         await self.reply(interaction, f"Model: {self.bot.store['model']} (used from the next turn).")
 
 
+class ReleaseView(OwnerView):
+    """The release gate: nothing reaches players until the owner presses Ship."""
+
+    @discord.ui.button(label='Ship', emoji='🚀', style=discord.ButtonStyle.success, custom_id='splitsync:ship')
+    async def ship(self, interaction, button):
+        await self.bot.ship(interaction, everyone=False)
+
+    @discord.ui.button(label='Ship + @everyone', emoji='📣', style=discord.ButtonStyle.primary,
+                       custom_id='splitsync:ship-all')
+    async def ship_all(self, interaction, button):
+        await self.bot.ship(interaction, everyone=True)
+
+    @discord.ui.button(label='Rewrite notes', emoji='✏️', style=discord.ButtonStyle.secondary,
+                       custom_id='splitsync:redraft')
+    async def redraft(self, interaction, button):
+        await interaction.response.edit_message(content='Rewriting…', view=None)
+        await self.bot.draft_release()
+
+    @discord.ui.button(label='Keep building', style=discord.ButtonStyle.secondary, custom_id='splitsync:later')
+    async def later(self, interaction, button):
+        self.bot.store['candidate'] = None
+        self.bot.store.save()
+        await interaction.response.edit_message(content='Not released. `!release` brings this back.', view=None)
+        self.bot.start_loop()
+
+
+class PollView(OwnerView):
+    @discord.ui.button(label='Post poll', emoji='🗳️', style=discord.ButtonStyle.success, custom_id='splitsync:poll-yes')
+    async def post(self, interaction, button):
+        await self.bot.post_poll(interaction)
+
+    @discord.ui.button(label='Discard', style=discord.ButtonStyle.secondary, custom_id='splitsync:poll-no')
+    async def discard(self, interaction, button):
+        self.bot.store['poll_draft'] = None
+        self.bot.store.save()
+        await interaction.response.edit_message(content='Poll discarded.', view=None)
+
+
 class RebuildView(OwnerView):
     def __init__(self, bot):
         super().__init__(bot, timeout=120)
@@ -252,9 +294,12 @@ class LoopBot(discord.Client):
         self.alerted_blocker = None
         self.last_idea = {}
         self.background = []
+        self.mode = 'idle'                  # idle | working | sleeping | shipping
+        self.turn_task, self.turn_started = '', 0
 
     async def setup_hook(self):
-        for view in (ControlPanel(self), RoleView(self), FeedbackView(self), IdeaView(self)):
+        for view in (ControlPanel(self), RoleView(self), FeedbackView(self), IdeaView(self), ReleaseView(self),
+                     PollView(self)):
             self.add_view(view)
 
     @property
@@ -273,15 +318,15 @@ class LoopBot(discord.Client):
             await self.startup()
 
     async def startup(self):
-        if not self.store['channels']:
-            await self.build_server(self.home)
+        if self.store.get('layout_version') != LAYOUT_VERSION:
+            await self.build_server(self.home)       # adds anything new; never deletes
         if self.background:
             return
         if self.loop_wanted:
             self.start_loop()
         elif roadmap.get_state(roadmap.read()) == 'RUNNING':
             self.set_state('PAUSED')                 # a fresh start never runs anything by itself
-        self.background = [asyncio.create_task(self.ticker())]
+        self.background = [asyncio.create_task(self.ticker()), asyncio.create_task(self.dashboard_ticker())]
         await self.say('control-chat', f"Online. Loop {'resumed' if self.loop_wanted else 'paused'}; "
                                        f"model {self.store['model']}.")
 
@@ -389,6 +434,9 @@ class LoopBot(discord.Client):
         founder = await self.ensure_role(guild, FOUNDER, discord.Permissions(administrator=True))
         await self.ensure_role(guild, TESTER)
         await self.ensure_role(guild, PLAYER)
+        await self.ensure_role(guild, VOTER)
+        if VOTER not in self.store['self_roles']:
+            self.store['self_roles'].append(VOTER)
         agent = await self.ensure_role(guild, AGENT_ROLE)
         for member, role in ((owner, founder), (guild.me, agent)):
             try:
@@ -403,14 +451,19 @@ class LoopBot(discord.Client):
         self.store.save()
         if tidy:
             await self.tidy(guild, delete_starters)
-        await self.post_role_menu('rules-and-roles', '📜 Rules and roles', RULES)
+        menu = self.store['menus'].get('rules-and-roles') or {'title': '📜 Rules and roles', 'body': RULES}
+        await self.post_role_menu('rules-and-roles', menu['title'], menu['body'])
         await self.post_feedback('bug-reports-and-ideas', '🐛 Bugs and ideas',
                                  'Press the button to report a bug or suggest a feature.')
         await self.keep_message('panel', 'control-chat', embed=discord.Embed(
             title='Control panel', color=BLUE,
             description='Buttons run the loop. Type a normal message to talk to Claude, `!server <request>` to '
-                        'change this server, `!rebuild` to restore the layout.'), view=ControlPanel(self))
+                        'change this server, `!rebuild` to restore the layout.\n`!release` · `!poll` · '
+                        '`!played yoshi 1-1` · `!runs yoshi 1-2` · `!issue yoshi <what broke>`'), view=ControlPanel(self))
         await self.refresh_projection(force=True)
+        await self.refresh_games()
+        await self.refresh_dashboard()
+        self.store['layout_version'] = LAYOUT_VERSION
 
     async def tidy(self, guild, delete_starters):
         """Move channels that aren't part of the layout into a private archive."""
@@ -545,11 +598,212 @@ class LoopBot(discord.Client):
         self.store['announced'] = latest
         self.store.save()
 
+    async def refresh_dashboard(self):
+        mode = self.mode
+        if mode == 'idle' and self.store.get('candidate'):
+            mode = 'waiting for you to press Ship'
+        text = roadmap.read()
+        state = roadmap.get_state(text)
+        title = {'working': '🔨 Working', 'sleeping': '⏳ Sleeping (rate limit)', 'shipping': '🚀 Releasing'}.get(
+            mode, '🚀 Waiting for you to press Ship' if self.store.get('candidate') else
+            {'RUNNING': '▶️ Between tasks', 'BLOCKED': '⛔ Blocked', 'COMPLETE': '🏁 Complete'}.get(state, '⏸️ Paused'))
+        embed = discord.Embed(title=title, color=RED if state == 'BLOCKED' else BLUE)
+        for name, value in status.dashboard(
+                text, mode, self.turn_task, self.turn_started, self.store.get('last_done', ''),
+                status.codex_workers(), self.agent.busy, self.store['durations'], time.time()):
+            embed.add_field(name=name, value=value, inline=name not in ('Current task', 'Last completed'))
+        embed.timestamp = discord.utils.utcnow()
+        await self.keep_message('dashboard', 'live-progress', embed=embed)
+
+    async def dashboard_ticker(self):
+        while not self.is_closed():
+            try:
+                await self.refresh_dashboard()
+                await self.check_poll()
+            except Exception as error:
+                engine.log(f'dashboard: {type(error).__name__}: {error}')
+            await asyncio.sleep(30)
+
+    async def refresh_games(self):
+        try:
+            fields = status.game_fields(status.load_progress())
+        except (OSError, ValueError, KeyError) as error:
+            engine.log(f'cannot read game progress: {error}')
+            return
+        if fields == getattr(self, 'games_seen', None):
+            return
+        embed = discord.Embed(title='🎮 Co-op testing, game by game', color=BLUE,
+                              description='A level counts only once co-op has been proven there.')
+        for name, value in fields:
+            embed.add_field(name=name, value=value, inline=False)
+        await self.keep_message('games', 'game-progress', embed=embed)
+        self.games_seen = fields
+
+    def record_playtest(self, command, rest):
+        data = status.load_progress()
+        game, _, tail = rest.partition(' ')
+        if command == '!issue':
+            status.add_issue(data, game, tail)
+        else:
+            status.mark(data, game, tail.split(), verified=command == '!played')
+        status.PROGRESS.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+
+    # releases ─────────────────────────────────────────────────────────────
+
+    async def draft_release(self):
+        """Write notes and the owner's message, and ask the owner whether to ship."""
+        try:
+            version = release.next_version(release.current_version())
+            subjects, risky = release.changes()
+        except (release.ReleaseError, OSError, ValueError) as error:
+            await self.alert('❌ Could not prepare a release', str(error))
+            return False
+        if not subjects:
+            await self.say('control-chat', 'Nothing new since the last release.')
+            return False
+        samples = [line.removeprefix('Owner: ') for line in self.store['chat'] if line.startswith('Owner: ')]
+        turn = await self.agent.plan(release.draft_prompt(subjects, version, self.store.get('poll_winners', []),
+                                                          samples), self.store['model'])
+        draft = release.parse_json(turn.text) if turn.ok else None
+        if not draft or not draft.get('summary') or not draft.get('message'):
+            await self.alert('❌ Could not write release notes', turn.text[-800:])
+            return False
+        self.store['candidate'] = {'version': version, 'summary': str(draft['summary'])[:600],
+                                   'message': str(draft['message'])[:900], 'commit': engine.head()}
+        self.store.save()
+        embed = discord.Embed(title=f'🚀 Ready to release {version}', color=GREEN,
+                              description=self.store['candidate']['summary'])
+        embed.add_field(name='Message from you (shown to players)', value=self.store['candidate']['message'][:1024],
+                        inline=False)
+        embed.add_field(name='Changes', value='\n'.join(f'• {s}' for s in subjects[:12])[:1024], inline=False)
+        if risky:
+            embed.add_field(name='⚠️ Check first', inline=False,
+                            value='Game code or the save format changed. Notes will say it plays with older versions.')
+        await self.say('control-chat', f'<@{self.owner}>', embed=embed, view=ReleaseView(self),
+                       allowed_mentions=discord.AllowedMentions(users=[discord.Object(self.owner)]))
+        return True
+
+    async def ship(self, interaction, everyone):
+        candidate = self.store.get('candidate')
+        if not candidate or self.mode == 'shipping':
+            await interaction.response.send_message('There is nothing waiting to ship.', ephemeral=True)
+            return
+        await interaction.response.edit_message(content=f"Shipping {candidate['version']}…", view=None)
+        self.pause_loop()
+        self.mode = 'shipping'
+        version = candidate['version']
+        try:
+            async with self.agent.lock:
+                if engine.head() != candidate['commit'] or engine.branch() != 'main' or engine.dirty_files():
+                    raise release.ReleaseError('The project changed since this was drafted. Run `!release` again.')
+                ok, tail = await asyncio.to_thread(engine.run_checks)
+                if not ok:
+                    raise release.ReleaseError(tail)
+                commit = await asyncio.to_thread(release.commit_and_tag, version, candidate['summary'],
+                                                 candidate['message'])
+            await self.say('control-chat', 'Tag pushed. Building the installers (about 10 minutes)…')
+            if not await asyncio.to_thread(release.wait_for_build, version):
+                async with self.agent.lock:
+                    await asyncio.to_thread(release.undo, version, engine.REPO, commit)
+                raise release.ReleaseError('The installer build failed, so players see nothing new. '
+                                           'Check the Release workflow on GitHub.')
+            async with self.agent.lock:
+                await asyncio.to_thread(release.publish_main)
+        except release.ReleaseError as error:
+            self.mode = 'idle'
+            self.store['candidate'] = None
+            self.store.save()
+            await self.alert('❌ Release stopped', str(error)[:1500])
+            return
+        self.mode = 'idle'
+        self.store['candidate'] = None
+        self.store['announced'] = version
+        self.store['poll_winners'] = []
+        self.store.save()
+        embed = discord.Embed(title=f'🎉 SplitSync {version} is out', color=GREEN, description=candidate['summary'],
+                              url=f'https://github.com/LemonSPY/yoshis-island-coop-online/releases/tag/sidekick-v{version}')
+        embed.add_field(name='From the developer', value=candidate['message'][:1024], inline=False)
+        await self.say('announcements', '@everyone' if everyone else None, embed=embed,
+                       allowed_mentions=discord.AllowedMentions(everyone=everyone))
+        if not await asyncio.to_thread(release.web_issue, version, candidate['summary']):
+            await self.say('control-chat', 'The website issue could not be opened; tell ChatGPT about this release.')
+        await self.say('control-chat', f'{version} is released. Loop resumed.')
+        self.start_loop()
+
+    # polls ────────────────────────────────────────────────────────────────
+
+    async def draft_poll(self):
+        text = roadmap.read()
+        data = roadmap.metrics(text)
+        current = data['current']
+        upcoming = [t.text for p in data['phases'] if p.number > current.number for t in p.tasks if not t.done]
+        ideas = [t.text for p in data['phases'] for t in p.tasks if not t.done and t.text.endswith('(community)')]
+        try:
+            vision = (REPO/'VISION.md').read_text(encoding='utf-8')
+        except OSError:
+            vision = ''
+        turn = await self.agent.plan(status.poll_prompt(vision, current.name, upcoming, ideas), self.store['model'])
+        poll = status.clean_poll(release.parse_json(turn.text)) if turn.ok else None
+        if not poll:
+            await self.say('control-chat', f'Could not draft a poll: {turn.text[-500:]}')
+            return
+        self.store['poll_draft'] = poll
+        self.store.save()
+        embed = discord.Embed(title='🗳️ Poll draft', color=BLUE, description=poll['debrief'])
+        embed.add_field(name=poll['question'][:256], inline=False,
+                        value='\n'.join(f'{i}. {o}' for i, o in enumerate(poll['options'], 1)))
+        await self.say('control-chat', embed=embed, view=PollView(self))
+
+    async def post_poll(self, interaction):
+        draft = self.store.get('poll_draft')
+        channel = self.channel('announcements')
+        if not draft or not channel:
+            await interaction.response.send_message('There is no poll waiting.', ephemeral=True)
+            return
+        await interaction.response.edit_message(content='Posting the poll…', view=None)
+        poll = discord.Poll(question=draft['question'], duration=timedelta(days=3), multiple=True)
+        for option in draft['options']:
+            poll.add_answer(text=option)
+        role = interaction.guild.get_role(self.store['roles'].get(VOTER, 0))
+        await channel.send(embed=discord.Embed(title='🗺️ Where SplitSync goes next', description=draft['debrief'],
+                                               color=BLUE))
+        message = await channel.send(role.mention if role else None, poll=poll,
+                                     allowed_mentions=discord.AllowedMentions(roles=[role] if role else []))
+        self.store['poll'] = {'channel': channel.id, 'message': message.id, 'ends': time.time() + 3 * 86400}
+        self.store['poll_draft'] = None
+        self.store.save()
+
+    async def check_poll(self):
+        poll = self.store.get('poll')
+        if not poll or time.time() < poll['ends'] + 120:
+            return
+        channel = self.get_channel(poll['channel'])
+        try:
+            message = await channel.fetch_message(poll['message'])
+        except (discord.HTTPException, AttributeError):
+            self.store['poll'] = None
+            self.store.save()
+            return
+        chosen = status.winners([(a.text, a.vote_count) for a in message.poll.answers])
+        self.store['poll'] = None
+        if chosen:
+            text = roadmap.read()
+            current = roadmap.metrics(text)['current'].number
+            phases = [p.number for p in roadmap.parse(text)[0]]
+            target = next((n for n in phases if n > current), current)
+            for option in chosen:
+                text = roadmap.add_task(text, target, 'Voted by players: ' + option, community=True)
+            roadmap.write(roadmap.recalculate(text))
+            self.store['poll_winners'] = chosen
+            await channel.send('The votes are in. Added to the roadmap: ' + ', '.join(chosen))
+        self.store.save()
+
     async def ticker(self):
         count = 0
         while not self.is_closed():
             try:
                 await self.refresh_projection()
+                await self.refresh_games()
                 await self.check_blocked()
                 if count % 5 == 0:
                     await self.announce_release()
@@ -639,9 +893,17 @@ class LoopBot(discord.Client):
             return 'stop'
         before = engine.head()
         done = {t.text for p in phases for t in p.tasks if t.done}
+        phase = roadmap.active_phase(phases).number
         started = time.time()
-        turn = await self.agent.run(engine.LOOP_PROMPT, self.store['model'], 40, self.permission_mode,
-                                    ITERATION_TIMEOUT)
+        self.mode, self.turn_started = 'working', started
+        self.turn_task = roadmap.unblocked(phases)[0].text
+        await self.say('live-progress', f'🔨 Started: {self.turn_task[:1800]}')
+        await self.refresh_dashboard()
+        try:
+            turn = await self.agent.run(engine.LOOP_PROMPT, self.store['model'], 40, self.permission_mode,
+                                        ITERATION_TIMEOUT)
+        finally:
+            self.mode = 'idle'
         if turn.kind == 'killed':
             return 'stop'
         if turn.kind == 'auth':
@@ -651,8 +913,10 @@ class LoopBot(discord.Client):
             until = turn.reset
             await self.alert('⏳ Claude rate limit', f'Sleeping until <t:{int(until.timestamp())}:t> '
                                                     f'(<t:{int(until.timestamp())}:R>), then resuming.')
+            self.mode = 'sleeping'
             while self.loop_wanted and datetime.now() < until:
                 await self.sleep(min(300, max(1, (until - datetime.now()).total_seconds())))
+            self.mode = 'idle'
             return 'waited'
         if turn.kind in ('error', 'timeout'):
             await self.alert('❌ Turn failed', turn.text[-1500:])
@@ -675,10 +939,35 @@ class LoopBot(discord.Client):
         if not self.loop_wanted:
             self.set_state('PAUSED')
         if committed or finished:
+            self.store['durations'] = (self.store['durations'] + [time.time() - started])[-20:]
+            if finished:
+                self.store['last_done'] = finished[-1]
+            self.store.save()
             await self.report_progress(turn, before, finished, started)
         await self.refresh_projection()
+        await self.refresh_games()
         await self.check_blocked()
+        if finished:
+            await self.milestone(phase)
+        await self.refresh_dashboard()
         return 'progress' if committed or finished else 'stall'
+
+    async def milestone(self, number):
+        """Draft a poll when a phase is nearly done; stop at the release gate when it is done."""
+        phase = next((p for p in roadmap.parse(roadmap.read())[0] if p.number == number), None)
+        if not phase or not phase.tasks:
+            return
+        open_now = len(roadmap.unblocked([phase]))
+        if phase.done / len(phase.tasks) >= 0.8 and self.store.get('polled_phase') != number \
+                and not self.store.get('poll'):
+            self.store['polled_phase'] = number
+            self.store.save()
+            await self.draft_poll()
+        if not open_now and self.store.get('released_phase') != number:
+            self.store['released_phase'] = number
+            self.store.save()
+            if await self.draft_release():
+                self.pause_loop()
 
     async def report_progress(self, turn, before, finished, started):
         data = roadmap.metrics(roadmap.read())
@@ -714,6 +1003,26 @@ class LoopBot(discord.Client):
                                        view=RebuildView(self))
             return
         private = {self.store['channels'].get(n, {}).get('id') for n in ('control-chat', 'blockers-alerts')}
+        command, _, rest = content.partition(' ')
+        if command in ('!release', '!poll', '!played', '!runs', '!issue'):
+            if message.channel.id not in private:
+                await message.channel.send('Use this in #control-chat.')
+            elif command == '!release':
+                if self.agent.busy:
+                    await message.channel.send('Pause the loop and wait for the turn to finish first.')
+                else:
+                    self.pause_loop()
+                    await self.draft_release()
+            elif command == '!poll':
+                await self.draft_poll()
+            else:
+                try:
+                    self.record_playtest(command, rest.strip())
+                    await self.refresh_games()
+                    await message.channel.send('Recorded.')
+                except (ValueError, OSError) as error:
+                    await message.channel.send(str(error))
+            return
         if content.startswith('!server'):
             if message.channel.id not in private:
                 await message.channel.send('Use this in #control-chat.')
@@ -897,6 +1206,8 @@ async def build_views():
     bot = LoopBot(owner=1, guild_id=1)
     await bot.setup_hook()
     RebuildView(bot)
+    ReleaseView(bot)
+    PollView(bot)
     FeedbackModal(bot)
     await bot.close()
 

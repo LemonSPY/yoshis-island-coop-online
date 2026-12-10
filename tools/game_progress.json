@@ -1,0 +1,6 @@
+{
+  "games": [
+    {"id": "yoshi", "title": "Yoshi's Island", "unit": "levels", "total": 48, "verified": [], "runs": [], "issues": []},
+    {"id": "mario", "title": "Super Mario World", "unit": "exits", "total": 96, "verified": [], "runs": [], "issues": []}
+  ]
+}

@@ -1,9 +1,12 @@
 """Loop bot logic that needs no Discord connection: roadmap, rate limits, action plans."""
-from datetime import datetime
+from datetime import date, datetime
 import json
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
-from loopbot import actions, engine, roadmap
+from loopbot import actions, engine, release, roadmap, status
 
 SAMPLE = """# Roadmap
 
@@ -80,7 +83,9 @@ class RoadmapTest(unittest.TestCase):
 
     def test_the_real_roadmap_parses(self):
         data = roadmap.metrics(roadmap.read())
-        self.assertEqual([p.number for p in data['phases']], [1, 2, 3, 4, 5])
+        numbers = [p.number for p in data['phases']]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+        self.assertGreaterEqual(len(numbers), 5)
         self.assertTrue(data['waiting'])
 
 
@@ -117,6 +122,89 @@ class EngineTest(unittest.TestCase):
             self.skipTest('claude is not installed')
         self.assertIn('auto', engine.claude_command('sonnet', 40, permission_mode='auto'))
         self.assertNotIn('--permission-mode', engine.claude_command('sonnet', 1, tools=''))
+
+
+class StatusTest(unittest.TestCase):
+    def test_dashboard(self):
+        fields = dict(status.dashboard(SAMPLE, 'working', 'd', 1000, 'c', 2, True, [600, 600, 900], 1300))
+        self.assertEqual(fields['Current task'], 'd')
+        self.assertEqual(fields['Task done in'], '~5 min')
+        self.assertEqual(fields['Agents running'], '3 (Claude + 2 Codex)')
+        self.assertIn('1 tasks', fields['Next release in'])
+        idle = dict(status.dashboard(SAMPLE, 'idle', '', 0, '', 0, False, [], 1300))
+        self.assertEqual((idle['Current task'], idle['Agents running']), ('—', '0'))
+        self.assertEqual(idle['Next release in'], 'learning')
+
+    def test_playtests_and_issues(self):
+        data = {'games': [{'id': 'yoshi', 'title': 'Y', 'unit': 'levels', 'total': 48,
+                           'verified': [], 'runs': ['1-1'], 'issues': []}]}
+        status.mark(data, 'yoshi', ['1-1', '1-2', 'bad name!'])
+        status.add_issue(data, 'yoshi', 'boss\nplatform')
+        self.assertEqual((data['games'][0]['verified'], data['games'][0]['runs']), (['1-1', '1-2'], []))
+        self.assertIn('2/48', status.game_fields(data)[0][1])
+        with self.assertRaises(ValueError):
+            status.mark(data, 'zelda', ['1'])
+
+    def test_polls(self):
+        poll = status.clean_poll({'question': 'Next?', 'debrief': 'd',
+                                  'options': ['TV streaming', 'TV streaming', '@everyone ' + 'x' * 90]})
+        self.assertEqual(len(poll['options']), 2)
+        self.assertTrue(all(len(o) <= 55 and '@' not in o for o in poll['options']))
+        self.assertIsNone(status.clean_poll({'question': 'q', 'options': ['one']}))
+        self.assertEqual(status.winners([('a', 1), ('b', 5), ('c', 0), ('d', 3)]), ['b', 'd'])
+
+
+class ReleaseTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        root = Path(self.temp.name)
+        self.origin, self.repo = root/'origin.git', root/'work'
+        subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', str(self.origin)], check=True)
+        subprocess.run(['git', 'clone', '-q', str(self.origin), str(self.repo)], check=True, capture_output=True)
+        for key, value in (('user.email', 't@example.invalid'), ('user.name', 't'), ('core.autocrlf', 'false')):
+            release.git(self.repo, 'config', key, value)
+        (self.repo/'sidekick'/'source').mkdir(parents=True)
+        (self.repo/release.FILES[0]).write_bytes(b"APP_VERSION = '0.3.0-preview.15'\r\n")
+        (self.repo/release.FILES[1]).write_text(json.dumps({'launcher': {'latest': '0.3.0-preview.15', 'releases': [
+            {'version': '0.3.0-preview.15', 'compatible_with': ['0.3.0-preview.1', '0.3.0-preview.15']}]}}))
+        (self.repo/release.FILES[2]).write_text('| Version |\n|---|---|---|---|---|\n| old |\n', encoding='utf-8')
+        release.git(self.repo, 'add', '-A')
+        release.git(self.repo, 'commit', '-q', '-m', 'start')
+        release.git(self.repo, 'tag', 'sidekick-v0.3.0-preview.15')
+        release.git(self.repo, 'push', '-q', 'origin', 'HEAD:main')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def remote(self, *args):
+        return release.git(self.origin, *args)
+
+    def test_version_and_notes_agree_and_main_waits_for_the_build(self):
+        self.assertEqual(release.next_version('0.3.0-preview.15'), '0.3.0-preview.16')
+        before = self.remote('rev-parse', 'main')
+        release.commit_and_tag('0.3.0-preview.16', 'New | stuff', 'thanks yall', self.repo)
+        self.assertEqual(self.remote('rev-parse', 'main'), before)          # players see nothing yet
+        self.assertIn('sidekick-v0.3.0-preview.16', self.remote('tag', '-l'))
+        data = json.loads((self.repo/release.FILES[1]).read_text(encoding='utf-8'))['launcher']
+        self.assertEqual((data['latest'], data['releases'][0]['message']), ('0.3.0-preview.16', 'thanks yall'))
+        self.assertEqual(data['releases'][0]['compatible_with'][-1], '0.3.0-preview.16')
+        self.assertIn(b"APP_VERSION = '0.3.0-preview.16'\r\n", (self.repo/release.FILES[0]).read_bytes())
+        self.assertIn('| 0.3.0-preview.16 |', (self.repo/release.FILES[2]).read_text(encoding='utf-8'))
+        release.publish_main(self.repo)
+        self.assertNotEqual(self.remote('rev-parse', 'main'), before)
+
+    def test_failed_build_is_undone(self):
+        commit = release.commit_and_tag('0.3.0-preview.16', 's', 'm', self.repo)
+        release.undo('0.3.0-preview.16', self.repo, commit)
+        self.assertNotIn('preview.16', self.remote('tag', '-l'))
+        self.assertEqual(release.current_version(self.repo), '0.3.0-preview.15')
+        self.assertEqual(release.git(self.repo, 'status', '--porcelain'), '')
+
+    def test_existing_tag_is_refused_without_changes(self):
+        release.git(self.repo, 'tag', 'sidekick-v0.3.0-preview.16')
+        with self.assertRaises(release.ReleaseError):
+            release.commit_and_tag('0.3.0-preview.16', 's', 'm', self.repo)
+        self.assertEqual(release.current_version(self.repo), '0.3.0-preview.15')
 
 
 class ActionTest(unittest.TestCase):
