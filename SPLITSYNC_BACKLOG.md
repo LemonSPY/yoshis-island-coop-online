@@ -218,3 +218,22 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
 - **Mods end to end** (#12): waits on the owner confirming their account with the web agent, so the owner key upload unlocks; then press *Send saved keys* and install the test package.
 - **"Forgot password?" link** (#2): waits on the web agent's password reset, which needs the user to choose an email domain/provider.
 - **Yoshi game delivery for new players** and **code signing**: user decisions.
+
+## GUI-blocked backend items (new web UI, see docs/gui.md §0)
+
+The new UI declares every item below with `status: 'planned'` and `needs: '<id>'`. Build them in roughly this order.
+
+| id | What | Where | Blocked on |
+| --- | --- | --- | --- |
+| `client-signup` | Create an account from the launcher (email, password, 13+ confirmation) returning a bearer token | site + `account.py` | `for-web` issue: client signup endpoint |
+| `profile` | Display name, unique @username (availability check), avatar upload/crop | site + client | `for-web` issue: profile fields + avatar storage |
+| `rom-scan` | Auto-locate games: scan chosen folders, hash files, match known fingerprints, offer "Add all"; rescan on demand | `library.py` (new `scan`) | nothing, buildable now |
+| `metadata` | Covers, hero, logo, ratings, system badge from providers (docs/gui.md §5b) | new `metadata/` | provider keys via site proxy (`for-web`) |
+| `presence` | Online / in game / hosting status for friends | site + client | site API |
+| `friend-accounts` | Friends as accounts (add by @username/code, requests). Today friends are a local list with optional email | site + `main.py` | site API |
+| `invites` | One-tap room invites + notifications | site + client | `presence`, `friend-accounts` |
+| `room-settings-sync` | Host's room settings visible live to every player; a change clears Ready | lobby protocol | protocol design |
+| `host-handoff` | Next player becomes host when the host leaves the lobby | lobby protocol | `room-settings-sync` |
+| `shared-saves` | Shared save timeline, conflicts, sync after playing | site + `saves.py` | cloud saves (deferred) |
+| `ingame-menu` | Overlay with Controls/Save/Exit (docs/game-menus.md) | game ports | port work |
+| `public-rooms`, `couch-seat` | Later | lobby | decisions |

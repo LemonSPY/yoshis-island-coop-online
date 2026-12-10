@@ -6,6 +6,71 @@ target look). Nothing in this file is implemented yet. Each item is marked **[ha
 
 ---
 
+## 0. Build brief (round 4, 2026-12-10): this section wins where the rest differs
+
+### Decisions
+- **Full redesign.** Nothing from the old Qt GUI or old splash is reused visually. `gui.py` and `splash.py` stay
+  only until the new UI reaches parity (section 7), then they are deleted.
+- **Web UI in a Qt WebEngine view** inside the existing Python app (section 5 note). Installers and the updater stay.
+- **New intro** (replaces the old splash): the mark draws itself as two strokes (mint, then coral) that meet and
+  "sync" with a soft pulse, the wordmark slides in, and a thin progress line shows real startup work. Under 1.6 s when
+  ready, skippable, with a reduce-motion version. No LemonSPY card here (credits live in Settings → Help → About).
+- **Small files, built to edit cheaply.** One component or page per file, about 150 lines max. No mega-files. A
+  change to one button touches one file.
+
+### The flow (in order)
+1. **Intro** → checks the stored token.
+2. **Sign in / Create account**, in the client, Discord-style:
+   - *Welcome back*: email, password, *Forgot password?*, **Log in**, "Need an account? **Create one**". The right
+     side shows *Sign in with your browser*: a code + button (existing device flow, the QR-equivalent). **[have]**
+     login + browser approval.
+   - *Create an account*: email, password (12+ chars, strength meter), "I'm 13 or older" checkbox, terms/privacy
+     links, **Continue**. **[needs backend]** a client signup endpoint (`for-web` issue). Today's signup is browser-only.
+3. **Set up your profile** (fun, skippable, 3 short steps with progress dots):
+   - **Pick a display name** (live preview on a friend-card) and a **unique @username** (live availability check).
+   - **Avatar**: upload + crop, or pick one of our original generated avatars (color + shape, with the SplitSync mark motif).
+   - **Your games folder**: pick folders and *Scan now* (shows found games popping in) → *Finish*.
+   - **[needs backend]** profile fields + avatar storage on the site, and the client folder scan.
+4. **Home** → **My Games** → game page → Host / Solo / Join (sections 3–4).
+5. Friends: list, requests, presence, and **send a file** (peer to peer, existing). Transfers live there too.
+
+### Sidebar (final)
+Home · My Games · Friends · **Library** (was "Saves"; tabs: *Saves*, *Files*). The file manager **[have]** is
+`Library → Files`. Incoming/outgoing transfers are on `Friends → Transfers` **[have]**.
+
+### Code layout (web)
+```
+sidekick/ui/                      # web project (Vite + TypeScript + Svelte, no CSS framework)
+  index.html                      # tiny shell only
+  src/main.ts                     # boot: theme, bridge, router
+  src/bridge/{api.ts,desktop.ts,demo.ts,events.ts}   # the ONLY way UI talks to Python
+  src/registry/{actions.ts,settings.ts,slots.ts,pages.ts}  # declare once, place anywhere
+  src/theme/{tokens.css,themes/*.json}                # all colors/sizes/radii/motion as variables
+  src/motion/{presets.ts,*.ts}                        # named animations (section 6)
+  src/kit/<Component>.svelte      # Button, IconButton, Cover, Sheet, Row, Field, Toggle, Slider, Avatar,
+                                  # Toast, Skeleton, Tabs, Chip, Badge, ProgressLine, Icon
+  src/icons/*.svg                 # one icon per file, 24px grid, stroke 1.8, currentColor
+  src/screens/intro/  auth/  setup/  home/  games/  game/  friends/  library/
+  src/sheets/host/  join/  controls/  settings/  profile/  send-file/
+  src/demo/fixtures/*.json        # fake friends/games/rooms for the site demo (original art only)
+sidekick/source/bridge.py         # QWebChannel object: call(command, args) → result, emits events
+sidekick/source/webui.py          # window: frameless, translucent, OS blur, loads built ui/dist
+```
+- Python serves the built `ui/dist` (bundled in installers). In development, `npm run dev` + `--ui-dev-url` gives hot reload.
+- `bridge.py` maps calls to the existing `Terminal` commands (`play`, `host`, `join`, `delay`, `bind`, `device`,
+  `rooms`, `games`, `use`, `game-path`, `rom`, `backup(s)`, `restore`, `mods`, `mod-install`, `files`, `file-*`,
+  `file-send`, `transfers`, `file-accept/decline/cancel/clear`, `friends`, `friend-add/email/remove/join`,
+  `login`, `sign-in`, `logout`, `account`, `update`, `whats-new`, `send-logs`, `settings`, `motion`, `volume`, `mute`)
+  and adds structured JSON results + events. **No backend logic moves into the UI.**
+
+### Tagging what isn't built yet
+- Every planned feature is still **declared and placed** in the registry with `status: 'planned'` and
+  `needs: '<backlog-id>'`. Planned items render as "Coming soon" (or stay hidden with `hidden: true`) and show in
+  the demo with fixtures. Remove the flag when the backend lands. No UI rewrite is needed.
+- In code: `// TODO(<backlog-id>): ...` only. The ids match `SPLITSYNC_BACKLOG.md` → *GUI-blocked backend items*:
+  `client-signup`, `profile`, `rom-scan`, `metadata`, `presence`, `friend-accounts`, `invites`, `room-settings-sync`,
+  `host-handoff`, `shared-saves`, `ingame-menu`, `public-rooms`, `couch-seat`.
+
 ## 1. Goals in one breath
 
 - One clean, translucent, animated launcher that is **game first**: find a game, click it, host or play solo.
