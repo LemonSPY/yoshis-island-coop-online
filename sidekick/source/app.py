@@ -17,6 +17,17 @@ if __name__ == '__main__':
     if '--terminal' in sys.argv:
         sys.argv.remove('--terminal')
         from main import main
+    elif '--new-ui' in sys.argv:             # the web UI (sidekick/ui); the Qt GUI stays the default for now
+        sys.argv.remove('--new-ui')
+        from main import Library, DATA_DIR
+        from webui import main
+        dev = ''
+        if '--ui-dev-url' in sys.argv:
+            index = sys.argv.index('--ui-dev-url')
+            dev = sys.argv[index + 1]
+            del sys.argv[index:index + 2]
+        library = Library(DATA_DIR)
+        raise SystemExit(main(library, dev))
     else:
         from gui import main
     raise SystemExit(main())

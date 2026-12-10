@@ -37,6 +37,6 @@ export function dismiss(id: number): void {
 export async function command<T = unknown>(name: string, args: unknown[] = [], quiet = false): Promise<Result<T>> {
   const result = await api.call<T>(name, args);
   if (!result.ok && !quiet) toast(result.error ?? 'That did not work.', 'bad');
-  if (result.ok && result.error) toast(result.error, 'good');   // backend success message
+  if (result.ok && result.message && !quiet) toast(result.message, 'good');
   return result;
 }

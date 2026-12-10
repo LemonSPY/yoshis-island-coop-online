@@ -5,6 +5,8 @@ import type { Game, Friend, Room, Save, Transfer, LibraryFile, Settings, Account
 export interface Result<T = unknown> {
   ok: boolean;
   data?: T;
+  /** Last line the backend reported on success (shown as a toast). */
+  message?: string | null;
   /** Human-readable reason shown in a toast when ok is false. */
   error?: string;
 }
