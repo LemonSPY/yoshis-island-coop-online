@@ -98,6 +98,29 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual([call[2] for call in seen], [True, False])
         self.assertFalse(self.core.call('signup', ['a@example.com'])['ok'])
 
+    def test_profile_commands_reach_the_account(self):
+        seen = []
+        account = self.term.account
+        account.username_available = lambda name: (False, 'That username is taken.')
+        account.update_profile = lambda *values: seen.append(values)
+        account.set_avatar = seen.append
+        self.assertEqual(self.core.call('username-check', ['mia'])['data'],
+                         {'available': False, 'message': 'That username is taken.'})
+        self.assertTrue(self.core.call('profile-save', ['Mia', 'mia'])['ok'])
+        self.assertTrue(self.core.call('avatar-save', ['data:image/png;base64,aGVsbG8='])['ok'])
+        for bad in ('C:/picture.png', 'data:image/png;base64,***'):
+            self.assertFalse(self.core.call('avatar-save', [bad])['ok'])
+        self.assertEqual(seen, [('Mia', 'mia'), b'hello'])
+
+    def test_state_carries_the_profile(self):
+        account = self.term.account
+        account.signed_in, account.info = True, {'email': 'p@example.com', 'displayName': 'Mia', 'username': None}
+        account.avatar_data = lambda: ''
+        state = self.core.state()['account']
+        self.assertEqual((state['displayName'], state['username'], state['avatar']), ('Mia', None, 'mint-spark'))
+        account.avatar_data = lambda: 'data:image/webp;base64,AAAA'
+        self.assertEqual(self.core.state()['account']['avatar'], 'data:image/webp;base64,AAAA')
+
     def test_window_commands_go_to_the_window_callback(self):
         self.core.call('window', ['minimize'])
         self.assertEqual(self.windows, ['minimize'])

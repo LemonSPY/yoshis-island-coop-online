@@ -10,11 +10,11 @@ Recalculate the block below with `python tools/loopbot/roadmap.py update`; don't
 STATE: RUNNING
 BLOCKER_REASON:
 Active phase: 2. New UI becomes the real app
-Tasks: 6 / 30 done
-Velocity: n/a
-Phase ETA: n/a (needs 3 finished tasks)
-Release ETA: n/a (needs 3 finished tasks) (+8 blocked)
-Updated: 2026-12-10 02:01
+Tasks: 7 / 30 done
+Velocity: 10.0 tasks/hour
+Phase ETA: ~42 min of loop time
+Release ETA: ~1.5 h of loop time (+8 blocked)
+Updated: 2026-12-10 02:08
 
 ## Phase 1: Consolidate
 - [x] Push the new-UI restyle ✓pre
@@ -25,7 +25,7 @@ Updated: 2026-12-10 02:01
 ## Phase 2: New UI becomes the real app
 - [x] Package the new UI and Qt WebEngine into the installers (build `sidekick/ui` in `release.yml`, drop the spec excludes, smoke test `--new-ui` in the packaged app) ✓2026-12-10T01:56
 - [x] Wire the new UI's sign-up screen to the site (issue #31 contract) ✓2026-12-10T02:01
-- [ ] Wire the new UI's profile setup screen to the site (issue #31 contract)
+- [x] Wire the new UI's profile setup screen to the site (issue #31 contract) ✓2026-12-10T02:08
 - [ ] Game folder scan: backend that matches known games by file hash, local only
 - [ ] Game folder scan: show found games in My Games with Add / Review
 - [ ] Profile page in the new UI

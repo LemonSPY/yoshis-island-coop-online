@@ -5,6 +5,7 @@ Commands run through the same `Terminal.execute` the terminal uses, so the GUI a
 disagree. Nothing here changes backend logic. `Core` has no Qt import (tested offline); `WebBridge` is the
 QWebChannel object the page talks to.
 """
+import base64
 import json
 import threading
 
@@ -82,13 +83,31 @@ class Core:
         if command == 'login-password':
             if len(args) < 2:
                 raise ValueError('Enter your email and password.')
-            self.report('Signed in as ' + self.terminal.account.login(args[0], args[1]) + '.')
+            email = self.terminal.account.login(args[0], args[1])
+            self.terminal.account.verify()          # brings in the display name, username and avatar
+            self.report(f'Signed in as {email}.')
             return None
         if command == 'signup':
             if len(args) < 3:
                 raise ValueError('Enter your email and a password, and confirm your age.')
             email = self.terminal.account.signup(args[0], args[1], args[2] == 'age-confirmed')
             self.report(f'Account created. Signed in as {email}.')
+            return None
+        if command == 'profile-refresh':
+            self.terminal.account.verify()
+            return None
+        if command == 'username-check':
+            available, message = self.terminal.account.username_available(args[0] if args else '')
+            return {'available': available, 'message': message}
+        if command == 'profile-save':
+            display_name, username = (args + ['', ''])[:2]
+            self.terminal.account.update_profile(display_name, username)
+            return None
+        if command == 'avatar-save':
+            head, _, encoded = (args[0] if args else '').partition(',')
+            if not head.startswith('data:image/') or not head.endswith(';base64'):
+                raise ValueError('Pick a PNG, JPEG or WebP picture under 2 MB.')
+            self.terminal.account.set_avatar(base64.b64decode(encoded, validate=True))
             return None
         if command == 'login-browser':
             self.start_browser_login()
@@ -124,6 +143,7 @@ class Core:
         def run():
             try:
                 email = self.terminal.account.browser_login(show)
+                self.terminal.account.verify()
                 self.emit('notice', {'text': f'Signed in as {email}.', 'tone': 'good'})
             except AccountError as error:
                 self.emit('notice', {'text': str(error), 'tone': 'bad'})
@@ -172,7 +192,9 @@ class Core:
         policy = t.policy
         return {
             'version': APP_VERSION,
-            'account': {'email': account.get('email', ''), 'signedIn': bool(account), 'avatar': 'mint-spark'} if account else None,
+            'account': {'email': account.get('email', ''), 'signedIn': True,
+                        'displayName': account.get('displayName') or None, 'username': account.get('username') or None,
+                        'avatar': t.account.avatar_data() or 'mint-spark'} if account else None,
             'games': games,
             'friends': friends,
             'rooms': [],

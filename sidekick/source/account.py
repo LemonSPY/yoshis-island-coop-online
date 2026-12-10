@@ -11,6 +11,7 @@ service can't be reached; a token the service rejects, or one past its expiry,
 needs a fresh sign-in. This is a site account only: it is not the game's own
 online device sign-in and is never passed to a game.
 """
+import base64
 import json
 import os
 import platform
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -29,6 +31,7 @@ SIGNUP_URL = SITE + '/account'
 PRIVACY_URL = SITE + '/privacy'
 USER_AGENT = 'SplitSync/' + APP_VERSION
 SERVICE = 'SplitSync'
+AVATAR_LIMIT = 2 * 1024 * 1024
 
 
 class AccountError(Exception):
@@ -120,10 +123,23 @@ def _dpapi(data, protect):
 
 # service ──────────────────────────────────────────────────────────────────
 
-def _request(method, path, body=None, token=None, timeout=15):
+def _image_type(data):
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
+
+def _request(method, path, body=None, token=None, timeout=15, image=None):
     headers = {'User-Agent': USER_AGENT, 'Accept': 'application/json'}
     data = None
-    if body is not None:
+    if image is not None:
+        data = image
+        headers['Content-Type'] = _image_type(image)
+    elif body is not None:
         data = json.dumps(body).encode()
         headers['Content-Type'] = 'application/json'
     if token:
@@ -285,6 +301,7 @@ class Account:
         # Without protected storage (Linux with no Secret Service) the sign-in lasts until the app closes.
         self.token = token
         self.offline = False
+        self.avatar_file.unlink(missing_ok=True)        # may belong to the account signed in before
         user = result.get('user') or {}
         self.library.settings['account'] = dict(email=user.get('email', email), id=user.get('id'), expires_at=expires)
         self.library.save_settings()
@@ -307,7 +324,103 @@ class Account:
         if user.get('email') and user['email'] != self.email:
             self.library.settings['account']['email'] = user['email']
             self.library.save_settings()
+        self._keep_profile(user)
         return True
+
+    # profile ──────────────────────────────────────────────────────────────
+
+    @property
+    def avatar_file(self):
+        return Path(self.library.root)/'account.avatar'     # a data: URL, so the UI works offline
+
+    def avatar_data(self):
+        try:
+            return self.avatar_file.read_text(encoding='ascii')
+        except (OSError, ValueError):
+            return ''
+
+    def _signed_in_token(self):
+        if not self.signed_in:
+            raise AccountError('Sign in to your SplitSync account first.', 'expired')
+        return self._token()
+
+    def username_available(self, username):
+        """(available, message) for a username; the site decides what is allowed."""
+        name = self.clean_username(username)
+        if not name:
+            return False, 'Enter a username.'
+        reply = _request('GET', '/api/client/username-available?' + urllib.parse.urlencode({'u': name}),
+                         token=self._signed_in_token(), timeout=6)
+        if reply.get('available'):
+            return True, f'@{name} is available.'
+        reason = str(reply.get('reason') or 'taken')
+        return False, "That username isn't allowed." if 'invalid' in reason else 'That username is taken.'
+
+    @staticmethod
+    def clean_username(value):
+        return (value or '').strip().lstrip('@').lower()
+
+    def update_profile(self, display_name='', username=''):
+        """Save the fields that are filled in; empty ones are left as they are."""
+        changes = {key: value for key, value in (('displayName', (display_name or '').strip()),
+                                                 ('username', self.clean_username(username))) if value}
+        if not changes:
+            return
+        try:
+            reply = _request('PATCH', '/api/client/me', changes, token=self._signed_in_token())
+        except AccountError as error:
+            if error.code == 'username_taken':
+                raise AccountError('That username is taken.', 'credentials', error.code, error.status) from None
+            if error.status == 400:
+                raise AccountError("That name or username isn't allowed. Try another.", 'credentials',
+                                   error.code, error.status) from None
+            raise
+        self._keep_profile(reply.get('user') or {})
+
+    def set_avatar(self, image):
+        if len(image) > AVATAR_LIMIT or not _image_type(image):
+            raise AccountError('Pick a PNG, JPEG or WebP picture under 2 MB.', 'credentials')
+        try:
+            reply = _request('PUT', '/api/client/me/avatar', token=self._signed_in_token(), timeout=30, image=image)
+        except AccountError as error:
+            if error.status in (400, 413, 415):
+                raise AccountError("The site couldn't use that picture. Try another one.", 'credentials',
+                                   error.code, error.status) from None
+            raise
+        self.avatar_file.unlink(missing_ok=True)
+        self._keep_profile({'avatarUrl': reply.get('avatarUrl')})
+
+    def _keep_profile(self, user):
+        info = self.library.settings.get('account')
+        if not info:
+            return
+        changed = False
+        for key in ('displayName', 'username', 'avatarUrl'):
+            if key in user and info.get(key) != user[key]:
+                info[key] = user[key]
+                changed = True
+                if key == 'avatarUrl':
+                    self.avatar_file.unlink(missing_ok=True)
+        if changed:
+            self.library.save_settings()
+        if info.get('avatarUrl') and not self.avatar_file.is_file():
+            self._cache_avatar(info['avatarUrl'])
+
+    def _cache_avatar(self, url):
+        """Best effort: a missing picture only means the built-in avatar shows."""
+        url = urllib.parse.urljoin(SITE + '/', str(url))
+        if not url.startswith(SITE + '/'):
+            return
+        try:
+            request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+            with urllib.request.urlopen(request, timeout=10) as response:
+                image = response.read(AVATAR_LIMIT + 1)
+            kind = _image_type(image)
+            if kind and len(image) <= AVATAR_LIMIT:
+                self.avatar_file.write_text(f'data:{kind};base64,' + base64.b64encode(image).decode(),
+                                            encoding='ascii')
+        except (OSError, ValueError):
+            pass
 
     def logout(self):
         token = self._token()
@@ -321,6 +434,7 @@ class Account:
     def forget(self):
         self.store.clear()
         self.token = None
+        self.avatar_file.unlink(missing_ok=True)
         self.library.settings.pop('account', None)
         self.library.save_settings()
 

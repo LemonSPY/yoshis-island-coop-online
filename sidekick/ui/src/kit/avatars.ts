@@ -40,3 +40,19 @@ export function avatarDef(id: string | undefined): AvatarDef | undefined {
 export function motifSvg(motif: MotifId): string {
   return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">${MOTIFS[motif]}</svg>`;
 }
+
+// A generated avatar as a PNG data URL, for uploading to the account. Square: every screen clips it to a circle.
+export async function avatarPng(id: string, size = 256): Promise<string> {
+  const def = AVATARS[id] ?? AVATARS[FALLBACK_AVATAR];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">`
+    + `<defs><linearGradient id="g" x1="0.18" y1="0.12" x2="0.82" y2="0.88"><stop offset="0" stop-color="${def.from}"/>`
+    + `<stop offset="1" stop-color="${def.to}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>`
+    + `<g transform="translate(19 19) scale(0.62)" color="#fffdf6" opacity="0.92">${MOTIFS[def.motif]}</g></svg>`;
+  const image = new Image();
+  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  canvas.getContext('2d')!.drawImage(image, 0, 0, size, size);
+  return canvas.toDataURL('image/png');
+}

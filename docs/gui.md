@@ -30,7 +30,9 @@ target look). Nothing in this file is implemented yet. Each item is marked **[ha
    - **Pick a display name** (live preview on a friend-card) and a **unique @username** (live availability check).
    - **Avatar**: upload + crop, or pick one of our original generated avatars (color + shape, with the SplitSync mark motif).
    - **Your games folder**: pick folders and *Scan now* (shows found games popping in) → *Finish*.
-   - **[needs backend]** profile fields + avatar storage on the site, and the client folder scan.
+   - **[have]** name, username check and avatar are saved to the account. Own pictures are cropped to a square from
+     the middle by the site; there is no crop control. The picture is cached so it shows offline.
+   - **[planned]** the client folder scan.
 4. **Home** → **My Games** → game page → Host / Solo / Join (sections 3–4).
 5. Friends: list, requests, presence, and **send a file** (peer to peer, existing). Transfers live there too.
 

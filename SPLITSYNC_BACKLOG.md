@@ -3,10 +3,10 @@
 ## Now (2026-12-10)
 
 - `main` holds everything: file sharing, the new web UI (`--new-ui`, build with `npm ci && npm run build`
-  in `sidekick/ui`; not in the installers yet) and Co-op Lab.
+  in `sidekick/ui`) and Co-op Lab.
 - Latest release: 0.3.0-preview.15.
 - The Yoshi boss-platform revive change in `native/yi_coop_native.c` has never been built or run.
-- New UI still to do: wire sign-up and profile to the site, ROM folder scan, package it with the installers.
+- New UI still to do: ROM folder scan.
 - Wii spike: local branch `spike/wii-libretro` only, not merged.
 
 Status: site/account foundation shipped; all remaining client work is deferred to Claude. Use the current handoff at the end of this file. Earlier sections preserve the original product brief and Claude's progress record.
@@ -235,7 +235,7 @@ The new UI declares every item below with `status: 'planned'` and `needs: '<id>'
 
 | id | What | Where | Blocked on |
 | --- | --- | --- | --- |
-| `profile` | Display name, unique @username (availability check), avatar upload/crop | site + client | `for-web` issue: profile fields + avatar storage |
+| `profile` | Display name, unique @username (availability check), avatar upload/crop | site + client | built in the new UI setup screen (no crop control) |
 | `rom-scan` | Auto-locate games: scan chosen folders, hash files, match known fingerprints, offer "Add all"; rescan on demand | `library.py` (new `scan`) | nothing, buildable now |
 | `metadata` | Covers, hero, logo, ratings, system badge from providers (docs/gui.md §5b) | new `metadata/` | provider keys via site proxy (`for-web`) |
 | `presence` | Online / in game / hosting status for friends | site + client | site API |

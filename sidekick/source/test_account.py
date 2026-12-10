@@ -15,6 +15,10 @@ from library import Library
 TOKEN = 'ab' * 32
 
 
+PNG = b'\x89PNG\r\n\x1a\n' + b'test'
+WEBP = b'RIFF\x04\x00\x00\x00WEBPtest'
+
+
 class FakeSite(BaseHTTPRequestHandler):
     mode = 'ok'            # ok | wrong | limited | broken
     tokens = set()
@@ -78,9 +82,41 @@ class FakeSite(BaseHTTPRequestHandler):
         self.reply(404, {})
 
     def do_GET(self):
+        if self.path.startswith('/avatars/'):               # public, like the real site
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(WEBP)))
+            self.end_headers()
+            return self.wfile.write(WEBP)
+        if self.path.startswith('/api/client/username-available') and self.bearer() in FakeSite.tokens:
+            name = self.path.partition('u=')[2]
+            if name == 'taken':
+                return self.reply(200, {'available': False, 'reason': 'taken'})
+            if name == 'a':
+                return self.reply(200, {'available': False, 'reason': 'invalid_username'})
+            return self.reply(200, {'available': True})
         if self.path == '/api/client/me' and self.bearer() in FakeSite.tokens:
-            return self.reply(200, {'user': {'id': 'u1', 'email': 'player@example.com'}})
+            return self.reply(200, {'user': {'id': 'u1', 'email': 'player@example.com', **FakeSite.profile}})
         self.reply(401, {'error': 'unauthorized'})
+
+    def do_PATCH(self):
+        body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        FakeSite.seen.append((self.path, body, dict(self.headers)))
+        if self.bearer() not in FakeSite.tokens:
+            return self.reply(401, {'error': 'unauthorized'})
+        if body.get('username') == 'taken':
+            return self.reply(409, {'error': 'username_taken'})
+        if body.get('username') == 'a':
+            return self.reply(400, {'error': 'invalid_username'})
+        FakeSite.profile.update(body)
+        self.reply(200, {'user': {'id': 'u1', 'email': 'player@example.com', **FakeSite.profile}})
+
+    def do_PUT(self):
+        body = self.rfile.read(int(self.headers['Content-Length']))
+        FakeSite.seen.append((self.path, body, dict(self.headers)))
+        if self.bearer() not in FakeSite.tokens:
+            return self.reply(401, {'error': 'unauthorized'})
+        FakeSite.profile['avatarUrl'] = '/avatars/u1.webp'
+        self.reply(200, {'avatarUrl': '/avatars/u1.webp'})
 
 
 class AccountTest(unittest.TestCase):
@@ -100,6 +136,7 @@ class AccountTest(unittest.TestCase):
         FakeSite.tokens = set()
         FakeSite.seen = []
         FakeSite.device_url = None
+        FakeSite.profile = {}
         self.temp = tempfile.TemporaryDirectory()
         self.library = Library(self.temp.name)
         self.account = Account(self.library)
@@ -153,6 +190,46 @@ class AccountTest(unittest.TestCase):
             self.assertEqual(caught.exception.kind, kind)
             self.assertIn(text, str(caught.exception))
         self.assertFalse(self.account.signed_in)
+
+    def test_profile_is_checked_saved_and_kept_for_offline(self):
+        self.account.login('player@example.com', 'correct horse battery')
+        self.assertEqual(self.account.username_available(' @Luigi '), (True, '@luigi is available.'))
+        self.assertEqual(self.account.username_available('taken'), (False, 'That username is taken.'))
+        self.assertEqual(self.account.username_available('a'), (False, "That username isn't allowed."))
+        self.account.update_profile(' Lou ', '@Luigi')
+        self.assertEqual(FakeSite.seen[-1][1], {'displayName': 'Lou', 'username': 'luigi'})
+        self.account.set_avatar(PNG)
+        self.assertEqual(FakeSite.seen[-1][2]['Content-Type'], 'image/png')
+        self.assertEqual(FakeSite.seen[-1][1], PNG)
+        again = Account(self.library)                               # a restart, no network needed
+        self.assertEqual((again.info['displayName'], again.info['username']), ('Lou', 'luigi'))
+        self.assertTrue(again.avatar_data().startswith('data:image/webp;base64,'))
+        self.account.logout()
+        self.assertEqual(self.account.avatar_data(), '')
+
+    def test_profile_from_another_device_arrives_with_verify(self):
+        self.account.login('player@example.com', 'correct horse battery')
+        FakeSite.profile = {'displayName': 'Lou', 'username': 'luigi', 'avatarUrl': '/avatars/u1.webp'}
+        self.assertTrue(self.account.verify())
+        self.assertEqual(self.account.info['username'], 'luigi')
+        self.assertTrue(self.account.avatar_data())
+        FakeSite.profile = {'avatarUrl': 'https://elsewhere.example/picture.webp'}
+        self.account.verify()
+        self.assertEqual(self.account.avatar_data(), '')            # only the SplitSync site is fetched
+
+    def test_profile_refusals(self):
+        with self.assertRaises(AccountError):
+            self.account.update_profile('Lou')                      # not signed in
+        self.account.login('player@example.com', 'correct horse battery')
+        sent = len(FakeSite.seen)
+        self.account.update_profile('  ', '')
+        for image in (b'GIF89a....', PNG + b'0' * (2 * 1024 * 1024)):
+            with self.assertRaises(AccountError):
+                self.account.set_avatar(image)
+        self.assertEqual(len(FakeSite.seen), sent)                  # nothing was sent
+        for username, text in (('taken', 'is taken'), ('a', "isn't allowed")):
+            with self.assertRaisesRegex(AccountError, text):
+                self.account.update_profile(username=username)
 
     def test_browser_sign_in(self):
         FakeSite.device_script = [
