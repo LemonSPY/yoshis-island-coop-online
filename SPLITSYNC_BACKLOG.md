@@ -63,7 +63,7 @@ Still to do (client):
   loading files change" only applies to source checkouts; a hot-reloadable module split is backlog.
 - Settings parity: terminal has `motion`, `backup(s)`, `restore`, `version`; host preferences
   beyond room name/delay are not exposed by the game ports yet.
-- macOS Intel build (CI builds Apple silicon only) and code signing / notarisation for Windows
+- macOS Intel build: done in 0.3.0-preview.13. Code signing / notarisation for Windows
   and macOS, so first-run warnings disappear.
 
 - **Host-controlled 2x / 4x speed for online play** (requested to skip intros). Needs native
@@ -190,14 +190,15 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
    keep `prepare_update.ps1` for game packages), rename the root start scripts, refresh README and
    `packaging/RELEASE_NOTES.md` (both predate required sign-in), and fix the stale launcher entry in
    `channel-preview.json`.
-3. **Finish the SplitSync rename:** installer, executable, release asset and tag names, keeping the
+3. **Done 2026-12-10 (0.3.0-preview.14) — Finish the SplitSync rename:** program, installer, app bundle and download names are SplitSync; releases still carry Sidekick-named copies for older launchers' updaters. Drop those copies once no player runs a launcher older than preview.14. Was: installer, executable, release asset and tag names, keeping the
    Windows installer AppId, data folder and updater compatibility with existing installs.
    Optionally rename the GitHub repository to SplitSync (GitHub redirects the old URLs).
 4. **"Forgot password?"** link in the sign-in screen once #2 ships.
 5. **Done 2026-12-09 — Verify the self-update end to end** (installed preview.10 updated itself to preview.11 in ~15 s, then relaunched; preview.12 removes the 0.2.x launcher's duplicate uninstall entry and leftovers) on a real install moving to the next release.
-6. Later: macOS Intel build, code signing (cost decision), progress-from-save, host 2x/4x speed
+6. Later: code signing (cost decision), progress-from-save, host 2x/4x speed
    (native netplay work).
 
+7. **Done 2026-12-10 (ships with the next release)** — Minor: the updater keeps every downloaded installer in `<data>/downloads` (about 35 MB each); delete older ones after a successful update.
 
 ## Later (user, 2026-12-09)
 

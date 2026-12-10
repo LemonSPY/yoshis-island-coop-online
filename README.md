@@ -14,7 +14,7 @@ Get the installer for your system from the newest `sidekick-v…` release on the
 - **macOS:** `.dmg` (`arm64` for Apple silicon, `x86_64` for Intel)
 - **Linux:** `.AppImage`
 
-Portable Windows and Linux builds are included too, and none of them need Python. Installer files still carry the old *Sidekick* name. See [packaging/RELEASE_NOTES.md](packaging/RELEASE_NOTES.md) for first-run steps.
+Portable Windows and Linux builds are included too, and none of them need Python. See [packaging/RELEASE_NOTES.md](packaging/RELEASE_NOTES.md) for first-run steps.
 
 The launcher updates itself. It checks the site's release feed every 30 seconds while testing is under way, and installs updates when you're not playing.
 

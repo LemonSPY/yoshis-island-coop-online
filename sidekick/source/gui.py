@@ -3200,7 +3200,7 @@ class Window(QWidget):
             self.offer_update('idle')
 
     def start_update(self):
-        from updater import RELEASE_URL, apply, asset_name, download, expected_digest, packaged
+        from updater import RELEASE_URL, apply, asset_name, download, expected_digest, packaged, prune_downloads
         policy = self.controller.policy
         if self.controller.session:
             self.report('Close the game before updating.')
@@ -3231,6 +3231,7 @@ class Window(QWidget):
                                   lambda: self.update_cancel)
                     self.update_finished.emit('patch', '')
                     return
+                prune_downloads(target.parent, name)
                 digest = expected_digest(version, name)
                 download(RELEASE_URL.format(version=version, name=name), target, digest,
                          lambda done, total: self.update_progress.emit(done, total),

@@ -2,11 +2,11 @@
 
 | System | Download | How |
 |---|---|---|
-| **Windows 10/11** | `Sidekick-Setup-…-windows-x64.exe` | Run it and click **Install**. No admin rights are needed; it adds Start menu and desktop shortcuts. If SmartScreen appears, choose **More info → Run anyway**. |
-| **macOS (Apple silicon or Intel)** | `Sidekick-…-macos-arm64.dmg` (Apple silicon) or `Sidekick-…-macos-x86_64.dmg` (Intel) | Open the DMG and drag the app onto **Applications**. On first launch, right-click it and choose **Open** (or go to System Settings → Privacy & Security → **Open Anyway**). |
-| **Linux x86-64** | `Sidekick-…-linux-x86_64.AppImage` | Mark it executable (right-click → Properties → *Allow executing*, or `chmod +x`) and double-click it. |
+| **Windows 10/11** | `SplitSync-Setup-…-windows-x64.exe` | Run it and click **Install**. No admin rights are needed; it adds Start menu and desktop shortcuts. If SmartScreen appears, choose **More info → Run anyway**. |
+| **macOS (Apple silicon or Intel)** | `SplitSync-…-macos-arm64.dmg` (Apple silicon) or `SplitSync-…-macos-x86_64.dmg` (Intel) | Open the DMG and drag the app onto **Applications**. On first launch, right-click it and choose **Open** (or go to System Settings → Privacy & Security → **Open Anyway**). |
+| **Linux x86-64** | `SplitSync-…-linux-x86_64.AppImage` | Mark it executable (right-click → Properties → *Allow executing*, or `chmod +x`) and double-click it. |
 
-Portable builds (`…-windows-x64-portable.zip`, `…-linux-x86_64.tar.gz`) run without installing. `SHA256SUMS.txt` lists the checksums. The files still carry the old *Sidekick* name; the app inside is SplitSync.
+Portable builds (`…-windows-x64-portable.zip`, `…-linux-x86_64.tar.gz`) run without installing. `SHA256SUMS.txt` lists the checksums. Releases also carry copies under the old *Sidekick-…* names so launchers older than 0.3.0-preview.14 can still update themselves; download the *SplitSync-…* files.
 
 ## First run
 
