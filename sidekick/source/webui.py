@@ -21,6 +21,11 @@ from bridge import Core, WebBridge
 from paths import resource
 
 SCHEME = b'splitsync'
+# Fixed types for what Vite emits. mimetypes alone reads the Windows registry, which can map .js to text/plain;
+# Chromium refuses a module script with that type and the window stays blank.
+MIME = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+        '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+        '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon'}
 # sidekick/ui/dist from source; <bundle>/ui/dist in a packaged build (paths.resource; a code patch's copy wins).
 DIST = resource('ui/dist').resolve()
 
@@ -38,7 +43,8 @@ def check_dist(dist: Path = DIST) -> Path:
 
 
 class DistHandler(QWebEngineUrlSchemeHandler):
-    """Serves the built UI. Anything outside dist/ is refused; unknown paths fall back to index.html."""
+    """Serves the built UI from dist/. Paths outside dist/ are refused and missing files are a 404, so a bad build
+    shows up as a console error instead of index.html being served as a script (a blank window)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -46,13 +52,14 @@ class DistHandler(QWebEngineUrlSchemeHandler):
 
     def requestStarted(self, job: QWebEngineUrlRequestJob):
         path = job.requestUrl().path().lstrip('/') or 'index.html'
-        file = (DIST / path).resolve()
-        if not file.is_file() or not file.is_relative_to(DIST):
-            file = DIST / 'index.html'
-        if not file.is_file():          # never raise inside the scheme handler: the page would just stay blank
+        file = (DIST / path).resolve()          # DIST is resolved too, so links in the install path compare equal
+        if not file.is_relative_to(DIST):
+            job.fail(QWebEngineUrlRequestJob.Error.RequestDenied)
+            return
+        if not file.is_file():                  # never raise inside the scheme handler: the page would stay blank
             job.fail(QWebEngineUrlRequestJob.Error.UrlNotFound)
             return
-        mime = mimetypes.guess_type(file.name)[0] or 'application/octet-stream'
+        mime = MIME.get(file.suffix.lower()) or mimetypes.guess_type(file.name)[0] or 'application/octet-stream'
         buffer = QBuffer(self)
         buffer.setData(QByteArray(file.read_bytes()))
         buffer.open(QIODevice.OpenModeFlag.ReadOnly)
