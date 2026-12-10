@@ -7,7 +7,7 @@ lobbies but cannot launch that game until they update.
 
 | Version | Date | Required | Plays with | Notes |
 |---|---|---|---|---|
-| 0.3.0-preview.15 | 2026-12-10 | no | 0.3.0-preview.1 – 0.3.0-preview.15 | Patch. File manager: *Files* in the left rail (terminal `files`, `file-add` …) keeps copies of any files from your PC. Send files to friends in your lobby, directly PC to PC with no port forwarding; they accept first, and transfers resume after a lost connection or either launcher closing (*Files → Transfers*; terminal `file-send`, `transfers`, `file-accept`). Game ROMs can't be sent (`sidekick/file-rules.json`). Needs the site mailbox (#24). No game protocol or save format change. |
+| 0.3.0-preview.15 | 2026-12-10 | no | 0.3.0-preview.1 – 0.3.0-preview.15 | Patch. File manager: *Files* in the left rail (terminal `files`, `file-add` …) keeps copies of any files from your PC. Send files to friends in your lobby, directly PC to PC with no port forwarding; they accept first, and transfers resume after a lost connection or either launcher closing (*Files → Transfers*; terminal `file-send`, `transfers`, `file-accept`). Game ROMs can't be sent (`sidekick/file-rules.json`). Needs the site mailbox (#24). Also contains the code-patch loader, switched off until a release carries the patch key. No game protocol or save format change. |
 | 0.3.0-preview.14 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.14 | Patch. Program, installer, Mac app and download files are now named SplitSync (SplitSync.exe, SplitSync-Setup-…, SplitSync.app). Existing installs keep their folder, saves and settings; Sidekick shortcuts are replaced; Macs move Sidekick.app to SplitSync.app on update. Releases keep Sidekick-named copies so older launchers still update. |
 | 0.3.0-preview.13 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.13 | Patch. New Intel Mac build (Sidekick-…-macos-x86_64.dmg) next to Apple silicon; Intel Macs update themselves from it. No other changes. |
 | 0.3.0-preview.12 | 2026-12-09 | no | 0.3.0-preview.1 – 0.3.0-preview.12 | Patch. Windows installer removes the 0.2.x launcher's duplicate *Sidekick* entry in Installed apps and its leftover update files. Self-update verified end to end (installed preview.10 → preview.11). |
@@ -33,4 +33,4 @@ lobbies but cannot launch that game until they update.
 
 Small fixes to the launcher's own code can ship as a **code patch** instead (no installers,
 about 100 KB): see *Publishing a patch* in [docs/updates.md](docs/updates.md#publishing-a-patch).
-Builds from 0.3.0-preview.15 with a patch key take them.
+Only full builds that carry the patch public key (`bootstrap.PUBLIC_KEY`) take them; preview.15 has the code but no key yet.
