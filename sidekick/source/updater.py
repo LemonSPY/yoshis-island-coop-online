@@ -125,6 +125,19 @@ def asset_name(version):
     return f"SplitSync-{version}-linux-{'x86_64' if arch in ('x86_64', 'amd64') else arch}.AppImage"
 
 
+def prune_downloads(folder, keep):
+    """Delete earlier downloaded installers in `folder`; files for `keep` (including a partial) stay."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return
+    for item in folder.iterdir():
+        if item.is_file() and not item.name.startswith(keep):
+            try:
+                item.unlink()
+            except OSError:
+                pass
+
+
 def expected_digest(version, name, timeout=20):
     url = RELEASE_URL.format(version=version, name='SHA256SUMS.txt')
     request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})

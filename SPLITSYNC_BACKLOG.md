@@ -198,7 +198,7 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
 6. Later: code signing (cost decision), progress-from-save, host 2x/4x speed
    (native netplay work).
 
-7. Minor: the updater keeps every downloaded installer in `<data>/downloads` (about 35 MB each); delete older ones after a successful update.
+7. **Done 2026-12-10 (ships with the next release)** — Minor: the updater keeps every downloaded installer in `<data>/downloads` (about 35 MB each); delete older ones after a successful update.
 
 ## Blocked, revisit later
 

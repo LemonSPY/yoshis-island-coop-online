@@ -16,7 +16,7 @@ a = Analysis(
     hiddenimports=['gui', 'main', 'library', 'session', 'controls', 'diagnostics',
                    'update_core', 'mario_input', 'paths', 'expansions', 'account',
                    'brand', 'mario_setup', 'logbundle', 'cryptography.hazmat.primitives.ciphers.aead'],
-    excludes=['tkinter', 'test_session', 'test_expansions', 'test_logbundle', 'test_whats_new'],
+    excludes=['tkinter', 'test_session', 'test_expansions', 'test_logbundle', 'test_whats_new', 'test_prune_downloads'],
 )
 pyz = PYZ(a.pure)
 exe = EXE(
