@@ -66,7 +66,7 @@ Each violation reports rule id, frame, player and the field values, so it can go
 - `validate <bundle>`: structure, hashes, sizes, no forbidden file types (ROM/save/secret).
 - `list [dir]`: bundles with game, build, frames, violations if `--check`.
 - `check <bundle>`: run the invariants over the snapshot stream. Needs no game.
-- `replay <bundle> --build <dir>`: if a matching build is present, write controlled commands to the session `control.txt` inbox. If not, it prints a clear "no matching build" message and exits 0 as a no-op. Current inbox commands are `states`, `exit`, `lobby` only. Injecting recorded inputs needs a native input-playback hook (`SIDEKICK_REPLAY=<bundle dir>` reading `inputs.jsonl` in the admission step); that hook is specified here, not built. Until then `replay` validates and stages the bundle and reports "native playback not available in this build".
+- `replay <bundle> --build <dir>`: if a matching build is present, write controlled commands to the session `control.txt` inbox. If not, it prints a clear "no matching build" message and exits 0 as a no-op. Current inbox commands are `states`, `exit`, `lobby` only; `replay` is a proposed one. The runner drives it only when the session's `status.json` lists `"replay"` under `commands` (a proposed field) and the state ABI and executable hash match the bundle; it stages `bundle.json` and `inputs.jsonl` under `<session>/replay/` and writes `<token> replay` to `control.txt`, then waits for the matching `control-result.json`. The protocol is covered by a test with a fake native side only. Injecting recorded inputs needs a native input-playback hook (`SIDEKICK_REPLAY=<bundle dir>` reading `inputs.jsonl` in the admission step); that hook is specified here, not built. Until then `replay` validates and stages the bundle and reports "native playback not available in this build".
 
 Version/ABI mismatch between the bundle and the build refuses the replay (AGENTS.md: no run against an incompatible protocol).
 
@@ -84,3 +84,9 @@ See `native/sidekick/README.md` for the owner test steps. Status: diagnostic and
 | --- | --- | --- |
 | Profiles, schema, loader, `library.GAMES` shim | `sidekick/games/`, `sidekick/source/profiles.py` | `test_profiles.py` |
 | Co-op build install | `sidekick/source/coop_install.py`, `main.py` (`install-build`, `Terminal.install_coop_build`) | `test_coop_install.py` against a fake local server; no real release was downloaded |
+| Bundle format, validation, listing | `sidekick/source/bundles.py` | `test_bundles.py` (synthetic bundles) |
+| Invariant rules | `sidekick/source/invariants.py` | `test_invariants.py` (synthetic snapshots) |
+| Replay CLI | `tools/coop_replay.py` | `test_bundles.py`, including a fake native control inbox |
+| Revive diagnostic and fallback | `native/yi_coop_native.c`, steps in `native/sidekick/README.md` | **not built or run** (no ROM/toolchain here); only the new helper functions were syntax-checked |
+
+Not implemented: native recorder, native input playback, native watchdog log (specified above). Release of any of this needs a `for-web` patch-notes issue (AGENTS.md); none was opened because nothing here is released.
