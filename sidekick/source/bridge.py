@@ -28,6 +28,10 @@ UI_SETTINGS = {'transparency'}
 SYSTEMS = {'yoshi': 'SNES', 'mario': 'SNES'}
 
 
+import logs
+_log = logs.child('bridge')
+
+
 class Core:
     """Maps UI calls to Terminal commands and builds the state snapshot. `terminal_factory(report)` makes the Terminal."""
 
@@ -54,10 +58,13 @@ class Core:
                 message = self.lines[-1] if self.lines else None
                 return {'ok': True, 'data': data, 'message': message, 'lines': list(self.lines)}
             except AccountError as error:
+                _log.info('ui call %s: %s', command, error)
                 return {'ok': False, 'error': str(error), 'lines': list(self.lines)}
             except (ValueError, OSError, RuntimeError) as error:
+                _log.info('ui call %s failed: %s', command, error)
                 return {'ok': False, 'error': str(error) or 'That did not work.', 'lines': list(self.lines)}
             except Exception as error:  # the UI must always get an answer, never a dead promise
+                _log.exception('ui call %s crashed', command)
                 return {'ok': False, 'error': f'Unexpected error: {error}', 'lines': list(self.lines)}
 
     def dispatch(self, command, args):

@@ -9,6 +9,8 @@ import uuid
 from controls import DEFAULTS, ini_text
 from library import GAMES, STATE_ABI, fingerprint,process_matches
 from update_core import atomic_json, read_json
+import logs
+log = logs.child('session')
 
 class Session:
     def __init__(self, library, game):
@@ -95,9 +97,14 @@ class Session:
                 args.extend(['--config',str(config_path)])
                 env.update(SMW_NET_AUTO_ROLE=room['role'],SMW_NET_AUTO_LOBBY=room['name'],
                            SNES_NET_INPUT_PLAYER=str(seat),SNES_NET_MODE='delay',SNES_NET_DELAY=delay)
-        log=self.folder/'game.log'
-        with log.open('a',encoding='utf-8') as out:
+        game_log=self.folder/'game.log'
+        shown={k:env[k] for k in sorted(env) if k.startswith(('SIDEKICK_AUTO_ROLE','SIDEKICK_AUTO_ROOM','SIDEKICK_STATE','SNES_NET','SMW_NET','SNESRECOMP'))}
+        log.info('launching %s from %s; room %s; resume %s; session %s', self.game, current,
+                 room and room.get('role'), bool(resume or local_resume), self.folder.name)
+        log.debug('game command %s; environment %s', args[1:], shown)
+        with game_log.open('a',encoding='utf-8') as out:
             self.process=subprocess.Popen(args,cwd=current,env=env,stdout=out,stderr=out)
+        log.info('game process %s started', self.process.pid)
         atomic_json(self.folder/'launcher.json',{'pid':self.process.pid,'game':self.game,'install':str(current)})
         self.persist()
 
@@ -187,4 +194,7 @@ class Session:
             self.library.activate(*self.pending);self.pending=None
         if status.get('phase')=='resume-failed':raise ValueError('The checkpoint could not be restored. It is retained in your game’s checkpoints folder.')
         (self.library.root/'active-session.json').unlink(missing_ok=True)
-        return {'phase':'stopped','exit_code':self.process.returncode}
+        code=self.process.returncode
+        (log.info if code in (0,None) else log.warning)('game %s exited with code %s after %.0f s (last phase %s)',
+            self.game, code, time.monotonic()-self.started, status.get('phase'))
+        return {'phase':'stopped','exit_code':code}

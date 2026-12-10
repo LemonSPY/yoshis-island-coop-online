@@ -18,7 +18,10 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget, QVBoxLayout
 
 from bridge import Core, WebBridge
+import logs
 from paths import resource
+
+log = logs.child('webui')
 
 SCHEME = b'splitsync'
 # Fixed types for what Vite emits. mimetypes alone reads the Windows registry, which can map .js to text/plain;
@@ -65,6 +68,22 @@ class DistHandler(QWebEngineUrlSchemeHandler):
         buffer.open(QIODevice.OpenModeFlag.ReadOnly)
         self.buffers.append(buffer)
         job.reply(QByteArray(mime.encode()), buffer)
+
+
+class LoggedPage(QWebEnginePage):
+    """Writes the page's console warnings and errors (and everything with SPLITSYNC_DEBUG=1) to launcher.log."""
+    errors = []
+
+    def javaScriptConsoleMessage(self, level, message, line, source):
+        Level = QWebEnginePage.JavaScriptConsoleMessageLevel
+        where = f'{source.rsplit("/", 1)[-1]}:{line}'
+        if level == Level.ErrorMessageLevel:
+            LoggedPage.errors.append(f'{message} ({where})')
+            log.error('page: %s (%s)', message, where)
+        elif level == Level.WarningMessageLevel:
+            log.warning('page: %s (%s)', message, where)
+        else:
+            log.debug('page: %s (%s)', message, where)
 
 
 def register_scheme():
@@ -116,6 +135,7 @@ class Window(QWidget):
         if self.acrylic:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.view = QWebEngineView(self)
+        self.view.setPage(LoggedPage(self.view))
         self.view.page().setBackgroundColor(QColor(0, 0, 0, 0) if self.acrylic else QColor('#0f1520'))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -132,6 +152,7 @@ class Window(QWidget):
         self.view.load(QUrl(dev_url) if dev_url else QUrl(f'{SCHEME.decode()}://app/index.html'))
 
     def _after_load(self, ok: bool):
+        log.info('page loaded: %s (%s)', ok, self.view.url().toString())
         self.core.translucent = self.acrylic and windows11_backdrop(self, True)
         self.bridge._emit('state', self.core.state())     # the UI switches to its opaque theme when False
 
@@ -183,4 +204,25 @@ def main(library, dev_url: str = '') -> int:
         window = Window(core, dev_url)
         holder['window'] = window
         fade_in(window)
+        log.info('window open (acrylic %s)', window.acrylic)
+        if os.environ.get('SPLITSYNC_SELF_CHECK'):
+            self_check(window, int(os.environ['SPLITSYNC_SELF_CHECK']))
         return app.exec()
+
+
+def self_check(window: 'Window', seconds: int):
+    """tools/smoke_test.py: after `seconds`, print what rendered as one JSON line and close."""
+    from PySide6.QtCore import QTimer
+    import json
+
+    def report(result):
+        data = result if isinstance(result, dict) else {'raw': result}
+        data['console_errors'] = LoggedPage.errors
+        print('SELF_CHECK ' + json.dumps(data), flush=True)
+        QApplication.instance().quit()
+
+    script = ("(() => { const app = document.getElementById('app') || document.body;"
+              " return {title: document.title, nodes: app.querySelectorAll('*').length,"
+              " text: (app.innerText || '').slice(0, 300), bridge: !!(window.qt && window.qt.webChannelTransport),"
+              " nav: [...document.querySelectorAll('nav a, nav button')].map(e => e.innerText.trim()).filter(Boolean)}; })()")
+    QTimer.singleShot(seconds * 1000, lambda: window.view.page().runJavaScript(script, 0, report))

@@ -65,6 +65,8 @@ def collect(library):
         for name in ('game.log', 'launcher.json', 'status.json'):
             if (folder/name).is_file():
                 found.append((f'sessions/{number}/{name}', folder/name))
+    for path in sorted((root/'logs').glob('launcher.log*')) if (root/'logs').is_dir() else []:
+        found.append((f'launcher/{path.name}', path))
     for game in GAMES:
         logs = root/'games'/game/'logs'
         for path in sorted(logs.glob('*.log')) if logs.is_dir() else []:

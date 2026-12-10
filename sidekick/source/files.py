@@ -46,6 +46,10 @@ NOT_LIVE = ("Sending files to friends isn't live on the SplitSync service yet. "
             'Your file manager still works.')
 
 
+import logs
+_log = logs.child('files')
+
+
 class FileError(ValueError):
     """A file problem with a message the player can act on."""
 
@@ -261,14 +265,14 @@ def default_export_folder():
 
 # mailbox (small messages through the SplitSync account) ──────────────────
 
-def _mail(method, path, token, body=None, timeout=20):
+def _mail(method, path, token, body=None, timeout=20, site=None):
     headers = {'User-Agent': account.USER_AGENT, 'Authorization': 'Bearer ' + token,
                'Accept': 'application/json'}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
         headers['Content-Type'] = 'application/json'
-    request = urllib.request.Request(account.SITE + path, data=data, headers=headers, method=method)
+    request = urllib.request.Request((site or account.SITE) + path, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read(1024 * 1024) or b'{}')
@@ -292,6 +296,8 @@ def _mail(method, path, token, body=None, timeout=20):
 
 
 class Mailbox:
+    site = None                      # None: the SplitSync site. tools/smoke_test.py points it at a local stand-in.
+
     def __init__(self, account_):
         self.account = account_
 
@@ -301,10 +307,11 @@ class Mailbox:
         return self.account._token()
 
     def post(self, to, kind, body, ttl):
-        _mail('POST', '/api/client/mailbox', self.token(), {'to': to, 'kind': kind, 'body': body, 'ttlSeconds': ttl})
+        _mail('POST', '/api/client/mailbox', self.token(), {'to': to, 'kind': kind, 'body': body, 'ttlSeconds': ttl},
+              site=self.site)
 
     def fetch(self):
-        reply = _mail('GET', '/api/client/mailbox', self.token())
+        reply = _mail('GET', '/api/client/mailbox', self.token(), site=self.site)
         messages = []
         for item in reply.get('messages', []):
             try:
@@ -316,7 +323,7 @@ class Mailbox:
 
     def ack(self, ids):
         if ids:
-            _mail('POST', '/api/client/mailbox/ack', self.token(), {'ids': ids})
+            _mail('POST', '/api/client/mailbox/ack', self.token(), {'ids': ids}, site=self.site)
 
 
 # transfers ────────────────────────────────────────────────────────────────
@@ -533,6 +540,8 @@ class Transfers:
             self.loop.call_soon_threadsafe(task.cancel)
 
     def _note(self, tid, text):
+        if self.notes.get(tid) != text:
+            _log.info('transfer %s: %s', tid[:8], text)
         self.notes[tid] = text
 
     async def _io(self, function, *args):
@@ -541,8 +550,8 @@ class Transfers:
     async def _post_quiet(self, to, kind, body, ttl=OFFER_DAYS * 86400):
         try:
             await self._io(self.mailbox.post, to, kind, body, ttl)
-        except (FileError, AccountError):
-            pass
+        except (FileError, AccountError) as error:
+            _log.warning('mailbox %s message not sent: %s', kind, error)
 
     def _interval(self):
         if self.waiting:

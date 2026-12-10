@@ -11,6 +11,7 @@ from threading import Event, Thread
 import time
 
 from account import Account, AccountError, SIGNUP_URL
+import logs
 from diagnostics import run_diagnostics
 from files import FileShelf, Transfers, default_export_folder, describe_size, is_program
 from expansions import ExpansionError, Expansions, NeedsPackages, is_owner, pack, upload_keys
@@ -46,7 +47,13 @@ update | launcher-update | version | status | help | quit"""
 class Terminal:
     def __init__(self, library, report=print):
         self.library = library
-        self.report = report
+        logs.setup(library.root)
+        self.log = logs.child('terminal')
+        def logged(*parts):
+            self.log.info('report: %s', ' '.join(map(str, parts)))
+            report(*parts)
+        self.report = logged
+        self.last_phase = None
         self.game = library.settings.get('selected_game','yoshi')
         if self.game not in GAMES:
             self.game = 'yoshi'
@@ -74,6 +81,9 @@ class Terminal:
         if self.account.signed_in:
             self.transfers.start()       # resumes unfinished transfers; needs aioice
         self.install_inline = True        # the GUI turns this off and installs with progress itself
+        from library import APP_VERSION
+        self.log.info('launcher %s started; data %s; game %s; signed in %s; session adopted %s',
+                      APP_VERSION, library.root, self.game, self.account.signed_in, bool(self.session))
 
     def require_account(self):
         if not self.account.signed_in:
@@ -171,6 +181,11 @@ class Terminal:
                 if action in ('saved-exit', 'saved-lobby') and session.game == 'yoshi':
                     session.exit_checkpoint()
             status = session.poll()
+            phase = status.get('phase')
+            if phase != self.last_phase:
+                self.log.info('game %s phase %s -> %s (slot %s, sim %s)', session.game, self.last_phase, phase,
+                              status.get('slot'), status.get('sim'))
+                self.last_phase = phase
             if status.get('phase') == 'stopped':
                 self.session = None
                 self.report(f"Game closed ({status['exit_code']}).")
@@ -242,6 +257,16 @@ class Terminal:
         return self.execute(cmd,args)
 
     def execute(self,cmd,args=()):
+        self.log.info('command: %s (%d argument(s))', cmd, len(args))
+        self.log.debug('command arguments: %r', list(args) if cmd != 'login-password' else '(hidden)')
+        try:
+            return self._execute(cmd, args)
+        except Exception as error:
+            self.log.warning('command %s failed: %s: %s', cmd, type(error).__name__, error,
+                             exc_info=not isinstance(error, (ValueError, AccountError)))
+            raise
+
+    def _execute(self,cmd,args=()):
         value = ' '.join(args)
         if cmd == 'quit':
             self.idle()
@@ -755,6 +780,7 @@ def main():
                 try:
                     terminal.tick()
                 except (OSError, ValueError, RuntimeError) as error:
+                    terminal.log.warning('tick: %s: %s', type(error).__name__, error)
                     print(error)
                 try:
                     line = commands.get(timeout=.25)
