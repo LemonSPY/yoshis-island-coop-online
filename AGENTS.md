@@ -16,14 +16,19 @@ SplitSync is a portable launcher and service for supported co-op game conversion
   file transfers). For launcher, session or UI changes also run `python tools/smoke_test.py`.
 - **Merging is not releasing.** Installed launchers read `sidekick/compatibility.json` from `main`, so
   `launcher.latest` changes only in the commit that is tagged for release.
-- **Status lives in `SPLITSYNC_BACKLOG.md`.** No separate handoff files.
+- **`ROADMAP.md` is the task list and its order is the priority.** Detail and history stay in
+  `SPLITSYNC_BACKLOG.md`. No separate handoff files.
+- **The loop bot (`tools/discord_loop_bot.py`) counts as the development chat.** Pause it before working
+  in this folder by hand; it pauses itself when it finds uncommitted changes.
 - **Report in short messages** the owner can read on a phone. Don't pad estimates; most tasks here take
   minutes to hours, not days.
 
 ## Who changes this repository
 
 - **Only Claude commits, pushes, tags, releases, merges or changes branches and settings in this
-  repository.** Other agents (including the web agent) read it but never write to it.
+  repository.** Other agents (including the web agent) read it but never write to it. One exception:
+  Codex CLI workers that Claude starts may edit files inside their own temporary worktree under
+  `.claude/worktrees/`; they never commit, merge or push (see `CLAUDE.md`).
 - The web agent owns the live site and its hosted source. To ask Claude for a client or repository
   change, it opens a GitHub issue labelled `for-claude`. Claude asks the web agent for site or
   service changes with issues labelled `for-web`. Each request says the user-facing outcome, the

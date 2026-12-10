@@ -15,3 +15,13 @@ splitsync-patch-key.txt
 node_modules/
 sidekick/ui/dist/
 !docs/launcher-redesign/build/
+
+# Development loop bot (tools/discord_loop_bot.py). .env holds the Discord token: never commit.
+.env
+.claude/worktrees/
+.claude/settings.local.json
+tools/loop.log
+tools/loop.log.1
+tools/bot_state.json
+tools/bot_state.tmp
+tools/latest_preview.png
