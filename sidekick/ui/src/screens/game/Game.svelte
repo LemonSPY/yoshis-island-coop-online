@@ -1,56 +1,68 @@
 <script lang="ts">
-  // Game page: full art fading into the glass, three facts, the primary row (Host / Solo / Join), and quiet links.
+  // Game page (mockup 3-game.png): the art fills the page and fades into the glass, the title sits bottom-left
+  // with three facts and Host / Solo / Join, rare links bottom-right.
   import { app, route as routeStore } from '../../shell/state';
   import { navigate } from '../../shell/ui';
-  import Cover from '../../kit/Cover.svelte';
-  import Badge from '../../kit/Badge.svelte';
   import SlotBar from '../../kit/SlotBar.svelte';
+  import { artFor, ISLAND } from '../../demo/art';
+  import { artParallax } from '../../motion/actions';
 
   const game = $derived(($app?.games ?? []).find((g) => g.id === $routeStore.gameId));
+  const art = $derived(game ? artFor(game.id) : null);
 </script>
 
-{#if game}
+{#if game && art}
   <section class="page">
-    <button class="back" onclick={() => navigate('games')}>← My Games</button>
-    <div class="hero">
-      <Cover title={game.title} ratio="16:9" seed={game.id} fill />
-      <div class="fade" aria-hidden="true"></div>
-      <div class="over">
-        <Badge tone={game.mode === 'coop' ? 'mint' : 'muted'}>{game.mode === 'coop' ? 'Co-op' : 'Solo'}</Badge>
-        <h1 class="title">{game.title}</h1>
-        <div class="facts">
-          <div><small>Your save</small><b>{game.save ?? 'No save yet'}</b></div>
-          <div><small>Build</small><b>{game.installed ? 'Installed' : 'Not installed'}</b></div>
-          <div><small>Controller</small><b>{game.controller ?? 'Not set'}</b></div>
-        </div>
-        {#if !game.installed}
-          <p class="why">Pick the game file to play. <SlotBar slot="game.card.needs_setup" ctx={game} size="sm" /></p>
-        {/if}
-        <div class="primary"><SlotBar slot="game.primary" ctx={game} /></div>
-      </div>
+    <div class="gh" aria-hidden="true">
+      <img src={ISLAND} alt="" style="filter:{art.filter}" use:artParallax />
     </div>
-    <footer class="links">
-      <SlotBar slot="game.links" ctx={game} size="sm" align="end" />
-    </footer>
+    <button class="back" onclick={() => navigate('games')}>← My Games</button>
+    <div class="gi">
+      <span class="eyebrow {game.mode === 'coop' ? '' : 'muted'}">{game.mode === 'coop' ? 'Co-op ready · 2 players' : 'Solo only'}{game.status === 'testing' ? ' · in testing' : ''}</span>
+      <h1 class="title">{game.title}</h1>
+      <div class="facts">
+        <span><b>{game.save ?? 'No save yet'}</b>{game.save ? 'Your save' : 'Starts a new save'}</span>
+        <span><b>{game.installed ? 'Installed' : 'Not set up'}</b>{game.installed ? 'Up to date' : 'Pick the game file'}</span>
+        <span><b>{game.controller ?? 'Keyboard'}</b>{game.controller ? 'Connected' : 'Plug in a controller any time'}</span>
+      </div>
+      {#if game.installed}
+        <div class="acts"><SlotBar slot="game.primary" ctx={game} size="lg" /></div>
+        <div class="sub">Solo plays your own save, with no sync and no room.</div>
+      {:else}
+        <div class="acts"><SlotBar slot="game.card.needs_setup" ctx={game} size="lg" limit={0} /></div>
+        <div class="sub">SplitSync never downloads games. Point it at your own copy once.</div>
+      {/if}
+    </div>
+    <div class="more"><SlotBar slot="game.links" ctx={game} size="sm" align="end" /></div>
   </section>
 {:else}
   <p class="muted">That game is not in your library.</p>
 {/if}
 
 <style>
-  .page { display: flex; flex-direction: column; gap: var(--space-4); min-height: 100%; }
-  .back { align-self: flex-start; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; padding: 0; }
-  .back:hover { color: var(--text); }
-  .hero { position: relative; margin: 0 -36px; height: 64vh; min-height: 440px; overflow: hidden; display: flex; align-items: flex-end; }
-  .fade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--glass-tint) 4%, transparent 55%), linear-gradient(90deg, rgba(10,14,22,.7), transparent 65%); }
-  .over { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: 0 var(--space-10) var(--space-10); max-width: 760px; }
-  .title { margin: 0; font-size: 64px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
-  .facts { display: grid; grid-template-columns: repeat(3, auto); gap: var(--space-8); justify-content: start; }
-  .facts small { display: block; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
-  .facts b { font-weight: 600; }
-  .primary { display: flex; margin-top: var(--space-2); }
-  .why { margin: 0; color: var(--muted); display: flex; align-items: center; gap: var(--space-3); font-size: var(--fs-caption); }
-  .links { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
+  .page { position: relative; flex: 1; min-height: 640px; margin: calc(var(--page-top) * -1) calc(var(--page-x) * -1) -40px; overflow: hidden; }
+  .gh { position: absolute; left: 0; top: 0; right: 0; height: 78%; overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 45%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(180deg, #000 35%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 45%); mask-composite: intersect; animation: reveal 1.1s var(--ease-emph) both; }
+  .gh img { width: 104%; height: 104%; margin: -2%; object-fit: cover; object-position: 70% 40%; }
+  @keyframes reveal { from { opacity: 0; transform: scale(1.06); } }
+  .back { position: absolute; left: 44px; top: 32px; z-index: 2; background: none; border: 0; padding: 0; font: inherit; font-size: 13.5px;
+    color: var(--muted); font-weight: 600; cursor: pointer; transition: color var(--dur-ui), transform var(--dur-ui) var(--ease-out); }
+  .back:hover { color: var(--text); transform: translateX(-3px); }
+  .gi { position: absolute; left: 56px; bottom: 56px; width: min(720px, calc(100% - 340px)); z-index: 2; }
+  .gi > * { animation: rise var(--dur-slow) var(--ease-emph) both; }
+  .gi > :nth-child(2) { animation-delay: 80ms; } .gi > :nth-child(3) { animation-delay: 160ms; }
+  .gi > :nth-child(4) { animation-delay: 240ms; } .gi > :nth-child(5) { animation-delay: 300ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  .title { margin: 12px 0 0; font-size: var(--fs-hero); font-weight: 900; letter-spacing: var(--track-display); line-height: 1; }
+  .facts { display: flex; gap: 26px; margin: 18px 0 30px; font-size: 13.5px; color: var(--muted); flex-wrap: wrap; }
+  .facts b { display: block; color: var(--text); font-size: 15px; margin-bottom: 2px; }
+  .acts { display: flex; gap: 12px; align-items: center; }
+  .sub { margin-top: 16px; font-size: 13px; color: var(--faint); }
+  .more { position: absolute; right: 52px; bottom: 50px; z-index: 2; }
+  .more :global(.btn:not(.primary)) { background: transparent; backdrop-filter: none; color: var(--muted); padding: 0 10px; }
+  .more :global(.btn:not(.primary):hover) { color: var(--text); }
   .muted { color: var(--muted); }
-  @media (max-width: 760px) { .facts { grid-template-columns: 1fr; gap: var(--space-4); } .title { font-size: 32px; } }
+  @media (max-width: 1100px) { .title { font-size: 44px; } .gi { width: calc(100% - 100px); bottom: 110px; } }
 </style>

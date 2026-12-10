@@ -12,3 +12,5 @@ export const sheet = writable<SheetState | null>(null);
 export const toasts = writable<Toast[]>([]);
 export const app = writable<AppState | null>(null);
 export const booting = writable(true);
+/** The search text shared by Home and My Games (typing on Home and pressing Enter opens My Games filtered). */
+export const search = writable('');

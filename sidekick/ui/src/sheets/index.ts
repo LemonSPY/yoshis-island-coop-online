@@ -13,7 +13,7 @@ export const sheets: Record<string, Component<any>> = {
 };
 
 const titles: Record<string, string | ((ctx: any) => string)> = {
-  host: (g) => `Host ${g?.title ?? 'co-op'}`,
+  host: 'Host co-op',
   join: 'Join a friend',
   controls: (g) => `Controls · ${g?.title ?? ''}`,
   settings: 'Settings',
@@ -22,13 +22,22 @@ const titles: Record<string, string | ((ctx: any) => string)> = {
   mods: (g) => `Mods · ${g?.title ?? ''}`,
 };
 
+const subtitles: Record<string, (ctx: any) => string> = {
+  host: (g) => (g ? `${g.title} · room opens when you start · friends only` : ''),
+  join: (g) => (g ? `${g.title} · type the room name your friend shared` : ''),
+};
+
+export function sheetSubtitle(name: string, ctx: unknown): string {
+  return subtitles[name]?.(ctx) ?? '';
+}
+
 export function sheetTitle(name: string, ctx: unknown): string {
   const t = titles[name];
   return typeof t === 'function' ? t(ctx) : t ?? name;
 }
 
 // Wider sheets for dense pages (settings has a category column).
-const widths: Record<string, number> = { settings: 680, host: 460, controls: 460 };
+const widths: Record<string, number> = { settings: 720, host: 470, controls: 470 };
 export function sheetWidth(name: string): number {
-  return widths[name] ?? 440;
+  return widths[name] ?? 470;
 }

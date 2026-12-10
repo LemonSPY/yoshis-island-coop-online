@@ -39,4 +39,8 @@ export interface AppState {
   notices: Notice[];
   /** Desktop only: whether the OS gave the window a real blur (else the UI uses its opaque theme). */
   window?: { translucent: boolean };
+  /** Games found by the folder scan that are not in the library yet (rom-scan). */
+  found?: FoundGame[];
 }
+
+export interface FoundGame { path: string; folder: string; title: string; system: string; gameId?: string }

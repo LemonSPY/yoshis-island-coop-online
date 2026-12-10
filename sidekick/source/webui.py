@@ -10,7 +10,7 @@ import platform
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QUrl, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QEasingCurve, QIODevice, QPropertyAnimation, QUrl, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineUrlRequestJob, QWebEngineUrlScheme, QWebEngineUrlSchemeHandler
@@ -151,6 +151,19 @@ def pick_game_files() -> list[str]:
     return paths
 
 
+def fade_in(window: QWidget):
+    """Open the window with a short fade instead of popping in (the splash then takes over inside)."""
+    window.setWindowOpacity(0.0)
+    window.show()
+    animation = QPropertyAnimation(window, b'windowOpacity', window)
+    animation.setDuration(260)
+    animation.setStartValue(0.0)
+    animation.setEndValue(1.0)
+    animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+    animation.start()
+    window._fade = animation          # keep a reference until it finishes
+
+
 def main(library, dev_url: str = '') -> int:
     from main import Terminal, library_lock
     if not dev_url:
@@ -169,5 +182,5 @@ def main(library, dev_url: str = '') -> int:
                     window=lambda op: holder['window'].window_op(op))
         window = Window(core, dev_url)
         holder['window'] = window
-        window.show()
+        fade_in(window)
         return app.exec()

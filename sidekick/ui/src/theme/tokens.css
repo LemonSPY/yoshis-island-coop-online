@@ -1,33 +1,45 @@
-/* All colors, type, spacing, radii and motion live here. Values mirror themes/default.json. */
+/* All colors, type, spacing, radii and motion live here. Values follow the round-3 mockups
+   (docs/launcher-redesign/source/v3.css) and mirror themes/default.json. */
+@import '@fontsource-variable/inter';
+
 :root {
-  --glass-tint: rgba(12, 16, 26, 0.72);
-  --glass-sidebar: rgba(20, 28, 40, 0.62);
-  --glass-sheet: rgba(14, 19, 30, 0.92);
+  /* The window is the glass: a light tint over the OS acrylic, so the desktop shows through. */
+  --glass-tint: linear-gradient(160deg, rgba(18, 26, 31, 0.5), rgba(12, 18, 22, 0.64));
+  --glass-tint-solid: rgba(14, 20, 25, 0.6);
+  --glass-sidebar: rgba(255, 255, 255, 0.035);
+  --glass-sheet: rgba(24, 33, 39, 0.82);
   --glass-raised: rgba(255, 255, 255, 0.07);
   --glass-hover: rgba(255, 255, 255, 0.12);
   --glass-press: rgba(255, 255, 255, 0.16);
-  --text: #f2f5f7;
-  --muted: #9aa6b2;
-  --faint: #5f6b78;
+  --glass-button: rgba(255, 255, 255, 0.1);
+  --text: #f2f7f6;
+  --muted: rgba(230, 240, 238, 0.6);
+  --faint: rgba(230, 240, 238, 0.36);
   --mint: #7be0a0;
   --mint-hover: #92e9b1;
-  --mint-ink: #06241a;
+  --mint-ink: #05170d;
+  --mint-glow: rgba(123, 224, 160, 0.35);
   --coral: #ff8a7a;
-  --amber: #f5c063;
+  --amber: #f5c46b;
+  --sky: #8fc8ff;
+  --lilac: #c3a8ff;
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.16);
-  --backdrop: rgba(0, 0, 0, 0.35);
-  --badge-bg: rgba(0, 0, 0, 0.4);
+  --edge: rgba(255, 255, 255, 0.16);
+  --backdrop: rgba(4, 8, 10, 0.35);
+  --badge-bg: rgba(0, 0, 0, 0.6);
+  --ink-fade: rgba(5, 10, 12, 0.9);
 
-  /* Radii: pills for chips, badges, buttons; 12 inputs; 14 cards and menus; 22 sheets. */
+  /* Radii: 12 buttons and inputs, 14 cards, 22 hero and sheets, pills only for chips and avatars. */
   --radius-pill: 999px;
   --radius-input: 12px;
+  --radius-button: 12px;
   --radius-card: 14px;
   --radius-sheet: 22px;
   --radius-sm: 12px;
   --radius-md: 14px;
   --radius-lg: 22px;
-  --radius-window: 16px;
+  --radius-window: 14px;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -38,50 +50,61 @@
   --space-8: 32px;
   --space-10: 40px;
   --gutter: 16px;
+  --page-x: 44px;
+  --page-top: 38px;
 
   /* Control heights. */
-  --h-sm: 32px;
-  --h-md: 40px;
-  --h-field: 42px;
+  --h-sm: 34px;
+  --h-md: 44px;
+  --h-lg: 52px;
+  --h-field: 44px;
 
-  /* Type: one family, four sizes. */
-  --font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
-  --fs-caption: 12px;
+  /* Type: Inter (bundled, OFL). Display is heavy and tight, like the mockups. */
+  --font: "Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --fs-caption: 12.5px;
   --fs-body: 14px;
-  --fs-title: 18px;
-  --fs-display: 36px;
+  --fs-nav: 14.5px;
+  --fs-title: 20px;
+  --fs-page: 34px;
+  --fs-display: 54px;
+  --fs-hero: 64px;
   --lh: 1.45;
+  --track-display: -0.04em;
+  --track-title: -0.02em;
 
   --dur-fast: 90ms;
   --dur-ui: 180ms;
-  --dur-sheet: 240ms;
+  --dur-sheet: 320ms;
+  --dur-slow: 600ms;
   --dur-intro: 1400ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-emph: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.3, 1.3, 0.5, 1);
 
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 18px 40px rgba(0, 0, 0, 0.5);
   --focus-ring: 0 0 0 2px var(--mint);
   --sidebar-w: 232px;
   color-scheme: dark;
 }
 
-/* Dark is the only theme for now. Light/system variants will override these tokens here. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) { color-scheme: dark; }
-}
-
-/* Opaque fallback when the OS gives no blur (Windows 10, Linux without KWin blur, reduce transparency). */
+/* Opaque fallback when the OS gives no blur (Windows 10, Linux without blur, transparency off). */
 :root[data-transparency="off"] {
-  --glass-tint: #0f1520;
-  --glass-sidebar: #151d2a;
-  --glass-sheet: #0c111b;
+  --glass-tint: linear-gradient(160deg, #141d23, #0e151a);
+  --glass-tint-solid: #10181d;
+  --glass-sidebar: rgba(255, 255, 255, 0.03);
+  --glass-sheet: #19232a;
 }
 
 :root[data-reduce-motion="true"] {
   --dur-fast: 0ms;
   --dur-ui: 60ms;
   --dur-sheet: 60ms;
+  --dur-slow: 60ms;
   --dur-intro: 300ms;
 }
+
+* { box-sizing: border-box; }
 
 html, body {
   margin: 0;
@@ -92,20 +115,36 @@ html, body {
   font-size: var(--fs-body);
   line-height: var(--lh);
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
   overflow: hidden;
   user-select: none;
 }
 
+/* Thin glass scrollbars instead of the bright native ones. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); background-clip: padding-box; border: 3px solid transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+
 /* Keyboard focus is always a mint ring. The transparent outline keeps it visible in forced-colors mode. */
 :focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
 
-/* Demo only (site preview, screenshots): a wallpaper behind a floating window so the glass reads like the mockups. */
+/* Shared text styles. */
+.display { font-size: var(--fs-display); font-weight: 900; letter-spacing: var(--track-display); line-height: 1; margin: 0; }
+.page-title { font-size: var(--fs-page); font-weight: 900; letter-spacing: var(--track-display); line-height: 1; margin: 0; }
+.section-title { font-size: var(--fs-title); font-weight: 800; letter-spacing: var(--track-title); margin: 0; }
+.eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mint); }
+.eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.eyebrow.amber { color: var(--amber); } .eyebrow.coral { color: var(--coral); } .eyebrow.muted { color: var(--faint); }
+
+/* Demo only (site preview, screenshots): the mockup wallpaper behind a floating window so the glass reads. */
 :root[data-demo] body {
   background:
-    radial-gradient(circle at 18% 22%, rgba(60, 200, 150, .55), transparent 38%),
-    radial-gradient(circle at 92% 8%, rgba(70, 110, 255, .55), transparent 40%),
-    radial-gradient(circle at 80% 92%, rgba(230, 90, 110, .45), transparent 42%),
-    radial-gradient(circle at 10% 95%, rgba(120, 70, 220, .35), transparent 40%),
-    #0c1222;
+    radial-gradient(38% 50% at 12% 18%, #2fbf8f 0%, transparent 70%),
+    radial-gradient(40% 55% at 88% 12%, #3a6fe0 0%, transparent 70%),
+    radial-gradient(45% 55% at 75% 92%, #e0637a 0%, transparent 70%),
+    radial-gradient(35% 45% at 25% 95%, #7a4fd6 0%, transparent 70%),
+    linear-gradient(135deg, #0f2233, #1a1f3d 55%, #2a1830);
 }
-:root[data-demo] .frame { inset: 44px; border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
+:root[data-demo] .frame { inset: 44px 64px; box-shadow: 0 40px 120px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .12); }

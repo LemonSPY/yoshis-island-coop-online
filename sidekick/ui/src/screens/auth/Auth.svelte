@@ -6,8 +6,9 @@
   import { command, navigate, refresh, toast } from '../../shell/ui';
   import Field from '../../kit/Field.svelte';
   import Button from '../../kit/Button.svelte';
-  import Icon from '../../kit/Icon.svelte';
   import Badge from '../../kit/Badge.svelte';
+  import ArtBackdrop from '../../kit/ArtBackdrop.svelte';
+  import mark from '../../assets/mark.svg';
 
   let mode = $state<'login' | 'create'>('login');
   let email = $state('');
@@ -53,9 +54,11 @@
 
 </script>
 
-<section class="auth">
+<section class="wrap">
+<ArtBackdrop />
+<div class="auth">
   <div class="col form">
-    <div class="brand"><Icon name="mark" size={28} /><span>SplitSync</span></div>
+    <div class="brand"><img src={mark} alt="" width="30" height="30" /><span>SplitSync</span></div>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected={mode === 'login'} class:on={mode === 'login'} onclick={() => (mode = 'login')}>Welcome back</button>
       <button role="tab" aria-selected={mode === 'create'} class:on={mode === 'create'} onclick={() => (mode = 'create')}>Create account</button>
@@ -99,12 +102,17 @@
       <Button label="Get a sign-in code" icon="send" onClick={browser} />
     {/if}
   </div>
+</div>
 </section>
 
 <style>
-  .auth { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-10); align-items: center; padding: 40px 56px; max-width: 960px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+  .wrap { position: relative; isolation: isolate; flex: 1; display: grid; place-items: center; overflow: hidden; }
+  .auth { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; align-items: center; padding: 48px 52px; width: min(980px, calc(100% - 64px));
+    border-radius: 24px; background: rgba(16, 24, 29, .58); border: 1px solid var(--edge); backdrop-filter: blur(40px) saturate(160%);
+    box-shadow: 0 40px 120px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .1); animation: card-in 800ms var(--ease-emph) both; }
+  @keyframes card-in { from { opacity: 0; transform: translateY(24px) scale(.98); filter: blur(6px); } }
   .col { display: flex; flex-direction: column; gap: var(--space-4); }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: -.02em; margin-bottom: 6px; }
   .tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--line); }
   .tabs button { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; font-size: 15px; padding: 8px 0; cursor: pointer; border-bottom: 2px solid transparent; }
   .tabs button.on { color: var(--text); border-bottom-color: var(--mint); }
@@ -122,8 +130,8 @@
   .meter[data-level='1'] span:nth-child(1) { background: var(--coral); }
   .meter[data-level='2'] span:nth-child(-n+2) { background: var(--amber); }
   .meter[data-level='3'] span { background: var(--mint); }
-  .side { padding: var(--space-8); border-radius: var(--radius-lg); background: var(--glass-raised); align-items: flex-start; }
-  h2 { margin: 0; font-size: var(--fs-title); }
+  .side { padding: 32px; border-radius: 18px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); align-items: flex-start; }
+  h2 { margin: 0; font-size: var(--fs-title); font-weight: 800; letter-spacing: -.02em; }
   .muted { margin: 0; color: var(--muted); }
   .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 30px; font-weight: 800; letter-spacing: 0.12em; color: var(--mint); }
   .url { color: var(--muted); font-size: var(--fs-caption); word-break: break-all; user-select: text; }
