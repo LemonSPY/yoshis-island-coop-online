@@ -59,7 +59,11 @@ jobs:
         with: {python-version: '3.12'}
       - name: Read version
         run: echo "VERSION=$(python3 -c "import re;print(re.search(r\"APP_VERSION = '([^']+)'\",open('sidekick/source/library.py').read())[1])")" >> "$GITHUB_ENV"
-      - run: pip install -r sidekick/requirements-gui.txt ${{ env.PYINSTALLER }} pillow
+      # Intel Macs have no cryptography wheel, so pip compiles it. Link OpenSSL statically: a dynamic
+      # one clashes with Python's copy inside the app, and file sharing and mods fail to load.
+      - run: |
+          export OPENSSL_STATIC=1 OPENSSL_DIR="$(brew --prefix openssl@3)"
+          pip install -r sidekick/requirements-gui.txt ${{ env.PYINSTALLER }} pillow
       - run: pyinstaller packaging/sidekick.spec --noconfirm --distpath dist --workpath build
       - name: Smoke test
         env: {QT_QPA_PLATFORM: offscreen}
