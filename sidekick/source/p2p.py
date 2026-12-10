@@ -25,6 +25,13 @@ BATCH = 120                       # block requests per datagram
 DEFAULT_STUN = 'stun.l.google.com:19302'
 CONNECT_TIMEOUT = 25
 IDLE_TIMEOUT = 30                 # no data from the peer for this long ends the link
+CLOSE_TIMEOUT = 2.0
+
+
+async def close_ice(ice):
+    """Close a connection without letting it hold up the transfer: on Windows, asyncio can fail to
+    report a UDP socket as closed, and aioice then waits for that forever."""
+    await asyncio.wait_for(ice.close(), CLOSE_TIMEOUT)
 
 
 class LinkError(ConnectionError):
@@ -105,7 +112,7 @@ class Endpoint:
 
     async def close(self):
         try:
-            await self.ice.close()
+            await close_ice(self.ice)
         except Exception:     # closing a half-open agent must never mask the real error
             pass
 
@@ -138,7 +145,7 @@ class Link:
 
     async def close(self):
         try:
-            await self.ice.close()
+            await close_ice(self.ice)
         except Exception:
             pass
 

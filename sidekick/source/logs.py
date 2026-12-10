@@ -41,5 +41,17 @@ def setup(root):
     return path
 
 
+def close(root=None):
+    """Release log files: those under <root>, or all. Windows cannot delete a folder while its log is open."""
+    folder = (Path(root)/'logs').resolve() if root else None
+    for handler in list(log.handlers):
+        if isinstance(handler, RotatingFileHandler):
+            path = Path(handler.baseFilename).resolve()
+            if folder in (None, path.parent):
+                log.removeHandler(handler)
+                handler.close()
+                _ready.discard(path)
+
+
 def child(name):
     return log.getChild(name)

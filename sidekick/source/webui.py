@@ -216,13 +216,16 @@ def self_check(window: 'Window', seconds: int):
     import json
 
     def report(result):
-        data = result if isinstance(result, dict) else {'raw': result}
+        try:
+            data = json.loads(result)
+        except (TypeError, ValueError):
+            data = {'raw': result}
         data['console_errors'] = LoggedPage.errors
         print('SELF_CHECK ' + json.dumps(data), flush=True)
         QApplication.instance().quit()
 
-    script = ("(() => { const app = document.getElementById('app') || document.body;"
+    script = ("JSON.stringify((() => { const app = document.getElementById('app') || document.body;"
               " return {title: document.title, nodes: app.querySelectorAll('*').length,"
               " text: (app.innerText || '').slice(0, 300), bridge: !!(window.qt && window.qt.webChannelTransport),"
-              " nav: [...document.querySelectorAll('nav a, nav button')].map(e => e.innerText.trim()).filter(Boolean)}; })()")
+              " nav: [...document.querySelectorAll('nav a, nav button')].map(e => e.innerText.trim()).filter(Boolean)}; })())")
     QTimer.singleShot(seconds * 1000, lambda: window.view.page().runJavaScript(script, 0, report))

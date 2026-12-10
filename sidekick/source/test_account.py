@@ -7,6 +7,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import logs
 import account
 from account import Account, AccountError
 from library import Library
@@ -95,6 +96,7 @@ class AccountTest(unittest.TestCase):
 
     def tearDown(self):
         self.account.store.clear()
+        logs.close(self.temp.name)
         self.temp.cleanup()
 
     def test_sign_in_stores_token_protected_and_never_in_settings(self):

@@ -6,6 +6,20 @@ This file applies to manual prompts, automated development loops, and every impl
 
 SplitSync is a portable launcher and service for supported co-op game conversions. The terminal and graphical clients share the same library, settings, game launch, saves, and update rules. A game port remains playable independently of the launcher. No ROMs or proprietary game assets are distributed.
 
+## How development runs
+
+- **One development chat at a time**, in one folder: `C:\claude\yoshis-island-coop-online`. Extra chats
+  only for throwaway experiments, in their own worktree, never on a shared branch.
+- **`main` is the only long-lived branch.** Take a short branch from `main`, merge it back in the same
+  session once the checks pass, then delete it. No stacked or draft pull requests left waiting.
+- **Checks before merging** (`sidekick/source`): `python -m unittest discover` (several minutes, mostly
+  file transfers). For launcher, session or UI changes also run `python tools/smoke_test.py`.
+- **Merging is not releasing.** Installed launchers read `sidekick/compatibility.json` from `main`, so
+  `launcher.latest` changes only in the commit that is tagged for release.
+- **Status lives in `SPLITSYNC_BACKLOG.md`.** No separate handoff files.
+- **Report in short messages** the owner can read on a phone. Don't pad estimates; most tasks here take
+  minutes to hours, not days.
+
 ## Who changes this repository
 
 - **Only Claude commits, pushes, tags, releases, merges or changes branches and settings in this
@@ -76,5 +90,4 @@ SplitSync is a portable launcher and service for supported co-op game conversion
 - [Website and service contract](docs/site-and-api.md)
 - [File manager and sending files to friends](docs/file-sharing.md)
 - [Launcher GUI design system and architecture](docs/gui.md)
-- [Current handoff: state, test status and next steps](docs/HANDOFF.md)
 - [Co-op Lab: profiles, build install, bug bundles, watchdog, replay](docs/coop-lab.md)

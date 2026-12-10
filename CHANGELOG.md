@@ -26,7 +26,8 @@ lobbies but cannot launch that game until they update.
 ## Releasing
 
 1. Bump `APP_VERSION` in `sidekick/source/library.py`.
-2. Add a `launcher.releases` entry to `sidekick/compatibility.json`, set `latest`,
+2. Add a `launcher.releases` entry to `sidekick/compatibility.json`, set `latest` (only now:
+   installed launchers read it from `main`),
    and raise `minimum` if older clients must not launch games any more.
 3. Add a row above. Mark **Required** when `minimum` moves.
 4. Push tag `sidekick-v<version>`. CI refuses the release if these disagree.

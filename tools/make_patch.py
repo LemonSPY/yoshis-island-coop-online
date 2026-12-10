@@ -37,7 +37,7 @@ class PatchRefused(SystemExit):
 
 
 def git(*args):
-    return subprocess.run(['git', '-C', str(ROOT), *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(['git', '-C', str(ROOT), *args], check=True, capture_output=True, text=True, encoding='utf-8').stdout
 
 
 def app_version(text):

@@ -6,7 +6,7 @@ auto-detect need the site/API work in [site-and-api.md](../site-and-api.md) and 
 
 Mockups show the window over an abstract desktop wallpaper so the transparency is visible.
 
-Round 1 (`v1-boxed/`) put everything on screen at once in glass boxes. Feedback: too cluttered and too many boxes.
+Round 1 (removed; see git history) put everything on screen at once in glass boxes. Feedback: too cluttered and too many boxes.
 This round keeps the clean look of the current launcher and fixes what was wrong with it: button placement,
 menus that don't match each other, and no real home or library page.
 

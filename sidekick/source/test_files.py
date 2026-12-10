@@ -18,6 +18,7 @@ from pathlib import Path
 
 import account
 import files
+import logs
 import p2p
 from files import FileError, FileShelf, Transfers, blocked_reason, is_program, rules, safe_name
 from library import Library
@@ -363,6 +364,7 @@ class TerminalFilesTest(unittest.TestCase):
             self.assertEqual(terminal.shelf.entries(), [])
             terminal.transfers.stop()
             terminal.pool.shutdown(wait=False, cancel_futures=True)
+            logs.close(root/'data')
 
 
 if __name__ == '__main__':

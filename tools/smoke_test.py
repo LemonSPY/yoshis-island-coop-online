@@ -66,7 +66,7 @@ def tail(path, lines=15):
 # Lines in client logs that mean something went wrong. Checked case-insensitively; NOISE lines are ignored.
 SUSPECT = re.compile(r'desync|mismatch|diverg|traceback|exception|assert|fatal|crash|segfault|access violation|'
                      r'\berror\b|failed|timed out|disconnect', re.I)
-NOISE = re.compile(r'no joysticks detected|sdl reports 0 joystick|plug controller in|gamepad', re.I)
+NOISE = re.compile(r'no joysticks detected|sdl reports 0 joystick|plug controller in|gamepad|\[netplay selftest\].* error=\s*$', re.I)
 
 
 def scan_log(label, path):
@@ -310,8 +310,8 @@ def check_clients(work, seed_account, seconds):
         if not host.terminal.account.signed_in:
             fail('the copied sign-in did not load; sign in to the launcher on this PC first')
             return
-        for client in clients:
-            client.run('friend-add', 'Smoke ' + client.name, 'smoke', HOST_EMAIL if client is guest else GUEST_EMAIL)
+        host.run('friend-add', 'Smoke guest', 'smoke', GUEST_EMAIL)
+        guest.run('friend-add', 'Smoke host', 'smoke', HOST_EMAIL)
 
         room = 'smoke-' + ''.join(random.choice('abcdefghjkmnpqrstuvwxyz23456789') for _ in range(8))
         say(f'host hosts {room}; guest joins')
