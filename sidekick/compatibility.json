@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "launcher": {
-    "latest": "0.3.0-preview.14",
+    "latest": "0.3.0-preview.15",
     "minimum": "0.3.0-preview.1",
     "releases": [
       {
@@ -25,7 +25,7 @@
           "0.3.0-preview.14",
           "0.3.0-preview.15"
         ],
-        "summary": "Patch: a Files manager for any file from your PC, and sending files straight to friends in your lobby (no port forwarding; resumes after interruptions). Sending turns on once the SplitSync site adds its mailbox."
+        "summary": "Patch: a Files manager for any file from your PC, and sending files straight to friends in your lobby (no port forwarding; resumes after interruptions). The launcher now keeps a log that Save logs includes."
       },
       {
         "version": "0.3.0-preview.14",

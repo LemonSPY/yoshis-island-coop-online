@@ -17,7 +17,7 @@ if __name__ == '__main__':
     if '--terminal' in sys.argv:
         sys.argv.remove('--terminal')
         from main import main
-    elif '--new-ui' in sys.argv:             # the web UI (sidekick/ui); the Qt GUI stays the default for now
+    elif '--new-ui' in sys.argv and not getattr(sys, 'frozen', False):   # web UI: source runs only for now
         sys.argv.remove('--new-ui')
         from main import Library, DATA_DIR
         from webui import main

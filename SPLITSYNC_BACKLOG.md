@@ -4,7 +4,7 @@
 
 - `main` holds everything: file sharing, the new web UI (`--new-ui`, build with `npm ci && npm run build`
   in `sidekick/ui`; not in the installers yet) and Co-op Lab.
-- 0.3.0-preview.15 is **not released**; `launcher.latest` stays at preview.14 until it is tagged.
+- Latest release: 0.3.0-preview.15.
 - The Yoshi boss-platform revive change in `native/yi_coop_native.c` has never been built or run.
 - New UI still to do: wire sign-up and profile to the site, ROM folder scan, package it with the installers.
 - Wii spike: local branch `spike/wii-libretro` only, not merged.

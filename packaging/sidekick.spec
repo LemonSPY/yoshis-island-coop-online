@@ -26,7 +26,8 @@ a = Analysis(
                    'cryptography.hazmat.primitives.ciphers.aead',
                    'cryptography.hazmat.primitives.asymmetric.x25519', 'cryptography.hazmat.primitives.kdf.hkdf',
                    'cryptography.hazmat.primitives.asymmetric.ed25519'],
-    excludes=['tkinter', 'test_session', 'test_expansions', 'test_logbundle', 'test_whats_new', 'test_files', 'test_nat',
+    excludes=['tkinter', 'webui', 'bridge', 'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets', 'PySide6.QtWebChannel',
+              'test_session', 'test_expansions', 'test_logbundle', 'test_whats_new', 'test_files', 'test_nat',
               'test_patches', 'test_prune_downloads', 'test_profiles', 'test_coop_install', 'test_bundles', 'test_invariants'],
 )
 pyz = PYZ(a.pure)
