@@ -63,7 +63,7 @@ Still to do (client):
   loading files change" only applies to source checkouts; a hot-reloadable module split is backlog.
 - Settings parity: terminal has `motion`, `backup(s)`, `restore`, `version`; host preferences
   beyond room name/delay are not exposed by the game ports yet.
-- macOS Intel build (CI builds Apple silicon only) and code signing / notarisation for Windows
+- macOS Intel build: done in 0.3.0-preview.13. Code signing / notarisation for Windows
   and macOS, so first-run warnings disappear.
 
 - **Host-controlled 2x / 4x speed for online play** (requested to skip intros). Needs native
@@ -195,7 +195,7 @@ Focus: a clean client and repository. Website requests go to the web agent as `f
    Optionally rename the GitHub repository to SplitSync (GitHub redirects the old URLs).
 4. **"Forgot password?"** link in the sign-in screen once #2 ships.
 5. **Done 2026-12-09 — Verify the self-update end to end** (installed preview.10 updated itself to preview.11 in ~15 s, then relaunched; preview.12 removes the 0.2.x launcher's duplicate uninstall entry and leftovers) on a real install moving to the next release.
-6. Later: macOS Intel build, code signing (cost decision), progress-from-save, host 2x/4x speed
+6. Later: code signing (cost decision), progress-from-save, host 2x/4x speed
    (native netplay work).
 
 
